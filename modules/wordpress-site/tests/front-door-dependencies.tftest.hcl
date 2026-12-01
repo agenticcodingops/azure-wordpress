@@ -1,6 +1,8 @@
 # Offline graph checks: Terraform 1.9.8, no credentials and no apply.
 # Run with: terraform -chdir=modules/wordpress-site test (Terraform 1.7+ for mock_provider).
 # Do not override either module: the real profile -> app -> origin graph must plan.
+mock_provider "azapi" {}
+
 mock_provider "azurerm" {
   mock_data "azurerm_client_config" {
     defaults = {

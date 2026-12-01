@@ -53,6 +53,9 @@ TF_CONSUMER_VERSION=1.9.8
 for tf in terraform "$TF_CONSUMER"; do
   for m in modules/wordpress-site modules/shared-infrastructure modules/app-service modules/database modules/storage modules/key-vault modules/networking modules/dns-zones modules/cloudflare modules/front-door modules/monitoring; do
     "$tf" -chdir="$m" init -backend=false && "$tf" -chdir="$m" validate || exit 1
+    if [ "$tf" = "$TF_CONSUMER" ] && compgen -G "$m/tests/*.tftest.hcl" > /dev/null; then
+      "$tf" -chdir="$m" test || exit 1
+    fi
   done
   # leave nothing behind: lock files make terraform-docs resolve providers differently from CI
   rm -rf modules/*/.terraform modules/*/.terraform.lock.hcl
@@ -153,7 +156,7 @@ Update the `?ref=` references in README.md and examples/ to the version being re
 
 Seven jobs: Format Check (`terraform fmt`), Validate (11 modules), Validate on consumer Terraform (the same 11 modules), Checkov, Review guard, Documentation (terraform-docs), Scan configuration. Format Check and Validate run **Terraform 1.17.2**; Validate on consumer Terraform runs **1.9.8**, the version the consumer's CI runs (both decided 2026-11-13). Each is installed by `hashicorp/setup-terraform` pinned to a commit SHA with `terraform_wrapper: false`. Each version lives once, in the workflow-level `TERRAFORM_VERSION` and `TERRAFORM_VERSION_CONSUMER`, and each job's `Terraform Version` step fails if the installed CLI does not print exactly the version that job asked for. So CI validates every module on both versions and formats on 1.17.2 only.
 
-The consumer leg is a separate job, not a second matrix dimension, because the branch rules require the checks `Validate (modules/<name>)` by name: a second dimension would rename them and the required checks would wait forever. Its checks are named `Validate on consumer Terraform (modules/<name>)` and are not required until the maintainer adds them to the branch rules. Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
+The consumer leg is a separate job, not a second matrix dimension, because the branch rules require the checks `Validate (modules/<name>)` by name: a second dimension would rename them and the required checks would wait forever. Its checks are named `Validate on consumer Terraform (modules/<name>)` and are not required until the maintainer adds them to the branch rules. After validation it runs `terraform test` for each module with `tests/*.tftest.hcl` files. These committed suites use plan-only runs with mocked providers, so test execution needs no cloud credentials. Initialization still needs provider binaries. Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
 
 Why two versions: a construct that needs a newer CLI passes on 1.17.2 and fails for the consumer (`false && tobool("x")` is an error on 1.9.8 and `false` on 1.17.2, because the logical operators short-circuit from 1.12). `validate` on 1.9.8 catches syntax the older CLI rejects and errors in constant expressions such as that one. It treats input variables as unknown, so a guard written as `var.x != null && var.x.y` validates on both versions and fails only in a 1.9.8 plan with `x = null` (measured 2026-11-13): check a change that leans on short-circuiting with a plan or `terraform console` on a 1.9.8 binary. Neither job runs the modules' `>= 1.6.0` floor. Until 2026-11 Format Check and Validate ran 1.9.8; at the switch `fmt -recursive -check` and `validate` on all 11 modules gave the same results on both CLIs, and mock-provider plans of the composition module planned the same resources and argument values (1.17.1 also printed the providers' write-only attributes, which 1.9.8 does not render). Until 2026-09 the jobs ran OpenTofu 1.6.0; `fmt -recursive -check` was clean on both CLIs at that switch. The branch rules for `main` require Format Check, Checkov, Documentation and the 11 `Validate (modules/<name>)` checks from this workflow (read 2026-11-13). Validate on consumer Terraform, Review guard and Scan configuration run on every pull request and are not among the required checks, so a red one does not block the merge button: fix it before merging all the same. IaC misconfiguration scanning is covered by the Terraform Security Scan workflow (Trivy IaC + Checkov + tflint); the standalone tfsec job was removed (EOL, folded into Trivy; aquasecurity org IP allow-list 403s the action download on runners).
 
@@ -748,7 +751,19 @@ Vault names are capped at 24 chars — `kv-{site≤14}-{env}{suffix}` — so a l
 
 ## Verifying a Change Without Azure Credentials
 
-There is no test suite, and a real `terraform plan` needs credentials (`modules/key-vault` has `data "azurerm_client_config"`). Two techniques cover almost everything; both are offline and neither touches the repo.
+Committed plan-only suites live in each module's `tests/` directory. Run them with
+Terraform 1.9.8 after `terraform init -backend=false`, for example
+`terraform -chdir=modules/wordpress-site test`. CI runs these in the consumer-version
+matrix. Every provider used by a suite must be mocked, including `azapi` even though
+it remains only as a provider requirement. Mocks require Terraform 1.7 or newer; the
+modules' supported CLI floor is unchanged. Test execution needs no credentials or
+provider API calls; initialization may download providers unless a local mirror or
+cache is already populated. See CONTRIBUTING.md for the all-module loop and mutation
+checks that prove assertions catch inverted conditions.
+
+A real `terraform plan` needs credentials (`modules/key-vault` has
+`data "azurerm_client_config"`). Two additional techniques help inspect changes
+without cloud credentials:
 
 **1. `terraform console` for expression semantics.** Run against the real module, not a copy, with `TF_DATA_DIR` pointed outside the repo. This is how you prove an environment-aware default actually fires:
 
@@ -827,4 +842,6 @@ Provision tflint's reviewed `.hcl` configuration and plugin cache **outside this
 
 Use `global.local_hooks_enabled: false` only for intentional local work; push scans read it from each pushed object and staged configuration validation still runs. Do not commit this off-switch as part of a migration. `LEFTHOOK=0 git push` skips local scanners for an explicitly reported exception while retaining the metadata guard; CI remains authoritative. CI's shared scanning jobs and the local configuration-validation job explicitly select Python 3.11.
 
-`tests/` exists but is empty — there is no test suite (see "Verifying a Change Without Azure Credentials" above for what to do instead). Operational runbooks are in `docs/operations/`.
+Module tests live in `modules/*/tests/` (see "Verifying a Change Without Azure Credentials"
+above); shell and workflow regression tests live in `scripts/tests/`. Operational
+runbooks are in `docs/operations/`.

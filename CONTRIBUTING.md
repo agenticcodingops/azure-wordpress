@@ -46,7 +46,8 @@ done
 
 CI runs the `init` and `validate` loop a second time on the version the consumer's CI runs
 (`TERRAFORM_VERSION_CONSUMER` in the same workflow). Repeat the loop with a binary of that
-version: a change must validate on both.
+version: a change must validate on both. The consumer job also runs `terraform test`
+for modules with `tests/*.tftest.hcl` files, after initialization and validation.
 
 CI starts without module lock files. If local initialization created `.terraform/`
 directories or module lock files, remove them before checking generated documentation.
@@ -122,7 +123,10 @@ terraform -chdir=modules/wordpress-site console -var-file=<temporary-inputs-file
 Wrap expressions in `jsonencode()` when checking null values, because a bare null prints
 as a blank line.
 
-For changes that need a plan-level assertion, add a temporary `.tftest.hcl` fixture.
+Plan-level assertions belong in committed `tests/*.tftest.hcl` files beside the module
+they cover. Keep documented conditional behavior and defaults under test as they change.
+Mock providers require Terraform 1.7 or newer; use the consumer version (currently 1.9.8)
+for CI parity. This test requirement does not change the modules' supported CLI floor.
 Set `command = plan`, because a `terraform test` run applies by default. Every provider
 used by the tested configuration needs its own `mock_provider` block: this can include
 `azurerm`, `azapi`, `random`, `time`, `null`, and `cloudflare` when
@@ -153,13 +157,29 @@ run "direct_cdn_plan" {
 Then run:
 
 ```bash
+# Use the consumer-version binary, after terraform init -backend=false.
 terraform -chdir=modules/wordpress-site test -verbose
+
+# Run every committed module suite, as the consumer CI matrix does.
+for module in modules/*/; do
+  if compgen -G "${module}tests/*.tftest.hcl" > /dev/null; then
+    terraform -chdir="$module" test || exit 1
+  fi
+done
 ```
+
+Mocks avoid credentials and provider API calls during tests, but initialization still
+requires provider binaries and normally downloads them. An offline checkout needs a
+pre-populated provider mirror or cache as well as its local child modules initialized.
 
 Mock-provider tests verify planned configuration without contacting the provider. Check
 the command's exit code and assert specific resources and attributes so two identical
-failures cannot be mistaken for a successful before-and-after comparison. Do not commit
-temporary fixtures or generated initialization files unless they are part of the change.
+failures cannot be mistaken for a successful before-and-after comparison. For a conditional
+regression test, temporarily invert the production condition in a scratch copy and confirm
+that the relevant assertion fails, then restore it and confirm the suite passes. A syntax,
+initialization, or provider error is not evidence that an assertion catches the regression.
+Commit reusable module tests, but do not commit generated initialization files or one-off
+fixtures that do not assert supported behavior.
 
 ## Commits and pull requests
 
