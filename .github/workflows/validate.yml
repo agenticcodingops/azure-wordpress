@@ -133,7 +133,11 @@ jobs:
         run: |
           # Every matrix module has a suite; a missing or mistyped path must fail.
           compgen -G 'test-suites/*.tftest.hcl' > /dev/null || { echo 'Missing module test suite' >&2; exit 1; }
-          terraform test -test-directory=test-suites
+          if [ '${{ matrix.module }}' = 'modules/cloudflare' ]; then
+            python3 "$GITHUB_WORKSPACE/scripts/tests/run_cloudflare_suite.py" --module .
+          else
+            terraform test -test-directory=test-suites
+          fi
 
   # NOTE: the standalone `tfsec` job was removed — tfsec is EOL (Aqua folded its checks
   # into Trivy) and aquasecurity's org IP-allow-list now 403s the action's binary download

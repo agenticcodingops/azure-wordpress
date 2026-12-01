@@ -47,7 +47,8 @@ done
 CI runs the `init` and `validate` loop a second time on the version the consumer's CI runs
 (`TERRAFORM_VERSION_CONSUMER` in the same workflow). Repeat the loop with a binary of that
 version: a change must validate on both. The consumer job also runs `terraform test -test-directory=test-suites`
-for every module after initialization and validation; a missing suite fails the job.
+for every module after initialization and validation; Cloudflare uses the local fixture
+runner described below. A missing suite fails the job.
 The Terraform 1.17.2 job runs initialization and validation only.
 
 CI starts without module lock files. If local initialization created `.terraform/`
@@ -131,7 +132,8 @@ for CI parity. This test requirement does not change the modules' supported CLI 
 Keep mock fixtures outside the default `tests/` discovery path: Terraform 1.6
 parses that directory during ordinary initialization and rejects `mock_provider`.
 Select `test-suites` explicitly when running tests.
-Set `command = plan`, because a `terraform test` run applies by default. Every provider
+Set `command = plan`, because a `terraform test` run applies by default. Except for the
+Cloudflare suite described below, every provider
 used by the tested configuration needs its own `mock_provider` block: this can include
 `azurerm`, `azapi`, `random`, `time`, `null`, and `cloudflare` when
 `cdn_provider = "cloudflare"`. A minimal plan-only fixture for the direct CDN path is:
@@ -167,9 +169,20 @@ terraform -chdir=modules/wordpress-site test -test-directory=test-suites -verbos
 # Run every committed module suite, as the consumer CI matrix does.
 for module in modules/*/; do
   compgen -G "${module}test-suites/*.tftest.hcl" > /dev/null || exit 1
-  terraform -chdir="$module" test -test-directory=test-suites || exit 1
+  if [ "${module%/}" = modules/cloudflare ]; then
+    python3 scripts/tests/run_cloudflare_suite.py || exit 1
+  else
+    terraform -chdir="$module" test -test-directory=test-suites || exit 1
+  fi
 done
 ```
+
+For Cloudflare alone, run `python3 scripts/tests/run_cloudflare_suite.py --terraform <1.9.8-binary>`.
+Terraform 1.9.8's mocks cannot populate the zones data source's computed nested list.
+The runner serves the zones fixture at `127.0.0.1:18765`, and the real provider runs
+the plan-only assertions against it with a dummy token. The suite's literal loopback
+endpoint prevents external API calls, including when invoked without the runner.
+Keep that port free; the runner shuts down the server after the tests.
 
 Mocks avoid credentials and provider API calls during tests, but initialization still
 requires provider binaries and normally downloads them. An offline checkout needs a

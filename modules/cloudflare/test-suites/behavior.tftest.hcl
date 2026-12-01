@@ -1,13 +1,11 @@
-mock_provider "cloudflare" {}
-
-# Terraform 1.9.8 expects an object of defaults for each computed result element,
-# even though the provider schema declares result as a list of objects. Keep the
-# zone ID deterministic and let DNS resources exercise the real expressions.
-override_data {
-  target = data.cloudflare_zones.main
-  values = {
-    result = { id = "00000000000000000000000000000001", name = "example.com" }
-  }
+# Run through scripts/tests/run_cloudflare_suite.py, which serves the provider's
+# loopback-only zones fixture. Terraform 1.9.8 cannot mock a
+# computed nested list: object defaults produce an empty list and list values
+# are rejected. Use the real provider so the zone lookup and DNS plans are tested.
+provider "cloudflare" {
+  api_token = "0000000000000000000000000000000000000000"
+  # A literal loopback URL also fails closed without the fixture runner.
+  base_url = "http://127.0.0.1:18765/"
 }
 variables {
   domain            = "example.com"
@@ -20,7 +18,7 @@ run "cloudflare_proxies_dns" {
   variables { cdn_provider = "cloudflare" }
   assert {
     condition     = cloudflare_dns_record.site["site"].zone_id == "00000000000000000000000000000001"
-    error_message = "Site DNS records must use the deterministic zone ID from the zones override."
+    error_message = "Site DNS records must use the deterministic zone ID from the zones fixture."
   }
   assert {
     condition     = cloudflare_dns_record.site["site"].proxied && cloudflare_dns_record.site["site"].ttl == 1 && cloudflare_dns_record.site["site"].content == "app.azurewebsites.net"
