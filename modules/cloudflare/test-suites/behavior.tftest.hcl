@@ -1,12 +1,12 @@
 mock_provider "cloudflare" {}
 
-# Override the read rather than filling mock_data defaults: the zones schema has
-# computed attributes Terraform 1.9.8 cannot synthesize. DNS resources stay
-# unmodified so the assertions below exercise the real proxy/TTL/target logic.
+# Terraform 1.9.8 expects an object of defaults for each computed result element,
+# even though the provider schema declares result as a list of objects. Keep the
+# zone ID deterministic and let DNS resources exercise the real expressions.
 override_data {
   target = data.cloudflare_zones.main
   values = {
-    result = [{ id = "00000000000000000000000000000001", name = "example.com" }]
+    result = { id = "00000000000000000000000000000001", name = "example.com" }
   }
 }
 variables {
@@ -18,6 +18,10 @@ variables {
 run "cloudflare_proxies_dns" {
   command = plan
   variables { cdn_provider = "cloudflare" }
+  assert {
+    condition     = cloudflare_dns_record.site["site"].zone_id == "00000000000000000000000000000001"
+    error_message = "Site DNS records must use the deterministic zone ID from the zones override."
+  }
   assert {
     condition     = cloudflare_dns_record.site["site"].proxied && cloudflare_dns_record.site["site"].ttl == 1 && cloudflare_dns_record.site["site"].content == "app.azurewebsites.net"
     error_message = "Cloudflare mode must proxy site DNS records with automatic TTL."
