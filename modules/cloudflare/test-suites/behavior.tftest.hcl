@@ -1,6 +1,12 @@
-mock_provider "cloudflare" {
-  mock_data "cloudflare_zones" {
-    defaults = { result = [{ id = "zone-id", name = "example.com" }] }
+mock_provider "cloudflare" {}
+
+# Override the read rather than filling mock_data defaults: the zones schema has
+# computed attributes Terraform 1.9.8 cannot synthesize. DNS resources stay
+# unmodified so the assertions below exercise the real proxy/TTL/target logic.
+override_data {
+  target = data.cloudflare_zones.main
+  values = {
+    result = [{ id = "00000000000000000000000000000001", name = "example.com" }]
   }
 }
 variables {
