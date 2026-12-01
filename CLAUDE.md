@@ -2,9 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**Commit metadata policy: read [AGENTS.md](AGENTS.md) first.** No vendor or AI-tool names in
-commit messages, trailers, branch names, tags or PR text; every commit authored and committed
-by the configured git identity; never `--no-verify`. Run `sh .githooks/install.sh` once per clone.
+**AI attribution policy: read [AGENTS.md](AGENTS.md) first.** No AI assistant as a commit
+author, committer or co-author, and no AI `Co-authored-by` line or "Generated with <AI>" byline in
+PR text, issues or comments. Naming tools, models and files anywhere else is fine. Every local
+commit is authored and committed by the configured git identity; never `--no-verify`. Run
+`sh .githooks/install.sh` once per clone.
 
 ## Project Overview
 
@@ -53,8 +55,9 @@ TF_CONSUMER_VERSION=1.9.8
 for tf in terraform "$TF_CONSUMER"; do
   for m in modules/wordpress-site modules/shared-infrastructure modules/app-service modules/database modules/storage modules/key-vault modules/networking modules/dns-zones modules/cloudflare modules/front-door modules/monitoring; do
     "$tf" -chdir="$m" init -backend=false && "$tf" -chdir="$m" validate || exit 1
-    if [ "$tf" = "$TF_CONSUMER" ] && compgen -G "$m/tests/*.tftest.hcl" > /dev/null; then
-      "$tf" -chdir="$m" test || exit 1
+    if [ "$tf" = "$TF_CONSUMER" ]; then
+      compgen -G "$m/test-suites/*.tftest.hcl" > /dev/null || exit 1
+      "$tf" -chdir="$m" test -test-directory=test-suites || exit 1
     fi
   done
   # leave nothing behind: lock files make terraform-docs resolve providers differently from CI
@@ -76,7 +79,7 @@ terraform-docs --output-check fails on the default branch when measured on a Win
 
 - semgrep.yml: runs in CI only: `semgrep ci` needs SEMGREP_APP_TOKEN (semgrep 1.185.0).
 - terraform-scan.yml: runs in CI only: the shared scan workflow at v3.1.5 (Trivy IaC, Checkov, tflint) uploads SARIF.
-- commit-hygiene.yml "Commit Metadata": runs in CI only: it reads the push or pull_request_target event. The same scanner is `.githooks/branding-guard.sh`, installed with `sh .githooks/install.sh`.
+- commit-hygiene.yml "Commit Metadata": runs in CI only: it reads the push or pull_request_target event. The same checks are `.githooks/branding-guard.sh`, installed with `sh .githooks/install.sh`.
 - the automated review workflows: runs in CI only: they post a review and need a token.
 
 ## Architecture
@@ -156,16 +159,16 @@ Update the `?ref=` references in README.md and examples/ to the version being re
 
 Seven jobs: Format Check (`terraform fmt`), Validate (11 modules), Validate on consumer Terraform (the same 11 modules), Checkov, Review guard, Documentation (terraform-docs), Scan configuration. Format Check and Validate run **Terraform 1.17.2**; Validate on consumer Terraform runs **1.9.8**, the version the consumer's CI runs (both decided 2026-11-13). Each is installed by `hashicorp/setup-terraform` pinned to a commit SHA with `terraform_wrapper: false`. Each version lives once, in the workflow-level `TERRAFORM_VERSION` and `TERRAFORM_VERSION_CONSUMER`, and each job's `Terraform Version` step fails if the installed CLI does not print exactly the version that job asked for. So CI validates every module on both versions and formats on 1.17.2 only.
 
-The consumer leg is a separate job, not a second matrix dimension, because the branch rules require the checks `Validate (modules/<name>)` by name: a second dimension would rename them and the required checks would wait forever. Its checks are named `Validate on consumer Terraform (modules/<name>)` and are not required until the maintainer adds them to the branch rules. After validation it runs `terraform test` for each module with `tests/*.tftest.hcl` files. These committed suites use plan-only runs with mocked providers, so test execution needs no cloud credentials. Initialization still needs provider binaries. Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
+The consumer leg is a separate job, not a second matrix dimension, because the branch rules require the checks `Validate (modules/<name>)` by name: a second dimension would rename them and the required checks would wait forever. Its checks are named `Validate on consumer Terraform (modules/<name>)` and, as read on 2026-11-24, the branch rules require them as well. After validation it runs `terraform test -test-directory=test-suites` for every module. These committed suites use plan-only runs with mocked providers, so test execution needs no cloud credentials. Initialization still needs provider binaries. Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
 
-Why two versions: a construct that needs a newer CLI passes on 1.17.2 and fails for the consumer (`false && tobool("x")` is an error on 1.9.8 and `false` on 1.17.2, because the logical operators short-circuit from 1.12). `validate` on 1.9.8 catches syntax the older CLI rejects and errors in constant expressions such as that one. It treats input variables as unknown, so a guard written as `var.x != null && var.x.y` validates on both versions and fails only in a 1.9.8 plan with `x = null` (measured 2026-11-13): check a change that leans on short-circuiting with a plan or `terraform console` on a 1.9.8 binary. Neither job runs the modules' `>= 1.6.0` floor. Until 2026-11 Format Check and Validate ran 1.9.8; at the switch `fmt -recursive -check` and `validate` on all 11 modules gave the same results on both CLIs, and mock-provider plans of the composition module planned the same resources and argument values (1.17.1 also printed the providers' write-only attributes, which 1.9.8 does not render). Until 2026-09 the jobs ran OpenTofu 1.6.0; `fmt -recursive -check` was clean on both CLIs at that switch. The branch rules for `main` require Format Check, Checkov, Documentation and the 11 `Validate (modules/<name>)` checks from this workflow (read 2026-11-13). Validate on consumer Terraform, Review guard and Scan configuration run on every pull request and are not among the required checks, so a red one does not block the merge button: fix it before merging all the same. IaC misconfiguration scanning is covered by the Terraform Security Scan workflow (Trivy IaC + Checkov + tflint); the standalone tfsec job was removed (EOL, folded into Trivy; aquasecurity org IP allow-list 403s the action download on runners).
+Why two versions: a construct that needs a newer CLI passes on 1.17.2 and fails for the consumer (`false && tobool("x")` is an error on 1.9.8 and `false` on 1.17.2, because the logical operators short-circuit from 1.12). `validate` on 1.9.8 catches syntax the older CLI rejects and errors in constant expressions such as that one. It treats input variables as unknown, so a guard written as `var.x != null && var.x.y` validates on both versions and fails only in a 1.9.8 plan with `x = null` (measured 2026-11-13): check a change that leans on short-circuiting with a plan or `terraform console` on a 1.9.8 binary. Neither job runs the modules' `>= 1.6.0` floor. Until 2026-11 Format Check and Validate ran 1.9.8; at the switch `fmt -recursive -check` and `validate` on all 11 modules gave the same results on both CLIs, and mock-provider plans of the composition module planned the same resources and argument values (1.17.1 also printed the providers' write-only attributes, which 1.9.8 does not render). Until 2026-09 the jobs ran OpenTofu 1.6.0; `fmt -recursive -check` was clean on both CLIs at that switch. The branch rules for `main` require Format Check, Checkov, Documentation, the 11 `Validate (modules/<name>)` checks and the 11 `Validate on consumer Terraform (modules/<name>)` checks from this workflow (read 2026-11-24). Review guard and Scan configuration run on every pull request and are not among the required checks, so a red one does not block the merge button: fix it before merging all the same. IaC misconfiguration scanning is covered by the Terraform Security Scan workflow (Trivy IaC + Checkov + tflint); the standalone tfsec job was removed (EOL, folded into Trivy; aquasecurity org IP allow-list 403s the action download on runners).
 
 **That workflow's Checkov is not the Checkov job's, but it shares its settings.** `terraform-scan.yml` calls auto-code-scanning's reusable scan, pinned by SHA (v3.1.5). It runs the Checkov that release pins (3.4.5, through the checkov-action release that v3.1.5 pins), the same version as the Checkov job's, with `soft_fail`, and it reads auto-code-scanning's own `configs/azure/.checkov.yaml`, whose skip list is empty. A job in `terraform-scan.yml` parses the trusted base's `validate.yml` Checkov step on pull requests (the current commit otherwise), separately checks proposed policy drift, and passes its `skip_check` and `RENDER_EDGES_DUPLICATE_ITER_COUNT` as the scan's `checkov-skip-checks` and `checkov-render-iter-count` inputs, so each is written once. The scan merges the explicit skip list with its own. In v3.1.5 unchanged inline skips on the same resource and file as the trusted base are honoured, including resources inside nested local modules and plain, `for_each` or `count` module calls with unchanged names and literal sources; new or modified skips require exact occurrence approvals using schema 2.0. This repository has no suppression registry or baseline. Move the `uses:` pin and `scanning-repo-ref` together at v3.1.5: the setup job copies a helper from `scanning-repo-ref`, so a `uses:`-only bump fails it. The scan caller's `terraform-scan` job grants `actions: read` alongside `contents: read`, `security-events: write` and `pull-requests: write`, matching the reusable SARIF jobs' permission ceiling; the workflow level grants only `contents: read`. Do not add a third skip-list source, and keep `skip_check` in the format "Checkov skip_check Format" requires: the job strips spaces and drops duplicates before it passes the list on, but the Checkov action's own handling of a folded block is what has misled before.
 
 **`claude-review` was failing on every PR — an expired `CLAUDE_CODE_OAUTH_TOKEN`, not the workflow.
 Resolved 2026-08-02 by rotating the secret; it has been green since.** If you are reading a red
 `claude-review` on an older PR, that is the pre-rotation window, not a regression from your change.
-At the time of those failures (through 2026-08-02), `main` had no branch protection, so nothing gated those PRs and they merged red. As read on 2026-11-13, an active repository ruleset now requires 16 status checks on `main`.
+At the time of those failures (through 2026-08-02), `main` had no branch protection, so nothing gated those PRs and they merged red. As read on 2026-11-24, an active repository ruleset now requires 31 status checks on `main`.
 
 > **Corrected 2026-08-02.** This file previously blamed an empty `ANTHROPIC_API_KEY`. That is the
 > wrong secret: `claude-code-review.yml` passes `claude_code_oauth_token`, and `ANTHROPIC_API_KEY`
@@ -389,37 +392,26 @@ shell commands can still print the token, which stays live until the job ends.
 Policy, prohibited items and setup live in [AGENTS.md](AGENTS.md). What follows is the
 repo-specific behaviour it does not cover.
 
-**The allow-list carries three addresses, and two of them exist only for merges made on
-github.com.** `.githooks/allowed-authors.txt` is read by the `commit-msg` and `pre-push` hooks
-*and* by the workflow, so one edit changes every layer at once.
-
-| Address | Why it is listed |
-| --- | --- |
-| `hassan.abbas@agenticcodingops.com` | The local `git config user.email`. |
-| `vibecoddingops@outlook.com` | The GitHub account's commit email. It authors every web-UI merge on `main`, and every release-please commit (`RELEASE_PLEASE_TOKEN` belongs to that account). |
-| `noreply@github.com` | GitHub's web-flow committer on every web-UI merge. |
-
-**A merge made through the API picks its author email for you,** and that address is not guaranteed to be on
-the list. Pass an allow-listed address explicitly: `mergePullRequest(input: {..., authorEmail: ...})` in
-GraphQL, with `expectedHeadOid` pinned. #63 was merged that way.
-
-Without the last two, every push to `main` fails the check: at setup, 60 of the 76 commits on
-`main` used only those two identities. Listing them would also let a local commit claim one, so
-`commit-msg` additionally requires author and committer to equal `git config user.name` /
-`user.email` exactly. `pre-push` and CI check only the allow-list — they must accept commits
-GitHub made — so a `--no-verify` commit that claims a GitHub-side identity still gets through.
+**It is a deny list.** The hooks and the workflow reject an AI assistant (`AI_NAMES`,
+`PERSON_NAMES` and `MODEL_ERE` in `.githooks/branding-guard.sh`) as author, committer or
+credited co-author, and the PR check also rejects an AI byline in the PR body. Every other identity passes: the local
+maintainer, GitHub's web-flow merges (`noreply@github.com`), the release-please commits, the
+orchestrator machine user, the fix-loop bot, the dependency-update bot and the code-quality
+bots. No address list needs maintaining. `commit-msg` additionally requires a local commit's
+author and committer to equal `git config user.name` / `user.email` exactly, so a local commit
+cannot claim another identity; `pre-push` and CI check only the deny list.
 
 **The PR check cannot be weakened from inside the PR.** It runs on `pull_request_target`, which
-takes the workflow, the guard and the allow-list from `main` and reads the PR's commits, title
-and body only as data. Two consequences: a PR that edits any of those files is judged by
+takes the workflow and the guard from `main` and reads the PR's commits and body only as
+data. Two consequences: a PR that edits any of those files is judged by
 `main`'s version until it merges, and the PR that introduced the workflow had no PR check at all
 (only the advisory push run). Never add a step to that workflow that checks out or executes the
 PR head — under `pull_request_target` that is the classic privileged-checkout hole.
 
 **Branch protection is what closes direct pushes to `main` — keep it on.** Push runs take
 everything from the pushed revision, the workflow file included, so a direct push could weaken
-the guard, the allow-list or the workflow and be judged by its own weakened copy. No workflow
-change can close that. As read on 2026-11-13, two layers on the default branch require a PR, and the active repository ruleset also requires Format Check, Checkov, Documentation, terraform-scan / Aggregate Results, semgrep/ci and the 11 `Validate (modules/<name>)` checks:
+the guard or the workflow and be judged by its own weakened copy. No workflow
+change can close that. As read on 2026-11-24, the active repository ruleset requires 31 status checks: Format Check, Checkov, Documentation, semgrep/ci, the 11 `Validate (modules/<name>)` checks, the 11 `Validate on consumer Terraform (modules/<name>)` checks, and five `terraform-scan` jobs (Setup Scanning Tools, Trivy IaC Scan, Checkov Policy Scan, TFLint Scan and Aggregate Results). Do not add the scan's Snyk IaC Scan (Optional), Upload SARIF, Upload Metrics or PR Comment jobs: they are optional or only report results, so they are not gates. GitHub counts a job skipped by its own `if` as passing, but a required check that is never reported, for example because its workflow did not run, leaves the PR waiting. As read on 2026-11-13, two layers on the default branch require a PR:
 
 - the repository ruleset `required-PR` (id `23947709`): active, **no bypass actors**, and it also
   blocks deletion and force-push. This is the layer that actually stops a direct push.
@@ -434,45 +426,26 @@ bypass actors are ever added, use **pull request** mode only — `always` reopen
 gh api repos/agenticcodingops/azure-wordpress/rulesets/23947709 --jq .enforcement   # must be: active
 ```
 
-**Automated sources, and why the allow-list cannot fix them:**
+**Automated sources pass.** The dependency-update bot's commits, and the
+`Co-authored-by: dependabot[bot]` trailer GitHub's squash merge adds, name no AI assistant, so
+its PRs and their merges pass; the exact-identity exemption that used to cover them is gone.
+The same holds for the fix-loop bot (`auto-code-scanning-autofix[bot]`) and the trailer a
+squash merge of its commits adds. `release-please-config.json` still sets a neutral
+`pull-request-header` and `pull-request-footer`; they were added when the guard scanned all PR
+text (#132, #133) and are now only a style choice.
 
-- **Dependabot.** `identity_check` rejects any `[bot]` or `bot@` address *before* it reads the
-  allow-list, so listing `49699333+dependabot[bot]@users.noreply.github.com` changes nothing.
-  GitHub's squash merge also adds a `Co-authored-by: dependabot[bot]` trailer, which
-  `branding_scan` rejects on its own. Dependabot PRs fail, and so does the push to `main` when
-  one merges.
-- **release-please PRs.** release-please's default PR footer ("This PR was generated with
-  Release Please") matches `BRANDING_ERE`, so the PR check failed on every release PR up to
-  4.3.1 (#132). `release-please-config.json` now sets a neutral `pull-request-footer`; the footer
-  is what failed the check. It also sets a neutral `pull-request-header`: the default header's
-  `:robot:` shortcode does not match `BRANDING_ERE`, but GitHub renders it as the robot emoji,
-  which `AGENTS.md` prohibits in PR text. Keep both free of anything `BRANDING_ERE` matches. The release commit and its squash merge
-  (`chore(main): release X.Y.Z (#N)`) were always clean, so the push to `main` passes.
-
-Do not "fix" either by adding bot addresses to the allow-list; it cannot work.
-
-**Branches cut before the guard fail it.** Their commits carry the old attribution trailers
-(`feat/scm-network-posture` has four). They fail Commit Hygiene until reworded.
+**Branches cut before the guard fail it.** Their commits carry the old AI attribution
+trailers (`feat/scm-network-posture` has four). They fail Commit Hygiene until reworded.
 
 **Hooks vanish on those same branches.** `core.hooksPath` is per clone, not per branch. Check
 out a branch without `.githooks/` and git runs **no** hooks — not the guard, not lefthook —
 silently. Merge `main` into it before committing there. Do not unset `core.hooksPath` to get
 lefthook back: that trades the metadata guard for the scanners, and AGENTS.md forbids it.
 
-**Branded paths trip the guard.** This file, the agent settings directory, two workflows and the
-dependency-update config (`.github/` + the bot's name + `.yml`) have a vendor name in their path.
-Naming one in a commit subject or PR body is blocked, so describe it instead ("the project
-guidance file", "the dependency-update config").
-
-**The dependency-update bot's own name is on the vendor list.** `BRANDING_ERE` includes it, so
-the word cannot appear in a commit message, branch or tag name, tag message, or PR title or body
-— including a human's "revert the bot's azurerm bump" commit. Refer to the PR number instead
-("revert #29"). It is also rejected as an author or committer name.
-
 **`commit-msg` treats `#` lines as comments; `pre-push` and CI do not.** In the editor buffer
 those lines really are comments — they include the branch name and the staged-file list — but
-`git commit -m` stores them verbatim. A byline written as `# ...` therefore passes `commit-msg`
-and is caught at push.
+`git commit -m` stores them verbatim. An AI trailer written as `# Co-authored-by: ...` therefore
+passes `commit-msg` and is caught at push.
 
 ## Landing Stacked Work
 
@@ -751,12 +724,13 @@ Vault names are capped at 24 chars — `kv-{site≤14}-{env}{suffix}` — so a l
 
 ## Verifying a Change Without Azure Credentials
 
-Committed plan-only suites live in each module's `tests/` directory. Run them with
+Committed plan-only suites live in each module's `test-suites/` directory. Run them with
 Terraform 1.9.8 after `terraform init -backend=false`, for example
-`terraform -chdir=modules/wordpress-site test`. CI runs these in the consumer-version
+`terraform -chdir=modules/wordpress-site test -test-directory=test-suites`. CI runs these in the consumer-version
 matrix. Every provider used by a suite must be mocked, including `azapi` even though
 it remains only as a provider requirement. Mocks require Terraform 1.7 or newer; the
-modules' supported CLI floor is unchanged. Test execution needs no credentials or
+modules' supported CLI floor is unchanged. Keeping fixtures outside the default
+`tests/` directory lets Terraform 1.6 initialize modules without parsing mock syntax. Test execution needs no credentials or
 provider API calls; initialization may download providers unless a local mirror or
 cache is already populated. See CONTRIBUTING.md for the all-module loop and mutation
 checks that prove assertions catch inverted conditions.
@@ -842,6 +816,6 @@ Provision tflint's reviewed `.hcl` configuration and plugin cache **outside this
 
 Use `global.local_hooks_enabled: false` only for intentional local work; push scans read it from each pushed object and staged configuration validation still runs. Do not commit this off-switch as part of a migration. `LEFTHOOK=0 git push` skips local scanners for an explicitly reported exception while retaining the metadata guard; CI remains authoritative. CI's shared scanning jobs and the local configuration-validation job explicitly select Python 3.11.
 
-Module tests live in `modules/*/tests/` (see "Verifying a Change Without Azure Credentials"
+Module tests live in `modules/*/test-suites/` (see "Verifying a Change Without Azure Credentials"
 above); shell and workflow regression tests live in `scripts/tests/`. Operational
 runbooks are in `docs/operations/`.
