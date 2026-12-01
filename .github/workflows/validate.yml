@@ -129,9 +129,11 @@ jobs:
         run: terraform validate
 
       - name: Terraform Test
-        if: ${{ hashFiles(format('{0}/tests/*.tftest.hcl', matrix.module)) != '' }}
         working-directory: ${{ matrix.module }}
-        run: terraform test
+        run: |
+          # Every matrix module has a suite; a missing or mistyped path must fail.
+          compgen -G 'test-suites/*.tftest.hcl' > /dev/null || { echo 'Missing module test suite' >&2; exit 1; }
+          terraform test -test-directory=test-suites
 
   # NOTE: the standalone `tfsec` job was removed — tfsec is EOL (Aqua folded its checks
   # into Trivy) and aquasecurity's org IP-allow-list now 403s the action's binary download

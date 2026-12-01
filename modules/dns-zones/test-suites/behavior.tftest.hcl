@@ -11,7 +11,7 @@ variables {
 run "documented_defaults" {
   command = plan
   assert {
-    condition     = azurerm_private_dns_zone.mysql.name == "private.mysql.database.azure.com"
+    condition     = azurerm_private_dns_zone.mysql.name == "privatelink.mysql.database.azure.com"
     error_message = "The module must create the MySQL private DNS zone."
   }
 }

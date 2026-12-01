@@ -46,8 +46,9 @@ done
 
 CI runs the `init` and `validate` loop a second time on the version the consumer's CI runs
 (`TERRAFORM_VERSION_CONSUMER` in the same workflow). Repeat the loop with a binary of that
-version: a change must validate on both. The consumer job also runs `terraform test`
-for modules with `tests/*.tftest.hcl` files, after initialization and validation.
+version: a change must validate on both. The consumer job also runs `terraform test -test-directory=test-suites`
+for every module after initialization and validation; a missing suite fails the job.
+The Terraform 1.17.2 job runs initialization and validation only.
 
 CI starts without module lock files. If local initialization created `.terraform/`
 directories or module lock files, remove them before checking generated documentation.
@@ -123,10 +124,13 @@ terraform -chdir=modules/wordpress-site console -var-file=<temporary-inputs-file
 Wrap expressions in `jsonencode()` when checking null values, because a bare null prints
 as a blank line.
 
-Plan-level assertions belong in committed `tests/*.tftest.hcl` files beside the module
+Plan-level assertions belong in committed `test-suites/*.tftest.hcl` files beside the module
 they cover. Keep documented conditional behavior and defaults under test as they change.
 Mock providers require Terraform 1.7 or newer; use the consumer version (currently 1.9.8)
 for CI parity. This test requirement does not change the modules' supported CLI floor.
+Keep mock fixtures outside the default `tests/` discovery path: Terraform 1.6
+parses that directory during ordinary initialization and rejects `mock_provider`.
+Select `test-suites` explicitly when running tests.
 Set `command = plan`, because a `terraform test` run applies by default. Every provider
 used by the tested configuration needs its own `mock_provider` block: this can include
 `azurerm`, `azapi`, `random`, `time`, `null`, and `cloudflare` when
@@ -158,19 +162,22 @@ Then run:
 
 ```bash
 # Use the consumer-version binary, after terraform init -backend=false.
-terraform -chdir=modules/wordpress-site test -verbose
+terraform -chdir=modules/wordpress-site test -test-directory=test-suites -verbose
 
 # Run every committed module suite, as the consumer CI matrix does.
 for module in modules/*/; do
-  if compgen -G "${module}tests/*.tftest.hcl" > /dev/null; then
-    terraform -chdir="$module" test || exit 1
-  fi
+  compgen -G "${module}test-suites/*.tftest.hcl" > /dev/null || exit 1
+  terraform -chdir="$module" test -test-directory=test-suites || exit 1
 done
 ```
 
 Mocks avoid credentials and provider API calls during tests, but initialization still
 requires provider binaries and normally downloads them. An offline checkout needs a
 pre-populated provider mirror or cache as well as its local child modules initialized.
+
+The database, key-vault, storage, networking, dns-zones, front-door, monitoring and
+shared-infrastructure suites each check one default in one plan; they provide smoke
+coverage, not broad behavioral coverage.
 
 Mock-provider tests verify planned configuration without contacting the provider. Check
 the command's exit code and assert specific resources and attributes so two identical
