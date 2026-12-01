@@ -35,12 +35,14 @@ For existing Front Door deployments, see the
 The profile GUID now reaches both the production app and its staging slot before their lists are written.
 Keep `front_door.enabled = true` when `cdn_provider = "azure_front_door"`.
 
-Offline dependency graph checks (`tests/front-door-dependencies.tftest.hcl`) use Terraform 1.7 or later and mocked
-providers; consumers of the module are unaffected:
+Offline suites use Terraform 1.7 or later and mocked providers. The dependency graph checks live in
+`test-suites/front-door-dependencies.tftest.hcl`; `test-suites/environment-defaults.tftest.hcl` checks the
+environment-aware database, vault, log-retention and WAF defaults, plus explicit caller overrides.
+CI executes these suites on Terraform 1.9.8:
 
 ```bash
 terraform -chdir=modules/wordpress-site init -backend=false
-terraform -chdir=modules/wordpress-site test
+terraform -chdir=modules/wordpress-site test -test-directory=test-suites
 ```
 
 ## Upgrading MySQL 8.0 to 8.4

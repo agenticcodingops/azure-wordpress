@@ -46,7 +46,10 @@ done
 
 CI runs the `init` and `validate` loop a second time on the version the consumer's CI runs
 (`TERRAFORM_VERSION_CONSUMER` in the same workflow). Repeat the loop with a binary of that
-version: a change must validate on both.
+version: a change must validate on both. The consumer job also runs `terraform test -test-directory=test-suites`
+for every module after initialization and validation; Cloudflare uses the local fixture
+runner described below. A missing suite fails the job.
+The Terraform 1.17.2 job runs initialization and validation only.
 
 CI starts without module lock files. If local initialization created `.terraform/`
 directories or module lock files, remove them before checking generated documentation.
@@ -122,8 +125,15 @@ terraform -chdir=modules/wordpress-site console -var-file=<temporary-inputs-file
 Wrap expressions in `jsonencode()` when checking null values, because a bare null prints
 as a blank line.
 
-For changes that need a plan-level assertion, add a temporary `.tftest.hcl` fixture.
-Set `command = plan`, because a `terraform test` run applies by default. Every provider
+Plan-level assertions belong in committed `test-suites/*.tftest.hcl` files beside the module
+they cover. Keep documented conditional behavior and defaults under test as they change.
+Mock providers require Terraform 1.7 or newer; use the consumer version (currently 1.9.8)
+for CI parity. This test requirement does not change the modules' supported CLI floor.
+Keep mock fixtures outside the default `tests/` discovery path: Terraform 1.6
+parses that directory during ordinary initialization and rejects `mock_provider`.
+Select `test-suites` explicitly when running tests.
+Set `command = plan`, because a `terraform test` run applies by default. Except for the
+Cloudflare suite described below, every provider
 used by the tested configuration needs its own `mock_provider` block: this can include
 `azurerm`, `azapi`, `random`, `time`, `null`, and `cloudflare` when
 `cdn_provider = "cloudflare"`. A minimal plan-only fixture for the direct CDN path is:
@@ -153,13 +163,43 @@ run "direct_cdn_plan" {
 Then run:
 
 ```bash
-terraform -chdir=modules/wordpress-site test -verbose
+# Use the consumer-version binary, after terraform init -backend=false.
+terraform -chdir=modules/wordpress-site test -test-directory=test-suites -verbose
+
+# Run every committed module suite, as the consumer CI matrix does.
+for module in modules/*/; do
+  compgen -G "${module}test-suites/*.tftest.hcl" > /dev/null || exit 1
+  if [ "${module%/}" = modules/cloudflare ]; then
+    python3 scripts/tests/run_cloudflare_suite.py || exit 1
+  else
+    terraform -chdir="$module" test -test-directory=test-suites || exit 1
+  fi
+done
 ```
+
+For Cloudflare alone, run `python3 scripts/tests/run_cloudflare_suite.py --terraform <1.9.8-binary>`.
+Terraform 1.9.8's mocks cannot populate the zones data source's computed nested list.
+The runner serves the zones fixture at `127.0.0.1:18765`, and the real provider runs
+the plan-only assertions against it with a dummy token. The suite's literal loopback
+endpoint prevents external API calls, including when invoked without the runner.
+Keep that port free; the runner shuts down the server after the tests.
+
+Mocks avoid credentials and provider API calls during tests, but initialization still
+requires provider binaries and normally downloads them. An offline checkout needs a
+pre-populated provider mirror or cache as well as its local child modules initialized.
+
+The database, key-vault, storage, networking, dns-zones, front-door, monitoring and
+shared-infrastructure suites each check one default in one plan; they provide smoke
+coverage, not broad behavioral coverage.
 
 Mock-provider tests verify planned configuration without contacting the provider. Check
 the command's exit code and assert specific resources and attributes so two identical
-failures cannot be mistaken for a successful before-and-after comparison. Do not commit
-temporary fixtures or generated initialization files unless they are part of the change.
+failures cannot be mistaken for a successful before-and-after comparison. For a conditional
+regression test, temporarily invert the production condition in a scratch copy and confirm
+that the relevant assertion fails, then restore it and confirm the suite passes. A syntax,
+initialization, or provider error is not evidence that an assertion catches the regression.
+Commit reusable module tests, but do not commit generated initialization files or one-off
+fixtures that do not assert supported behavior.
 
 ## Commits and pull requests
 
