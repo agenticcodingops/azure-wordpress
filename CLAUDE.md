@@ -12,8 +12,8 @@ commit is authored and committed by the configured git identity; never `--no-ver
 
 Set by the maintainer, 2026-12-04:
 
-- Claude may merge Terraform changes and apply to dev.
-- Agents may merge low-risk changes.
+- Claude may merge Terraform changes and apply to dev. Dev means nonprod.
+- Agents may merge low-risk changes. Claude judges what is low-risk.
 - Production stays with the maintainer.
 
 ## Reference index
