@@ -248,8 +248,11 @@ Copied word for word from the files in the index above, so they are always loade
   with "Workflow validation failed" and report **green** without reviewing anything. Several of this
   workflow's historical "successes" are exactly that — a skip, not a review.
 - A green check with no comment can still mean "skipped" (see above) — check the PR for the
-  review comment before treating it as a clean review.
-- Remove either only
+    review comment before treating it as a clean review.
+- **Permission mode.** From action v1.0.276 sessions start in auto mode, where a classifier approves
+  tool calls that no allow rule covers. Every measurement here ran in the earlier mode, so the review
+  passes `--permission-mode default` (an unlisted call is denied) and `claude.yml` passes
+  `--permission-mode acceptEdits` (edits run, other unlisted calls are denied). Remove either only
   after measuring the guard and the allow rules in auto mode.
 - Do not loosen the word grammar without running the differential
   fuzz again: it feeds generated commands to the guard, then runs each accepted one in real bash with
@@ -258,12 +261,19 @@ Copied word for word from the files in the index above, so they are always loade
 - Use `Edit(path)`, never `Write(path)`: a `Write(path)`
   rule is never matched by the file permission checks, and an `Edit` rule covers the Write tool.
 - If a review loses a tool it needs, add it to
-  `NO_IO` in the guard and to the test table; do not widen the matcher back to a list.
-- The pin-freshness
-  manifest cannot track this pin (the repository has no tags, and the manifest has no commit
-  source), so move it by hand: read the new `commands/code-review.md` against the POSTING RULES and
-  the guard, then measure a real review.
-- When a review finds a gap in the test, add its
+    `NO_IO` in the guard and to the test table; do not widen the matcher back to a list.
+- **The plugin is pinned to a commit (#188).** The claude-code marketplace resolved `code-review`
+    from `anthropics/claude-plugins-official` at `main`, which changed the plugin on 2026-10-26 with no
+    action bump. The "Fetch the pinned review plugin" step now fetches one commit (`PLUGIN_COMMIT`),
+    checks HEAD against it, and writes a one-plugin local marketplace, `review-plugin-pinned`, under
+    `$RUNNER_TEMP`. It cannot reuse the upstream marketplace name: CLI 2.1.325 reserves
+    `claude-plugins-official` for its GitHub source and refuses it from a local path. The plugin keeps
+    its name, so the command and the guard's `Skill` allowance are unchanged. The pin-freshness
+    manifest cannot track this pin (the repository has no tags, and the manifest has no commit
+    source), so move it by hand: read the new `commands/code-review.md` against the POSTING RULES and
+    the guard, then measure a real review.
+- `scripts/tests/mutate_review_guard.py`, in the same job, proves that: each row puts one known bug into a
+  copy of the workflow and fails unless a named test goes red. When a review finds a gap in the test, add its
   row there. The test's copies in other repositories are identical, so change them together.
 - Re-measure with that probe before loosening the guard or
   bumping the action pin: a PR that edits the workflow cannot be reviewed by it, so the next review
@@ -271,25 +281,43 @@ Copied word for word from the files in the index above, so they are always loade
 
 ### Commits, hooks and branch protection
 
-- Never add a step to that workflow that checks out or executes the
+- **The PR check cannot be weakened from inside the PR.** It runs on `pull_request_target`, which
+  takes the workflow and the guard from `main` and reads the PR's commits and body only as
+  data. Two consequences: a PR that edits any of those files is judged by
+  `main`'s version until it merges, and the PR that introduced the workflow had no PR check at all
+  (only the advisory push run). Never add a step to that workflow that checks out or executes the
   PR head — under `pull_request_target` that is the classic privileged-checkout hole.
 - **Branch protection is what closes direct pushes to `main` — keep it on.**
 - Do not add the scan's Snyk IaC Scan (Optional), Upload SARIF, Upload Metrics or PR Comment jobs: they are optional or only report results, so they are not gates.
 - If
   bypass actors are ever added, use **pull request** mode only — `always` reopens direct pushes.
-- Merge `main` into it before committing there. Do not unset `core.hooksPath` to get
+- **Branches cut before the guard fail it.** Their commits carry the old AI attribution
+  trailers (`feat/scm-network-posture` has four). They fail Commit Hygiene until reworded.
+
+  **Hooks vanish on those same branches.** `core.hooksPath` is per clone, not per branch. Check
+  out a branch without `.githooks/` and git runs **no** hooks — not the guard, not lefthook —
+  silently. Merge `main` into it before committing there. Do not unset `core.hooksPath` to get
   lefthook back: that trades the metadata guard for the scanners, and AGENTS.md forbids it.
-- The metadata guard forwards the complete push transaction to `lefthook run --no-auto-install`; do not replace these hooks or run `lefthook install`.
-- Do not commit this off-switch as part of a migration.
+- Local hooks run via **lefthook**, entered through `.githooks/` (`sh .githooks/install.sh` sets `core.hooksPath`). The metadata guard forwards the complete push transaction to `lefthook run --no-auto-install`; do not replace these hooks or run `lefthook install`.
+- Use `global.local_hooks_enabled: false` only for intentional local work; push scans read it from each pushed object and staged configuration validation still runs. Do not commit this off-switch as part of a migration.
 
 ### Landing and releases
 
 - **Do not stack PRs in this repo.**
 - **Instead:** target `main` directly, one PR at a time; merge each fully and let release-please
   settle before opening the next.
-- Recover per-unit entries before merging the release PR:
-- Write no bodies, and no `BREAKING-CHANGE:` text anywhere; that string alone forces a major version.
-- The first occurrence of the begin marker in a body wins, so never mention it in prose above the block.
+- **A release-unit PR that was squash-merged anyway** reaches the changelog as a single PR-title entry.
+  Recover per-unit entries before merging the release PR:
+
+  - Append a `BEGIN_COMMIT_OVERRIDE` ... `END_COMMIT_OVERRIDE` block to the merged PR's body.
+  - Inside it: one conventional header per line at column 0, with a blank line between entries.
+    - End each line with ` (#N)`, so the PR link survives.
+    - Write no bodies, and no `BREAKING-CHANGE:` text anywhere; that string alone forces a major version.
+  - Then re-run the last `Release` run with `gh run rerun <id>`, because `release.yml` has no dispatch trigger. release-please
+    re-reads PR bodies live and regenerates the release PR.
+  - The first occurrence of the begin marker in a body wins, so never mention it in prose above the block.
+  - The override works only on squash commits. On a merge commit every constituent commit carries it, and the
+    entries duplicate.
 - Keep the subjects intact either way — release-please parses them.
 
 ### Terraform
@@ -300,6 +328,6 @@ Copied word for word from the files in the index above, so they are always loade
 - In a PR that adds a resource, name the AVM module you considered and why you did or did not use it.
 - Keep security-relevant defaults flat.
 - **So: measure, don't assume.** Run checkov `-d .` from the repo root (never `-d modules/<x>` alone — the at-risk instance is the one rendered through the `module` call, and Checkov reports only that nested instance) before and after, and diff the failed-check sets. Do not pre-emptively add a skip.
-- Leave the object attribute's default off and select in the `*_config` local.
-- ForceNew claims must be sourced from the provider docs, not from these plans.
-- Delete any `.terraform.lock.hcl` it leaves behind.
+- Terraform itself has the same indirection, with a sharper consequence: an `optional()` default is substituted **before** the value reaches any `coalesce()`, so `coalesce(var.database.backup_retention_days, ...)` can never see `null` while that attribute declares `optional(number, 7)`. Any environment-aware default written that way is dead code. Leave the object attribute's default off and select in the `*_config` local.
+- Limits worth stating in any report: these are greenfield **create** plans, so they prove identical planned *arguments*, not provider-side diffing against real state — and mocks bypass `PlanResourceChange`, so **`# forces replacement` is invisible**. ForceNew claims must be sourced from the provider docs, not from these plans.
+- **1. `terraform console` for expression semantics.** Run against the real module, not a copy, with `TF_DATA_DIR` pointed outside the repo. Delete any `.terraform.lock.hcl` it leaves behind.
