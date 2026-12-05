@@ -17,6 +17,22 @@
           "pattern": "Terraform (?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
+          "file": ".claude/rules/ci-pipeline.md",
+          "pattern": "Terraform (?P<value>\\d+\\.\\d+\\.\\d+)"
+        },
+        {
+          "file": ".claude/rules/terraform-modules.md",
+          "pattern": "Terraform (?P<value>\\d+\\.\\d+\\.\\d+)"
+        },
+        {
+          "file": ".claude/skills/verify-terraform-offline/SKILL.md",
+          "pattern": "Terraform (?P<value>\\d+\\.\\d+\\.\\d+)"
+        },
+        {
+          "file": ".claude/skills/reproduce-ci/SKILL.md",
+          "pattern": "Terraform (?P<value>\\d+\\.\\d+\\.\\d+)"
+        },
+        {
           "file": "CLAUDE.md",
           "pattern": "Terraform v(?P<value>\\d+\\.\\d+\\.\\d+)"
         },
@@ -62,6 +78,10 @@
           "pattern": "terraform-docs(?:` \\(v| )(?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
+          "file": ".claude/skills/reproduce-ci/SKILL.md",
+          "pattern": "terraform-docs(?:` \\(v| )(?P<value>\\d+\\.\\d+\\.\\d+)"
+        },
+        {
           "file": "CONTRIBUTING.md",
           "pattern": "terraform-docs(?:` \\(v| )(?P<value>\\d+\\.\\d+\\.\\d+)"
         },
@@ -92,7 +112,7 @@
           "pattern": "Checkov (?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
-          "file": "CLAUDE.md",
+          "file": ".claude/skills/reproduce-ci/SKILL.md",
           "pattern": "checkov==(?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
@@ -115,6 +135,10 @@
         },
         {
           "file": "CLAUDE.md",
+          "pattern": "(?:bridgecrewio/checkov-action v|v)(?P<value>12\\.\\d+\\.\\d+)"
+        },
+        {
+          "file": ".claude/skills/reproduce-ci/SKILL.md",
           "pattern": "(?:bridgecrewio/checkov-action v|v)(?P<value>12\\.\\d+\\.\\d+)"
         }
       ],
@@ -226,6 +250,14 @@
           "pattern": "(?:workflow at |pinned by SHA \\(|together at |vendored )(?P<value>v3\\.\\d+\\.\\d+)"
         },
         {
+          "file": ".claude/rules/ci-pipeline.md",
+          "pattern": "(?:workflow at |pinned by SHA \\(|together at |vendored )(?P<value>v3\\.\\d+\\.\\d+)"
+        },
+        {
+          "file": ".claude/skills/reproduce-ci/SKILL.md",
+          "pattern": "(?:workflow at |pinned by SHA \\(|together at |vendored )(?P<value>v3\\.\\d+\\.\\d+)"
+        },
+        {
           "file": "CONTRIBUTING.md",
           "pattern": "The (?P<value>v3\\.\\d+\\.\\d+) push hooks"
         }
@@ -313,7 +345,7 @@
           "pattern": "PyYAML==(?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
-          "file": "CLAUDE.md",
+          "file": ".claude/skills/reproduce-ci/SKILL.md",
           "pattern": "PyYAML==(?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
@@ -338,7 +370,7 @@
           "pattern": "jsonschema==(?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
-          "file": "CLAUDE.md",
+          "file": ".claude/skills/reproduce-ci/SKILL.md",
           "pattern": "jsonschema==(?P<value>\\d+\\.\\d+\\.\\d+)"
         }
       ],
