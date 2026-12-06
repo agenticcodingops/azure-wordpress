@@ -1,6 +1,35 @@
 # Terraform Azure WordPress
 
-Deploy production-ready WordPress sites on Azure with Cloudflare CDN using Terraform/OpenTofu.
+[![Validate](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/validate.yml?query=branch%3Amain)
+[![Terraform Security Scan](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/terraform-scan.yml/badge.svg?branch=main)](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/terraform-scan.yml?query=branch%3Amain)
+[![Semgrep](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/semgrep.yml/badge.svg?branch=main)](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/semgrep.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/agenticcodingops/azure-wordpress?sort=semver)](https://github.com/agenticcodingops/azure-wordpress/releases/latest)
+
+Deploy production-ready WordPress sites on Azure, behind Cloudflare or Azure Front Door, using Terraform/OpenTofu.
+
+> **Secure configuration for production.** Several defaults favour a working first deploy over a locked-down one.
+> Each is documented, and none is changed for you. Before a site goes live, review at least:
+>
+> - **Origin access.** `cdn_provider` defaults to `"direct"`, which admits every address. Set it to `"cloudflare"`
+>   or `"azure_front_door"`. Cloudflare's address ranges are shared by every Cloudflare account; to bind the origin
+>   to your zone, add a Cloudflare request-header transform rule and set `app_service.cdn_origin_header_name` and
+>   `cdn_origin_header_values`
+>   ([The default `cdn_provider` admits everyone](docs/security-model.md#the-default-cdn_provider-admits-everyone),
+>   [Binding the origin to one CDN account](docs/security-model.md#binding-the-origin-to-one-cdn-account)).
+> - **SCM (Kudu).** The app's and the slot's SCM endpoints admit all addresses by default. Add your addresses to
+>   `app_service_scm_ip_restrictions` and set `app_service_scm_ip_restriction_default_action = "Deny"`
+>   ([SCM is open by default](docs/security-model.md#scm-is-open-by-default)).
+> - **Publishing credentials.** FTP and Web Deploy basic authentication are on by default; turn them off if your
+>   deployment does not need them ([SCM plane](docs/security-model.md#scm-plane)).
+> - **MySQL transport.** `require_secure_transport` is `OFF` unless you set `mysql_require_secure_transport = true`
+>   ([MySQL connections do not require TLS](docs/security-model.md#mysql-connections-do-not-require-tls)).
+> - **Custom-domain certificate.** With `cdn_provider = "direct"` and a custom domain of your own, the module binds
+>   the host name without a certificate; bind one yourself
+>   ([A certificate for the custom domain](docs/security-model.md#a-certificate-for-the-custom-domain)).
+> - **Terraform state.** State holds the generated secrets in plain text; protect it as you would the secrets
+>   ([Terraform state holds generated secrets](docs/security-model.md#terraform-state-holds-generated-secrets)).
+>
+> The [security model](docs/security-model.md#at-a-glance) lists every control, its default and whether you must act.
 
 ## Documentation
 
@@ -42,14 +71,16 @@ One call to `modules/wordpress-site` deploys one site:
   ranges, which every Cloudflare account shares, so they admit Cloudflare and not only your zone, and Azure's
   `168.63.129.16` address. Optionally set `app_service.cdn_origin_header_name` and the sensitive top-level
   `cdn_origin_header_values` to require a zone-specific header on every Cloudflare address rule for both the app
-  and its staging slot. With Front Door and `front_door.enabled` true (the default), a patch
-  that runs after Front Door is created narrows it to your own Front Door profile and drops the `168.63.129.16`
-  rule. The web app resource does not ignore that change, so a later apply is expected to restore the module's own
-  rules: any Front Door profile, with no `X-Azure-FDID` check, plus `168.63.129.16`. Nothing guarantees that the
-  patch runs again. Review the web app's plan before every apply; see
-  [Request flow: Azure Front Door](docs/architecture.md#request-flow-azure-front-door). With `azure_front_door`,
-  the staging slot is not patched: it accepts any Front Door profile and keeps the `168.63.129.16` rule. With
-  `cloudflare` or `direct`, it has the main site's rules. The SCM (Kudu) endpoints of the web app and the slot have
+  and its staging slot. With Front Door, the composition creates the profile first and passes its
+  `resource_guid` (the Front Door ID) to the App Service module. The web app and its staging slot each own their
+  complete restriction list from creation: allow `168.63.129.16`, allow the `AzureFrontDoor.Backend` service tag only
+  when the `X-Azure-FDID` header carries your profile's ID, and deny everything else. No second resource patches
+  either list. `front_door.enabled = false` with `cdn_provider = "azure_front_door"` fails a precondition rather
+  than admitting every Front Door profile. See
+  [Request flow: Azure Front Door](docs/architecture.md#request-flow-azure-front-door) and the
+  [security model](docs/security-model.md#origin-restricted-to-the-cdn); a deployment upgrading from v4.3.4 or
+  earlier should read the [Front Door origin restriction migration](docs/upgrading/front-door-origin-restrictions.md).
+  With `cloudflare` or `direct`, the slot has the main site's rules. The SCM (Kudu) endpoints of the web app and the slot have
   their own rules and allow all addresses by default; see [Network](docs/architecture.md#network).
 - **Web tier.** A Linux web app runs the Microsoft WordPress container, with a staging slot on S\* and P\* SKUs.
   Several sites can share one App Service plan.
@@ -248,12 +279,12 @@ Prices for each SKU, with their date and region, are in the [cost guide](docs/co
   through service endpoints
 - **IP Restrictions**: With `cloudflare`, the main site accepts Cloudflare's address ranges, which every Cloudflare
   account shares, and Azure's `168.63.129.16` address. The optional CDN origin header binds those shared address
-  rules to requests carrying your bearer secret. With `azure_front_door` and `front_door.enabled` true (the
-  default), the patch applied after Front Door is created makes it accept only your Front Door profile and drops
-  the `168.63.129.16` rule. A later apply is expected to restore the module's own rules (any Front Door profile, plus `168.63.129.16`), and nothing
-  guarantees the patch runs again. The staging slot accepts any Front Door profile. With
-  `front_door.enabled = false`, both accept any Front Door profile, and the main site keeps the
-  `168.63.129.16` rule. The SCM (Kudu) endpoint has its own rules and allows all addresses by default
+  rules to requests carrying your bearer secret. With `azure_front_door`, the main site and the staging slot each
+  accept `168.63.129.16` and the `AzureFrontDoor.Backend` service tag only with your profile's ID in the
+  `X-Azure-FDID` header, and deny everything else. The App Service module owns both lists; nothing patches them
+  afterwards. `front_door.enabled = false` with `azure_front_door` fails a precondition instead of admitting every
+  Front Door profile. See [Origin restricted to the CDN](docs/security-model.md#origin-restricted-to-the-cdn).
+  The SCM (Kudu) endpoint has its own rules and allows all addresses by default
 - **TLS 1.2**: Minimum version on the web app, the storage account and the Front Door custom domain. MySQL does
   not require TLS (`require_secure_transport = OFF`)
 
