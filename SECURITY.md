@@ -6,8 +6,12 @@ The following versions of azure-wordpress are currently supported with security 
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 4.x     | :white_check_mark: |
-| < 4.0   | :x:                |
+| 5.x     | :white_check_mark: |
+| < 5.0   | :x:                |
+
+Support for 4.x has ended. v5.0.0 removes two inputs that nothing read and changes no resource, so a configuration
+on v4.3.5 upgrades by deleting those arguments; see [4.3 to 5.0](docs/upgrading/v4.3-to-v5.0.md). From an earlier
+4.x release, read the [upgrade guide](docs/upgrading/README.md) first.
 
 ## Reporting a Vulnerability
 
@@ -72,8 +76,9 @@ to you, and the code behind each control.
   for it
 - Put a CDN in front of the origin: set `cdn_provider` to `"cloudflare"` or `"azure_front_door"`, and the module
   admits only that CDN's address ranges at the origin. Cloudflare's ranges are shared by every Cloudflare account,
-  so they admit Cloudflare and not only your zone. With `front_door.enabled` true (the default), Front Door is bound to your profile by `X-Azure-FDID` on the main
-  app only; with it false, any Front Door profile is admitted (see
+  so they admit Cloudflare and not only your zone. Front Door is bound to your profile by `X-Azure-FDID` on both the
+  main app and the staging slot; `front_door.enabled = false` with `azure_front_door` fails a precondition rather
+  than admitting any Front Door profile (see
   [Binding the origin to one CDN account](docs/security-model.md#binding-the-origin-to-one-cdn-account)). The default, `"direct"`, leaves the origin open to everyone. The restriction
   takes effect in the apply that sets `cdn_provider`, whether or not DNS sends visitors through the CDN yet, and App
   Service answers every other request with HTTP 403. On a live site:

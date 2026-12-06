@@ -5,7 +5,8 @@ Usage::
 
     python -I scripts/check-doc-anchors.py [--links] [PAGE ...]
 
-Without arguments the five versioned pages under ``docs/`` are checked. For every
+Without arguments the five versioned pages under ``docs/`` are checked, together with the
+root ``README.md`` and ``SECURITY.md``, the pages a reader meets first. For every
 ``path:line`` or ``path:line-line`` reference (a bare ``:line`` token inherits the last path
 named in the same paragraph) the script reads the cited line(s) in the working tree and
 reports whether they contain at least one identifier that the citing paragraph names; for a
@@ -39,6 +40,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ALLOW_FILE = Path(__file__).resolve().with_suffix(".allow")
 DEFAULT_PAGES = [
+    "README.md",
+    "SECURITY.md",
     "docs/architecture.md",
     "docs/cost.md",
     "docs/deployment-guide.md",
