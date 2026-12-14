@@ -9,7 +9,7 @@ permissions: {}
 
 jobs:
   freshness:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/pin-freshness.yml@ea8f45ef8fed3a460b424273fbfd5ab96402e850 # v3.1.5
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/pin-freshness.yml@ff30999af0a866c21540a3442d4533adc6430361 # v3.1.6
     permissions:
       contents: read
       issues: write

@@ -68,7 +68,7 @@ jobs:
         )
       )
     # PIN to the IMMUTABLE commit SHA (tags are mutable) — NEVER @main.
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@ea8f45ef8fed3a460b424273fbfd5ab96402e850 # v3.1.5
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@ff30999af0a866c21540a3442d4533adc6430361 # v3.1.6
     with:
       pr_number: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
       config_path: scan-config.yaml
