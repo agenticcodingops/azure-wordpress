@@ -11,3 +11,4 @@ This directory is the documentation home for adopters of Azure WordPress.
 - [Operations](operations/README.md) — operate, troubleshoot and recover deployed sites.
 - [Patterns](patterns/) — apply optional deployment and protection patterns.
 - [Architecture decision records](adr/README.md) — read the project's design decisions.
+- [Site facts](site/facts.md) — plain-English claims for agenticcodingops.com, each with the file that supports it.

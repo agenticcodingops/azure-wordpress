@@ -44,6 +44,7 @@ The [`docs/`](docs/README.md) directory is the documentation home:
 - [Operations](docs/operations/README.md)
 - [Patterns](docs/patterns/)
 - [Architecture decision records](docs/adr/README.md)
+- [Site facts](docs/site/facts.md)
 
 ## Features
 
