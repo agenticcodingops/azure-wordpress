@@ -7,6 +7,7 @@ name: Gitleaks
 #   push, schedule, workflow_dispatch: scans the full history of every branch
 # A finding exits non-zero and fails the job. Values are always redacted in the log.
 # Existing .gitleaks.toml and .gitleaksignore files at the repo root are picked up automatically.
+# first-parent merge diffs are used so secrets added by merges with three or more parents are scanned.
 
 on:
   push:
@@ -26,6 +27,8 @@ jobs:
   gitleaks:
     name: Secret scan (Gitleaks)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
       - name: Checkout full history
@@ -58,9 +61,15 @@ jobs:
           [[ "${BASE_SHA}" =~ ^[0-9a-f]{40}$ && "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]
           git cat-file -e "${BASE_SHA}^{commit}"
           git cat-file -e "${HEAD_SHA}^{commit}"
-          gitleaks git --redact --verbose --no-banner --log-opts="--diff-merges=remerge ${BASE_SHA}..${HEAD_SHA}" .
+          # Use the scanner config of the base branch, never the PR head's, so a PR cannot
+          # allowlist its own secret. A file missing on the base branch is removed.
+          for f in .gitleaks.toml gitleaks.toml .gitleaksignore; do
+            rm -f -- "$f"
+            if git cat-file -e "${BASE_SHA}:${f}" 2>/dev/null; then git show "${BASE_SHA}:${f}" > "$f"; fi
+          done
+          gitleaks git --redact --verbose --no-banner --log-opts="--diff-merges=first-parent ${BASE_SHA}..${HEAD_SHA}" .
 
       - name: Scan full history
         if: github.event_name != 'pull_request'
         shell: bash
-        run: gitleaks git --redact --verbose --no-banner --log-opts="--all --diff-merges=remerge" .
+        run: gitleaks git --redact --verbose --no-banner --log-opts="--all --diff-merges=first-parent" .
