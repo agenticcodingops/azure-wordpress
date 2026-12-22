@@ -1,0 +1,91 @@
+name: Gitleaks
+
+# Secret scan with the gitleaks CLI (pinned release, checksum verified).
+# The CLI is used instead of gitleaks/gitleaks-action because that action needs a
+# GITLEAKS_LICENSE secret for repositories owned by an organisation.
+#   pull_request: scans the commits the PR adds
+#   push, schedule, workflow_dispatch: scans the full history of every branch
+# A finding exits non-zero and fails the job. Secret values are never printed: the scan runs without
+# --verbose and a failure lists only rule, file, line and commit. Inline `gitleaks:allow` comments are ignored.
+# Existing .gitleaks.toml and .gitleaksignore files at the repo root are picked up automatically.
+# --text and --no-textconv stop a .gitattributes rule from hiding a file's contents from the scan.
+# first-parent merge diffs are used so secrets added by merges with three or more parents are scanned.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitleaks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: Secret scan (Gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Install checksum-verified Gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="8.30.1"
+          asset="gitleaks_${version}_linux_x64.tar.gz"
+          expected="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          curl -fsSL -o "${RUNNER_TEMP}/${asset}" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${asset}"
+          echo "${expected}  ${RUNNER_TEMP}/${asset}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${asset}" -C "${RUNNER_TEMP}" gitleaks
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
+
+      - name: Scan the PR commit range
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "${BASE_SHA}" =~ ^[0-9a-f]{40}$ && "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]
+          # The checkout does not persist credentials, so authenticate this one fetch explicitly.
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin "${BASE_SHA}"
+          fi
+          git cat-file -e "${BASE_SHA}^{commit}"
+          git cat-file -e "${HEAD_SHA}^{commit}"
+          # Use the scanner config of the base branch, never the PR head's, so a PR cannot
+          # allowlist its own secret. A file missing on the base branch is removed.
+          for f in .gitleaks.toml gitleaks.toml .gitleaksignore; do
+            rm -f -- "$f"
+            if git cat-file -e "${BASE_SHA}:${f}" 2>/dev/null; then git show "${BASE_SHA}:${f}" > "$f"; fi
+          done
+          gitleaks git --redact --no-banner --ignore-gitleaks-allow --report-format json --report-path "${RUNNER_TEMP}/gitleaks-report.json" --log-opts="--text --no-textconv --diff-merges=first-parent ${BASE_SHA}..${HEAD_SHA}" .
+
+      - name: Scan full history
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: gitleaks git --redact --no-banner --ignore-gitleaks-allow --report-format json --report-path "${RUNNER_TEMP}/gitleaks-report.json" --log-opts="--all --text --no-textconv --diff-merges=first-parent" .
+
+      - name: List findings (rule, file, line, commit; no values)
+        if: failure()
+        shell: bash
+        run: |
+          if [ -s "${RUNNER_TEMP}/gitleaks-report.json" ]; then
+            jq -r '.[] | "\(.RuleID)  \(.File):\(.StartLine)  commit \(.Commit[0:12])"' "${RUNNER_TEMP}/gitleaks-report.json"
+          fi
