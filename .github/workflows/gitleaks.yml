@@ -8,6 +8,7 @@ name: Gitleaks
 # A finding exits non-zero and fails the job. Secret values are never printed: the scan runs without
 # --verbose and a failure lists only rule, file, line and commit. Inline `gitleaks:allow` comments are ignored.
 # Existing .gitleaks.toml and .gitleaksignore files at the repo root are picked up automatically.
+# --text and --no-textconv stop a .gitattributes rule from hiding a file's contents from the scan.
 # first-parent merge diffs are used so secrets added by merges with three or more parents are scanned.
 
 on:
@@ -57,10 +58,15 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "${BASE_SHA}" =~ ^[0-9a-f]{40}$ && "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]
-          git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "${BASE_SHA}"
+          # The checkout does not persist credentials, so authenticate this one fetch explicitly.
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" fetch --no-tags origin "${BASE_SHA}"
+          fi
           git cat-file -e "${BASE_SHA}^{commit}"
           git cat-file -e "${HEAD_SHA}^{commit}"
           # Use the scanner config of the base branch, never the PR head's, so a PR cannot
@@ -69,12 +75,12 @@ jobs:
             rm -f -- "$f"
             if git cat-file -e "${BASE_SHA}:${f}" 2>/dev/null; then git show "${BASE_SHA}:${f}" > "$f"; fi
           done
-          gitleaks git --redact --no-banner --ignore-gitleaks-allow --report-format json --report-path "${RUNNER_TEMP}/gitleaks-report.json" --log-opts="--diff-merges=first-parent ${BASE_SHA}..${HEAD_SHA}" .
+          gitleaks git --redact --no-banner --ignore-gitleaks-allow --report-format json --report-path "${RUNNER_TEMP}/gitleaks-report.json" --log-opts="--text --no-textconv --diff-merges=first-parent ${BASE_SHA}..${HEAD_SHA}" .
 
       - name: Scan full history
         if: github.event_name != 'pull_request'
         shell: bash
-        run: gitleaks git --redact --no-banner --ignore-gitleaks-allow --report-format json --report-path "${RUNNER_TEMP}/gitleaks-report.json" --log-opts="--all --diff-merges=first-parent" .
+        run: gitleaks git --redact --no-banner --ignore-gitleaks-allow --report-format json --report-path "${RUNNER_TEMP}/gitleaks-report.json" --log-opts="--all --text --no-textconv --diff-merges=first-parent" .
 
       - name: List findings (rule, file, line, commit; no values)
         if: failure()
