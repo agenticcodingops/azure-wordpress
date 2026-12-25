@@ -1,12 +1,15 @@
 # DNS Zones Module Variables
 # Layer 1 Foundation - Private DNS Zones for MySQL
 
+# Retained for callers that still pass this input.
+# tflint-ignore: terraform_unused_declarations
 variable "project_name" {
-  description = "Project name used in resource naming (lowercase, 2-24 chars)"
+  description = "Unused and deprecated for removal in the next major version."
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{0,22}[a-z0-9]$", var.project_name))
+    condition     = var.project_name == null || can(regex("^[a-z][a-z0-9-]{0,22}[a-z0-9]$", var.project_name))
     error_message = "Project name must be 2-24 lowercase alphanumeric characters with optional hyphens."
   }
 }

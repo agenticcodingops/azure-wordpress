@@ -38,7 +38,7 @@ Layer 2 (Application): modules/database, modules/storage, modules/key-vault → 
   - Sub-modules must not hardcode environment defaults (which are resolved by the composition module), but they may enforce production safety invariants (such as the database module's `enforce_production_sku` check).
 - **Dependency Flow & Circular Dependency Handling**:
   - Application Insights is provisioned between layers so its connection string is written to Key Vault before App Service is provisioned.
-  - Front Door uses `azapi_update_resource` to inject the Front Door ID into App Service IP restrictions post-creation.
+  - App Service matches the Front Door profile GUID in the `x_azure_fdid` header of the app and staging slot IP restrictions.
 
 ---
 

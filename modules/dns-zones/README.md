@@ -39,7 +39,7 @@ MySQL Flexible Server with VNet integration requires Private DNS zones to:
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|----------|
-| project_name | Project name (lowercase, 2-24 chars). Validated, but not used in the zone or link name | string | - | yes |
+| project_name | Unused and deprecated for removal in the next major version | string | `null` | no |
 | site_name | Site name for resource naming | string | - | yes |
 | resource_group_name | Resource group name | string | - | yes |
 | vnet_id | VNet ID to link the DNS zone | string | - | yes |
@@ -85,7 +85,7 @@ The module enforces these validations at plan time:
 
 | Variable | Rule | Error Message |
 |----------|------|---------------|
-| `project_name` | `^[a-z][a-z0-9-]{0,22}[a-z0-9]$` | Project name must be 2-24 lowercase alphanumeric characters with optional hyphens |
+| `project_name` | When non-null: `^[a-z][a-z0-9-]{0,22}[a-z0-9]$` | Project name must be 2-24 lowercase alphanumeric characters with optional hyphens |
 | `site_name` | `^[a-z0-9-]+$` | Site name must contain only lowercase letters, numbers, and hyphens |
 
 <!-- BEGIN_TF_DOCS -->
@@ -117,7 +117,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Project name used in resource naming (lowercase, 2-24 chars) | `string` | n/a | yes |
+| <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Unused and deprecated for removal in the next major version. | `string` | `null` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Name of the resource group | `string` | n/a | yes |
 | <a name="input_site_name"></a> [site\_name](#input\_site\_name) | Site name used for resource naming (lowercase, hyphens only) | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to apply to all resources | `map(string)` | `{}` | no |
