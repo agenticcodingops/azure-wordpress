@@ -74,8 +74,10 @@ module "networking" {
   they filter only when its `cdn_provider` is `cloudflare` or `azure_front_door`; with
   `direct`, that module's default, they admit every visitor. Called on its own, the
   `app-service` module defaults to `cdn_provider = "none"` with `front_door_enabled = true`,
-  which resolves to `azure_front_door`: it allows only traffic from the `AzureFrontDoor.Backend`
-  service tag and Azure's health-probe address `168.63.129.16`, and denies the rest.
+  which resolves to `azure_front_door`. That mode needs a non-empty `front_door_id`. Without one the plan
+  fails, or the apply does when the ID is not known until then.
+  It allows only Azure's health-probe address `168.63.129.16` and traffic from the `AzureFrontDoor.Backend`
+  service tag whose `X-Azure-FDID` header matches that ID, and denies the rest.
   The NSG has no outbound rules, so Azure's default outbound rules apply.
 - **Private endpoint subnet:** created, but no module in this repository places a private
   endpoint in it.

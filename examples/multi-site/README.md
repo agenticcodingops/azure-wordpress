@@ -37,9 +37,10 @@ with dated prices.
 
 Every site creates three Cloudflare page rules, and their URLs are built from the zone's domain, so they match every
 host in the zone. The Free plan allows three page rules per zone, so this example's three sites in one zone make
-the second site's apply fail on Free. Set `enable_page_rules = false` in the
-`cloudflare` block of all but one site, and keep it `true` on the site that should hold the rules. Removing that
-site removes the rules for all three. See note 3 of the [cost guide](../../docs/cost.md#price-table).
+the second site's apply fail on Free. One site should hold the rules. The
+`cloudflare` block in `main.tf` is shared by every site, so add `enable_page_rules = each.key == "main-site"` to it,
+with the `sites` key of the site you choose, and not a plain `true` or `false`. Removing that site removes
+the rules for all three. See note 3 of the [cost guide](../../docs/cost.md#price-table).
 
 ## Version Pinning
 
@@ -77,10 +78,11 @@ each one needs its `key_vault_name_suffix` bumped, or both inputs pinned to `tru
    # Edit terraform.tfvars with your values
    ```
 
-   Before you apply, also set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` in each
-   site's `app_service.extra_app_settings` in `main.tf`, as in
+   Before you apply, also set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` in
+   `app_service.extra_app_settings` in `main.tf`, as in
    [getting started](../../docs/getting-started.md#the-administrator-account), so no site leaves the WordPress
-   installer open to whoever reaches it first.
+   installer open to whoever reaches it first. Every site shares that block, so a literal value there applies to all
+   of them. To give each site its own, look the value up by `each.key`.
 
 2. Deploy:
    ```bash

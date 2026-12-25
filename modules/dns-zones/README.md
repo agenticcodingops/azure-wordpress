@@ -39,7 +39,7 @@ MySQL Flexible Server with VNet integration requires Private DNS zones to:
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|----------|
-| project_name | Project name used in resource naming (lowercase, 2-24 chars) | string | - | yes |
+| project_name | Project name (lowercase, 2-24 chars). Validated, but not used in the zone or link name | string | - | yes |
 | site_name | Site name for resource naming | string | - | yes |
 | resource_group_name | Resource group name | string | - | yes |
 | vnet_id | VNet ID to link the DNS zone | string | - | yes |

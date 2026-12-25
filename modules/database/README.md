@@ -7,7 +7,7 @@ Layer 2 Application module for MySQL Flexible Server with VNet integration.
 This module creates:
 - MySQL Flexible Server with delegated subnet (no public access)
 - WordPress database with UTF8MB4 charset
-- Secure transport enforcement (TLS 1.2+)
+- The `require_secure_transport` server parameter, `OFF` by default (set `require_secure_transport = true` to refuse connections without TLS)
 - Optional high availability (Zone Redundant)
 - Geo-redundant backup support
 - Optional slow query log (`slow_query_log_enabled`)
@@ -121,8 +121,9 @@ not restart, but a new `long_query_time` applies to new connections only.
 ## Security
 
 - VNet integration (no public access)
-- TLS 1.2 minimum enforced
-- SSL required for all connections
+- Connections without TLS are accepted by default. Set `require_secure_transport = true` to refuse them
+  (`mysql_require_secure_transport` in the `wordpress-site` composition)
+- The module does not set the server's `tls_version` parameter
 - Private DNS zone for name resolution
 
 <!-- BEGIN_TF_DOCS -->

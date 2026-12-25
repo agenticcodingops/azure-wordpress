@@ -1,7 +1,7 @@
 # Storage Module
 
 Layer 2 Application module for the site's Storage Account: a private uploads container, the
-target of the scheduled App Service backup, and any additional private containers. Media stays on the
+target of the optional scheduled App Service backup, and any additional private containers. Media stays on the
 app's `/home` storage by default; this module installs no WordPress plugin.
 
 ## Overview
@@ -21,8 +21,8 @@ This module creates the storage account the site's backups and any optional Blob
 
 Instead, we use:
 - Immutable container (WordPress baked into image)
-- Media on the app's persistent `/home` storage, backed up on a schedule to a private container
-  in this account (the composition module's `app_service_backup_enabled`)
+- Media on the app's persistent `/home` storage. The composition module can back it up on a schedule to a
+  private container in this account (`app_service_backup_enabled`, off by default)
 - Optionally, a Blob offload plugin that you install and configure yourself
 
 ## Inputs
@@ -82,7 +82,7 @@ Container management is unaffected — `azurerm_storage_container` uses the ARM 
 plane, which network rules do not gate — so Terraform applies cleanly either way.
 
 **What Deny breaks: browsers that read the blob endpoint.** By default no browser does: media stays
-on the app's `/home` storage and the scheduled App Service backup reaches the account over the app
+on the app's `/home` storage and the optional scheduled App Service backup reaches the account over the app
 subnet, so `Deny` is viable. If you install a Blob offload plugin that rewrites media URLs to the
 account's own endpoint (`https://<account>.blob.core.windows.net/...`), browsers fetch media **directly
 from Azure, not through your CDN**, from arbitrary end-user IPs that cannot be allow-listed, and meet the

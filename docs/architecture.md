@@ -210,9 +210,9 @@ Other ordering facts, left out of the diagram:
   120-second wait.
 - The 120-second wait gives the `asuid` TXT record time to propagate before the hostname binding is created. It
   exists only with Cloudflare and a custom domain that is not an `azurewebsites.net` name.
-- The management lock depends only on the resource group. A `CanNotDelete` lock makes Azure refuse every delete in
-  the group, so remove it in an earlier apply before any change that replaces or removes a resource. See
-  [Resource locks](../modules/wordpress-site/README.md#resource-locks).
+- The management lock depends only on the resource group. A `CanNotDelete` lock makes Azure refuse every resource
+  delete in the group, so remove it in an earlier apply before any change that replaces or removes a resource. It does not
+  protect data inside a resource, such as a Key Vault secret. See [Resource locks](../modules/wordpress-site/README.md#resource-locks).
 - With `app_service_backup_enabled = true`, the web app's backup block takes a container SAS that the module reads
   from the storage account at plan time. The plan that turns the backup on, and each plan that rotates the SAS, defers
   that read to apply, so the app's `storage_account_url` is known after apply that once; it is an in-place update, not
@@ -581,7 +581,7 @@ inbound requests is the web app's access restriction list:
 | `cdn_provider` | Main site allows | Default action |
 | --- | --- | --- |
 | `cloudflare` | `168.63.129.16/32`, Cloudflare IPv4 and IPv6 ranges (any Cloudflare account) | Deny |
-| `azure_front_door` | `AzureFrontDoor.Backend` with the profile's `X-Azure-FDID` (app and slot) | Deny |
+| `azure_front_door` | `168.63.129.16/32`, `AzureFrontDoor.Backend` with the profile's `X-Azure-FDID` (app and slot) | Deny |
 | `direct` | `168.63.129.16/32` | Allow |
 
 **The SCM (Kudu) endpoint is a separate gate.** The web app and the slot each have one. Their rules come from

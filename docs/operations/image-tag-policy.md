@@ -145,7 +145,9 @@ stateDiagram-v2
    curl -sS -o /dev/null -w '%{http_code}\n' https://<custom-domain>/wp-includes/images/blank.gif
    ```
 
-   Expect `200`. If SSH or Kudu does not work after an image change, treat the image as wrong.
+   Expect `200`. If SSH or Kudu worked before the image change and does not work after it, treat the image as wrong. If
+   you have not used them on this site before, first check the SCM access rules (`app_service_scm_ip_restrictions`) and
+   your sign-in: those are separate from the image.
 7. **Soak in nonprod**, then repeat steps 1 to 6 in production with the same tag. Production is a reviewed change; read
    its plan first.
 

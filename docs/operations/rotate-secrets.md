@@ -10,7 +10,7 @@ plainly which ones have a procedure that was exercised and which do not.
 | Values you pass in `extra_secrets` (an SMTP password, for example) | Key Vault secret, read by the app through a Key Vault reference | Change the input, apply, refresh the reference | [Key Vault secrets](#key-vault-secrets-you-supply) |
 | `db-password`, the MySQL administrator password | State, the server, and the `db-password` Key Vault secret | **No exercised procedure.** An untested outline follows | [Database password](#database-password-untested) |
 | `storage-key`, the storage account key | State and the `storage-key` Key Vault secret (when `storage_key_secret_enabled` is true) | Renew the key, then apply | [Storage account key](#storage-account-key) |
-| The backup container SAS | App Service backup configuration and state | Automatic: re-issued by the first plan after `sas_rotation_days` | [Backup SAS](#backup-sas) |
+| The backup container SAS | App Service backup configuration and state | The first plan after `sas_rotation_days` proposes a new SAS; apply it before the old one expires | [Backup SAS](#backup-sas) |
 | `cdn_origin_header_values` | State, the app's access restrictions, the CDN edge rule | Accept old and new together, switch the edge, drop the old value | [Origin-header values](#origin-header-values) |
 | Cloudflare API tokens | CI secrets | Create, replace, verify, revoke | [Cloudflare API tokens](#cloudflare-api-tokens) |
 | `appinsights-connection` | Key Vault secret | The module has no rotation procedure for it | |
@@ -121,8 +121,9 @@ and expect a short outage between steps 3 and 5.
    az mysql flexible-server backup create --resource-group <resource-group> --name <server-name> --backup-name pre-rotation-<date>
    ```
 
-2. **Generate a new value in state only.** Run a job as the environment's CI identity, never as yourself (a plan under
-   another identity replaces the Terraform access policy, see
+2. **Generate a new value and write it to state and Key Vault.** The server keeps the old password until
+   step 3. Run a job as the environment's CI identity, never as yourself (a plan under another identity replaces the
+   Terraform access policy, see
    [Troubleshooting](troubleshooting.md#a-plan-wants-to-replace-the-terraform-access-policy)):
 
    ```bash
@@ -165,11 +166,13 @@ change that password inside WordPress after you sign in ([Getting started](../ge
    az storage account keys renew --resource-group <resource-group> --account-name <storage-account> --key primary
    ```
 
-3. **Apply immediately.** The plan shows the web app's backup block updated in place with a new SAS, and, only when
-   `storage_key_secret_enabled` is true, the `storage-key` secret updated too (the module writes no such secret when it is false).
-   Do not wait for the secret line: the backup needs the apply either way ([README, The SAS](../../modules/wordpress-site/README.md#the-sas-source-rotation-and-trade-off)).
+3. **Apply immediately.** With `app_service_backup_enabled = true` (off by default), the plan shows the web app's backup
+   block updated in place with a new SAS. With `storage_key_secret_enabled = true` (the default), it shows the
+   `storage-key` secret updated; the module writes no such secret when it is false. Expect only the lines for the
+   features you use. A scheduled backup needs the apply even when there is no secret line
+   ([README, The SAS](../../modules/wordpress-site/README.md#the-sas-source-rotation-and-trade-off)).
 4. **Refresh the reference** if a plugin uses `MICROSOFT_AZURE_ACCOUNT_KEY` (the `az rest` call above).
-5. **Check the backup**: list the backups and confirm a new one finishes after the apply.
+5. **Check the backup**, if one is scheduled: list the backups and confirm a new one finishes after the apply.
 
    ```bash
    az webapp config backup list --resource-group <app-resource-group> --webapp-name <app-name> -o json
@@ -181,9 +184,11 @@ change that password inside WordPress after you sign in ([Getting started](../ge
 
 ## Backup SAS
 
-Nothing to do by hand. The first plan after `sas_rotation_days` (default 180) replaces the three `time` resources and
-updates the web app's backup block. Apply it before `sas_validity_days` (default 365) from the rotation date elapses, or
-the backup stops. Schedule a plan-only run and read the dates from the module outputs
+You generate nothing by hand, but the rotation needs an apply. The first plan after `sas_rotation_days` (default 180)
+replaces the three `time` resources and updates the web app's backup block. Apply it before the current SAS expires, or
+the backup stops. The SAS lasts `sas_validity_days` (default 365) from the day it was issued, not from the day its
+rotation falls due, so the defaults leave about 185 days for the apply. Schedule a plan-only run and read the dates
+from the module outputs
 `app_service_backup_sas_rotation_rfc3339` and `app_service_backup_sas_expiry_rfc3339`
 ([deployment guide Verify item 7](../deployment-guide.md#verify)).
 

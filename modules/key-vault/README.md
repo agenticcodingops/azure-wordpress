@@ -6,7 +6,7 @@ Layer 2 Application module for secrets management with managed identity access.
 
 This module creates:
 - Azure Key Vault for site-specific secrets
-- Access policy for App Service managed identity
+- Access policy for App Service managed identity, when you pass its principal ID
 - Access policy for Terraform deployment principal
 - Soft-delete and purge protection
 
@@ -29,7 +29,9 @@ module "key_vault" {
   resource_group_name = azurerm_resource_group.main.name
   tenant_id           = data.azurerm_client_config.current.tenant_id
 
-  app_service_principal_id = module.app_service.principal_id
+  # This input decides a count, so it must be known at plan time, and a new app's identity is not.
+  # Pass this placeholder and grant the app its policy below. For an existing app, pass its principal ID.
+  app_service_principal_id = "00000000-0000-0000-0000-000000000000"
 
   # Terraform is NOT a trusted Azure service, and the vault denies public access by
   # default, so the deploying principal must be reachable or creating the secrets
@@ -45,6 +47,27 @@ module "key_vault" {
   }
 
   tags = local.tags
+}
+
+# The app's own policy, as the wordpress-site composition declares it. Leave it out if you
+# passed an existing app's principal ID above.
+resource "azurerm_key_vault_access_policy" "app_service" {
+  key_vault_id = module.key_vault.id
+  tenant_id    = data.azurerm_client_config.current.tenant_id
+  object_id    = module.app_service.principal_id
+
+  secret_permissions = ["Get", "List"]
+}
+
+# The staging slot has its own identity, so it needs its own policy to read the same secrets.
+resource "azurerm_key_vault_access_policy" "staging_slot" {
+  count = module.app_service.staging_slot_enabled ? 1 : 0
+
+  key_vault_id = module.key_vault.id
+  tenant_id    = data.azurerm_client_config.current.tenant_id
+  object_id    = module.app_service.staging_slot_principal_id
+
+  secret_permissions = ["Get", "List"]
 }
 ```
 

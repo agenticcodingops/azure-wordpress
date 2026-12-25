@@ -173,6 +173,10 @@ module "app_service" {
 
   custom_domain = "staging.example.com"
 
+  # Left unset, this resolves to Azure Front Door, and the plan fails without front_door_id.
+  # For Front Door, set "azure_front_door" and front_door_id = module.front_door.resource_guid.
+  cdn_provider = "cloudflare"
+
   tags = local.tags
 }
 ```
