@@ -4,8 +4,12 @@ Both schedules request Monday **06:00 UTC**; GitHub can delay scheduled runs.
 This repository follows the shared dependency-update template and the org-wide
 plan tracked here by [#144](https://github.com/agenticcodingops/azure-wordpress/issues/144).
 The freshness caller also supports manual dispatch. Its workflow and script
-checkout pin public auto-code-scanning `ea8f45ef8fed3a460b424273fbfd5ab96402e850`
-(v3.1.5). This change schedules reporting; it changes no application pin.
+checkout pin public auto-code-scanning `7e6b93f6a198159ad5c989f29798bf21896f2a53`
+(v3.1.7). This change schedules reporting; it changes no application pin.
+
+**2026-12-25.** Adopted v3.1.7. Its strict Checkov hook counts a failed check
+with no severity as HIGH. Local pushes use the regular Checkov hook, and CI
+gates the reusable scan report. Neither invokes the strict hook.
 
 ## Inventory and coverage
 
@@ -103,13 +107,13 @@ GITHUB_TOKEN="$(gh auth token)" python -I -c \
   --repository agenticcodingops/azure-wordpress --dry-run
 ```
 
-Use a separate reviewed checkout of the caller's exact v3.1.5 SHA as `PLATFORM`.
+Use a separate reviewed checkout of the caller's exact v3.1.7 SHA as `PLATFORM`.
 The preview prints the complete report without writing an issue. Outdated pins
 and drift exit 0, lookup/extraction failures exit 1, and configuration errors
 exit 2. Preserve failures in review evidence.
 
 After merge the operator dispatches the first write run; a dry run proves no
-scheduled run or issue write. Keep the rolling issue open: v3.1.5 preserves its
+scheduled run or issue write. Keep the rolling issue open: v3.1.7 preserves its
 state and does not reopen a closed issue. Successful runs replace its body, so
 put durable discussion in comments.
 
@@ -117,4 +121,4 @@ Add an entry for every new manifest directory. Add every active hand-kept pin
 and mirror to the JSON with context-specific extraction patterns and verbatim
 preconditions. Give manual selections a `review_reason`, record unsupported
 sources explicitly, and move both caller SHAs together with the reviewed template.
-See the public [pin guide](https://github.com/agenticcodingops/auto-code-scanning/blob/ea8f45ef8fed3a460b424273fbfd5ab96402e850/docs/PIN-FRESHNESS.md).
+See the public [pin guide](https://github.com/agenticcodingops/auto-code-scanning/blob/7e6b93f6a198159ad5c989f29798bf21896f2a53/docs/PIN-FRESHNESS.md).

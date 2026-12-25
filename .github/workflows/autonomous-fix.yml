@@ -1,6 +1,6 @@
 # =============================================================================
 # Autonomous Fix (CALLER) — consumes the shared, hardened fix-loop from
-# agenticcodingops/auto-code-scanning @ v3.1.5 (pinned by SHA).
+# agenticcodingops/auto-code-scanning @ v3.1.7 (pinned by SHA).
 #
 # Thin caller: owns ONLY the privilege boundary (who/when); all hardened logic
 # (analyze/verify/apply split, allowlist/gated gate, secret re-scan, .fix-attempts
@@ -68,11 +68,11 @@ jobs:
         )
       )
     # PIN to the IMMUTABLE commit SHA (tags are mutable) — NEVER @main.
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@ea8f45ef8fed3a460b424273fbfd5ab96402e850 # v3.1.5
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@7e6b93f6a198159ad5c989f29798bf21896f2a53 # v3.1.7
     with:
       pr_number: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
       config_path: scan-config.yaml
-      scanning_repo_ref: ea8f45ef8fed3a460b424273fbfd5ab96402e850 # v3.1.5
+      scanning_repo_ref: 7e6b93f6a198159ad5c989f29798bf21896f2a53 # v3.1.7
     # Least privilege: pass ONLY the secrets the reusable workflow declares.
     secrets:
       AUTOFIX_TOKEN: ${{ secrets.AUTOFIX_TOKEN }}

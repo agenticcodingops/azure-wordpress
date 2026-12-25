@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/agenticcodingops/auto-code-scanning/ea8f45ef8fed3a460b424273fbfd5ab96402e850/schemas/pin-freshness.schema.json",
+  "$schema": "https://raw.githubusercontent.com/agenticcodingops/auto-code-scanning/7e6b93f6a198159ad5c989f29798bf21896f2a53/schemas/pin-freshness.schema.json",
   "pins": [
     {
       "id": "terraform-cli",

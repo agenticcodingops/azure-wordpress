@@ -33,7 +33,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from safe_io import write_text
-from scan_policy import apply_exceptions, occurrence_fingerprint, suppression_file, load_suppression_entries, baseline_keys, scanner_path, checkov_checks
+from scan_policy import apply_exceptions, suppression_file, load_suppression_entries, baseline_keys, scanner_path, checkov_checks
+from scan_policy import occurrence_fingerprint  # noqa: F401 - Preserve the public scan.occurrence_fingerprint re-export.
 from scan_reports import validate_report, normalize_severity, count_by_severity
 
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
@@ -169,7 +170,7 @@ def run_trivy(scan_dir, severity_filter=None):
     try:
         data = validate_report(json.loads(stdout), "trivy")
     except (ValueError, TypeError):
-        print(f"  [WARN] Trivy returned invalid JSON", file=sys.stderr)
+        print("  [WARN] Trivy returned invalid JSON", file=sys.stderr)
         return findings, True
 
     # Parse Trivy JSON output
@@ -250,7 +251,7 @@ def run_checkov(scan_dir, auto_fix=False, config_file=None, trusted_root=None):
         if isinstance(data, dict):
             data = [data]
     except (ValueError, TypeError):
-        print(f"  [WARN] Checkov returned invalid JSON", file=sys.stderr)
+        print("  [WARN] Checkov returned invalid JSON", file=sys.stderr)
         return findings, True, 0
 
     for check_type in data:

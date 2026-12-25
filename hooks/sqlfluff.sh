@@ -4,11 +4,15 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 require_tool "sqlfluff" || exit 0
 
 read_nul_paths files get_staged_files sql
+# read_nul_paths populates files by name.
+# shellcheck disable=SC2154
 if [[ ${#files[@]} -eq 0 ]]; then
     hook_log "PASS: No SQL files staged"
     exit 0

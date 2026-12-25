@@ -9,6 +9,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 # Verify tool availability
@@ -53,6 +55,8 @@ stderr_file="$(mktemp)"
 report_file="$(mktemp)"
 findings_file="$(mktemp)"
 details_file="$(mktemp)"
+# The EXIT trap invokes this cleanup function.
+# shellcheck disable=SC2329
 cleanup_gitleaks() {
     rm -f "${stderr_file}" "${report_file}" "${findings_file}" "${details_file}"
 }

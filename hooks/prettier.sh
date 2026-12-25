@@ -8,6 +8,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 # An incomplete scan blocks. With the explicit local opt-in it warns and returns.
@@ -29,6 +31,8 @@ inspect_working_dir() {
 }
 
 read_nul_paths all_files get_staged_files ts tsx js jsx json css scss md
+# read_nul_paths populates all_files by name.
+# shellcheck disable=SC2154
 if [[ ${#all_files[@]} -eq 0 ]]; then
     hook_log "PASS: No formattable files staged"
     exit 0
@@ -49,7 +53,7 @@ for f in "${all_files[@]}"; do
     if [[ "${working_dir}" == "." ]]; then
         files+=("${f}")
     elif [[ "${f}" == "${working_dir%/}/"* ]]; then
-        files+=("${f#${working_dir%/}/}")
+        files+=("${f#"${working_dir%/}"/}")
     fi
 done
 if [[ ${#files[@]} -eq 0 ]]; then
@@ -94,6 +98,8 @@ hook_log "Formatting... (${#files[@]} files in ${working_dir})"
 prettier_cmd=("${runner[@]}" --write --ignore-unknown)
 if [[ "${SCAN_TRUST_REPO_CODE:-0}" != 1 ]]; then
     [[ $# -eq 0 ]] || { hook_error "Extra arguments require SCAN_TRUST_REPO_CODE=1"; exit 1; }
+    # require_trusted_app_tool sets trusted_config in the sourced helper.
+    # shellcheck disable=SC2154
     prettier_cmd+=(--config "$trusted_config")
 fi
 for file in "${files[@]}"; do assert_safe_write_path "${working_dir%/}/$file"; done

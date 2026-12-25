@@ -107,7 +107,7 @@ On Windows the checkout is CRLF. Run the commands on an LF copy: `tmp=$(mktemp -
 terraform-docs --output-check fails on the default branch when measured on a Windows machine on 2026-10-11 because modules/wordpress-site/README.md is out of date.
 
 - semgrep.yml: runs in CI only: `semgrep ci` needs SEMGREP_APP_TOKEN (semgrep 1.185.0).
-- terraform-scan.yml: runs in CI only: the shared scan workflow at v3.1.5 (Trivy IaC, Checkov, tflint) uploads SARIF.
+- terraform-scan.yml: runs in CI only: the shared scan workflow at v3.1.7 (Trivy IaC, Checkov, tflint) uploads SARIF.
 - commit-hygiene.yml "Commit Metadata": runs in CI only: it reads the push or pull_request_target event. The same checks are `.githooks/branding-guard.sh`, installed with `sh .githooks/install.sh`.
 - the automated review workflows: runs in CI only: they post a review and need a token.
 
@@ -237,7 +237,7 @@ Copied word for word from the files in the index above, so they are always loade
 
 - Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
 - Review guard and Scan configuration run on every pull request and are not among the required checks, so a red one does not block the merge button: fix it before merging all the same.
-- Move the `uses:` pin and `scanning-repo-ref` together at v3.1.5: the setup job copies a helper from `scanning-repo-ref`, so a `uses:`-only bump fails it.
+- Move the `uses:` pin and `scanning-repo-ref` together at v3.1.7: the setup job copies a helper from `scanning-repo-ref`, so a `uses:`-only bump fails it.
 - Do not add a third skip-list source, and keep `skip_check` in the format "Checkov skip_check Format" requires: the job strips spaces and drops duplicates before it passes the list on, but the Checkov action's own handling of a folded block is what has misled before.
 - `validate.yml` triggers **only on pushes and PRs targeting `main`**. A stacked PR (base = another feature branch) runs none of Format/Validate/Checkov/Documentation — only Semgrep and the reusable scan. Verify stacked work locally (below) and retarget to `main` before relying on CI.
 

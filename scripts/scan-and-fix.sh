@@ -5,6 +5,8 @@
 #
 # Usage: scan-and-fix.sh [secrets|semgrep|terraform|all] [--auto-fix]
 set -uo pipefail
+# The shared helper path is resolved from this script's location at runtime.
+# shellcheck disable=SC1091
 source "$(cd "$(dirname -- "${BASH_SOURCE[0]}")/../hooks/lib" && pwd)/common.sh"
 
 # Parse args independently of position: --auto-fix/--fix is a flag, anything else

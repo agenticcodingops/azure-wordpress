@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Resolve tools without bootstrapping path validation through an unchecked Python.
 _tool_identity() {
     local path="$1" mode="${2:-canonical}" component parent target hop

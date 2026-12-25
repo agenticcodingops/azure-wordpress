@@ -8,11 +8,15 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 require_tool "dotnet" || exit 0
 
 read_nul_paths all_cs get_staged_files cs
+# read_nul_paths populates all_cs by name.
+# shellcheck disable=SC2154
 if [[ ${#all_cs[@]} -eq 0 ]]; then
     hook_log "PASS: No C# files staged"
     exit 0

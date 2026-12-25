@@ -4,6 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 run_push_snapshot "$@"
@@ -60,6 +62,8 @@ start_timer
 # Detect Terraform directories in the selected object tree.
 read_nul_paths scan_dirs detect_changed_dirs
 
+# read_nul_paths populates scan_dirs by name.
+# shellcheck disable=SC2154
 if [[ ${#scan_dirs[@]} -eq 0 ]]; then
     hook_log "PASS: No Terraform files selected"
     exit 0

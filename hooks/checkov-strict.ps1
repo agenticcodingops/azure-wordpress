@@ -1,5 +1,5 @@
 # checkov-strict.ps1 — Checkov Terraform strict scan (hard-fail on CRITICAL + HIGH)
-# Stage: pre-push | Severity: CRITICAL + HIGH hard-fail
+# Stage: pre-push | Severity: CRITICAL + HIGH hard-fail; a missing severity counts as HIGH, as in CI
 param([Parameter(ValueFromRemainingArguments)]$ExtraArgs)
 
 $ErrorActionPreference = 'Stop'
@@ -33,14 +33,18 @@ try {
     foreach ($dir in $scanDirs) {
         if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
 
-        # Build Checkov arguments with hard-fail
-        $checkovArgs = @('-d', $dir, '--framework', 'terraform', '--output', 'json', '--compact', '--quiet', '--hard-fail-on', 'CRITICAL,HIGH')
+        # The threshold is applied below, not with --hard-fail-on: Checkov gives its built-in
+        # checks no severity without a platform API key, and that flag exits 0 for those.
+        $checkovArgs = @('-d', $dir, '--framework', 'terraform', '--output', 'json', '--compact', '--quiet')
 
         # Run Checkov
         $output = & $scanner @checkovArgs --config-file $policyFile 2>&1
         $exitCode = $LASTEXITCODE
 
         if ($exitCode -eq 1) {
+            # Only a report whose findings are all MEDIUM or LOW passes. A report that cannot
+            # be read, or that lists no findings, blocks.
+            $belowThreshold = $false
             # Parse findings
             try {
                 $outputText = $output -join "`n"
@@ -52,13 +56,14 @@ try {
                     $totalHigh += $counts.HIGH
                     $totalMedium += $counts.MEDIUM
                     $totalLow += $counts.LOW
+                    $belowThreshold = ($counts.CRITICAL + $counts.HIGH) -eq 0
                 }
             } catch {
                 $totalCritical += 1
             }
             # Show actionable details so developers know what to fix
             Show-CheckovFindings -JsonOutput ($output -join "`n")
-            $overallExit = 1
+            if (-not $belowThreshold) { $overallExit = 1 }
         } elseif ($exitCode -ne 0) {
             # Any exit but 0 or 1 is a tool error, including crashes and missing codes: blocks unless SCAN_ALLOW_TOOL_ERRORS=1
             $null = Get-HookExitCode -ToolExitCode $exitCode
