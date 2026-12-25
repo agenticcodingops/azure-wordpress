@@ -99,7 +99,8 @@ For tflint, provision a reviewed `.hcl` config and plugin cache outside the chec
 then set absolute `SCAN_TFLINT_CONFIG` and `SCAN_TFLINT_PLUGIN_DIR` paths. Start with
 the pinned platform release's `configs/azure/.tflint.hcl`, without any `plugin_dir`
 setting. Missing prerequisites now block local scans, and so does a scanner that
-crashes or reports no exit code (on Windows too, from v3.1.5). The push off-switch is read
+crashes or reports no exit code (on Windows too, from v3.1.5). Lefthook itself is the
+exception: without it, the Git hooks print a warning and skip every scanner. The push off-switch is read
 from the pushed commit, while staged configuration validation always runs.
 There is no suppression registry or baseline here to migrate to schema 2.0. The local hook also runs Trivy at its configured severity:
 

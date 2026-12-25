@@ -79,8 +79,8 @@ minor and a major release; a major release needs the extra reading in step 1.
 
 ## Verify
 
-- A re-plan as the environment's CI identity reports no changes. With `azure_front_door`, the plan after an apply is
-  not empty (see [deployment guide Verify item 1](../deployment-guide.md#verify)).
+- A re-plan as the environment's CI identity reports no changes. From v4.3.5 that includes `azure_front_door`
+  (see [deployment guide Verify item 1](../deployment-guide.md#verify)).
 - `azurerm_key_vault_access_policy.terraform` was not updated or replaced in any plan.
 - The site answers and the health check is green (`curl -sS -o /dev/null -w '%{http_code}\n' https://<custom-domain>/wp-includes/images/blank.gif` prints `200`).
 - `terraform version` and the lock file match what CI runs.

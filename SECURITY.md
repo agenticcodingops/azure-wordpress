@@ -100,7 +100,9 @@ to you, and the code behind each control.
   container. Terraform is unaffected, because it manages the app through the Azure Resource Manager control plane.
   Read [Hardening the SCM/Kudu endpoint](docs/upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint) first
 - **TLS 1.2 minimum** is enforced on the web app, the storage account and the Front Door custom domain. MySQL
-  does not require TLS: the module sets `require_secure_transport = OFF`
+  does not require TLS by default. Set `mysql_require_secure_transport = true` to refuse connections without it, after
+  you check that the app and any other client use TLS (see
+  [MySQL connections do not require TLS](docs/security-model.md#mysql-connections-do-not-require-tls))
 - See [docs/architecture.md](docs/architecture.md#network) for the network design, and the
   [security model](docs/security-model.md) for what the module enforces and what it leaves to you
 

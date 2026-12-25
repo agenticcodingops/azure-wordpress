@@ -39,7 +39,7 @@ What the sources say:
   az mysql flexible-server upgrade --resource-group <resource-group> --name <restored-server-name> --version 8.4
   ```
 
-  Then run your own SQL against the upgraded copy from a client in the network. **This rehearsal covers the upgrade, the
+  Then run your own SQL against the upgraded copy from a client that can reach it. **This rehearsal covers the upgrade, the
   schema and SQL, not WordPress itself:** the composition wires `DATABASE_HOST` to the site's own server
   (`modules/wordpress-site/main.tf`), so the site's app and slot are not configured to connect to the copy. To exercise the image and plugins
   on 8.4 you would need a throwaway app, outside Terraform and in the same network, with `DATABASE_HOST` set to the copy's
@@ -49,8 +49,9 @@ What the sources say:
   production is `GP_Standard_D2ds_v4` (General Purpose) when you set nothing
   ([README](../../README.md#environment-aware-defaults)).
 - A way to run client tools inside the VNet. The server has no public endpoint and admits port 3306 only from the app
-  subnet, so the checks below run from the app's SSH console or another host in that network. Whether MySQL Shell can be
-  installed in the app's container was not verified here; plan another host if it cannot.
+  subnet, so the checks below run from the app's SSH console. Whether MySQL Shell can be installed in the app's
+  container was not verified here. If it cannot, plan another host, and plan its access too: the database subnet's network security
+  group denies every other source, including other subnets of the same VNet (`modules/networking/main.tf`).
 - A quiet period. Microsoft gives no fixed duration for the upgrade (it "depends on the size and activity" of the
   database), and the site's database is unavailable while it runs. Put the site in a maintenance window.
 - No read replicas, or you upgrade them first (the module creates none).
@@ -126,6 +127,10 @@ Burstable and the module cannot target the copy.
    `module.<site>.module.database.azurerm_mysql_flexible_server.main` with two changed attributes, the SKU
    (`~ sku_name = "B_Standard_B2s" -> "GP_Standard_D2ds_v4"`) and the version (`~ version = "8.0.21" -> "8.4"`), and
    `0 to add, 1 to change, 0 to destroy`. Stop if it shows `forces replacement`.
+   With `monitoring.alerts.mysql.enabled = true`, expect `1 to destroy` instead: the CPU-credits alert
+   (`alert-mysql-cpucreditsremaining-*`) exists only on Burstable SKUs, so leaving the tier deletes it. A
+   `CanNotDelete` lock on the site's resource group refuses that delete, so take the lock off first
+   ([Troubleshooting](troubleshooting.md#a-resource-lock-blocks-a-change)).
 4. **Apply in the maintenance window.** The provider resizes first and then sends the version in a request of its own.
    Expect two restarts and about 7 minutes in all for a small server (about 4 for the resize, about 3 for the
    upgrade). Between the two, the server reports `Ready` on General Purpose and `8.0.21` for a short time; that is not
@@ -139,8 +144,8 @@ Burstable and the module cannot target the copy.
    (the `az mysql flexible-server show` command in step 7 above; add `sku:sku.name, tier:sku.tier` to its query).
 6. **Return to Burstable in a later apply:** set `database.sku_name` back to the Burstable SKU, or remove the override
    so the nonprod default applies. Keep `mysql_version = "8.4"`.
-   The plan shows one in-place change, `sku_name` only, and `0 to destroy`. The resize restarts the server once; it took
-   about 4 minutes.
+   The plan shows one in-place change, `sku_name` only, and `0 to destroy`. With the MySQL alerts on, it also adds the
+   CPU-credits alert back (`1 to add`). The resize restarts the server once; it took about 4 minutes.
 7. **Check the server again:** tier `Burstable`, version `8.4`, state `Ready`. A re-plan reports no changes.
 
 The server is billed at the General Purpose rate from step 4 until step 6 finishes, so do step 6 soon after step 5.

@@ -19,7 +19,7 @@ fails the plan (`modules/wordpress-site/main.tf`).
 | `alert-highcpu-<prefix>` | A route exists | Plan `CpuPercentage` average above `high_cpu_threshold` (80) |
 | `alert-responsetime-<prefix>` | A route exists | `HttpResponseTime` average above 3 seconds over PT5M |
 | `alert-avail-<test>-<prefix>`, with `webtest-<test>-<prefix>` | `availability_tests` has entries | `failed_location_count` or more locations fail in the same window |
-| `alert-mysql-<check>-<prefix>`, where `<check>` is `cpupercent`, `memorypercent`, `storagepercent`, `abortedconnections`, `activeconnections` or `cpucreditsremaining` | `monitoring.alerts.mysql.enabled` | CPU, memory, storage, aborted connections, active connections or CPU credits cross their thresholds |
+| `alert-mysql-<check>-<prefix>`, where `<check>` is `cpupercent`, `memorypercent`, `storagepercent`, `abortedconnections`, `activeconnections` or `cpucreditsremaining` | `monitoring.alerts.mysql.enabled`; `activeconnections` also needs `active_connections_threshold` set, and `cpucreditsremaining` a Burstable SKU | CPU, memory, storage, aborted connections, active connections or CPU credits cross their thresholds |
 | `alert-5xxrate-<prefix>` | `monitoring.alerts.http_5xx_rate.enabled` | 5xx responses exceed `threshold_percent` (5) of production requests, with at least `minimum_requests` (20) |
 | `alert-healthcheck-<prefix>` | `monitoring.alerts.health_check.enabled` | `HealthCheckStatus` average below 100 over PT15M |
 | `alert-resourcehealth-<prefix>` | `monitoring.alerts.resource_health.enabled` | A resource moves into `Degraded` or `Unavailable` for a platform-initiated or unknown cause |
@@ -60,7 +60,8 @@ PHP without an SDK ([README](../../modules/wordpress-site/README.md#failure-anom
 
    Point an availability test at the public custom domain, not the app's own host name: behind Cloudflare or Front
    Door the origin answers `403` to the test agents.
-2. **Plan, apply nonprod, then production.** The plan adds the rules and the action group; it changes nothing else.
+2. **Plan, apply nonprod, then production.** On a site with no alerts yet, the configuration above adds
+   the alert rules, the action group and the availability test (`webtest-home-<prefix>`); it changes nothing else.
 3. **List what exists:**
 
    ```bash
@@ -129,7 +130,8 @@ apply, and a forgotten change hides a real setting.
 
 ## Verify
 
-- Each expected rule is `enabled` and its action list names the site action group.
+- Each expected rule is `enabled` and its action list names the site action group (when `alert_recipients` is set) and
+  every group in `extra_action_group_ids`.
 - The delivery test (A) arrived, and a deliberate threshold change (B) produced a fired alert and an email.
 - After you revert the threshold, a re-plan reports no changes.
 - At least one person outside the team that operates the site has seen a test alert and knows what to do with it.

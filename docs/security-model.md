@@ -27,7 +27,7 @@ flows and the network layout, see [Architecture](architecture.md). To deploy, st
 | Control | Default | You must act? |
 | --- | --- | --- |
 | Origin admits only the CDN's network | Off: `cdn_provider` defaults to `"direct"`, which admits everyone | Yes. Set `cdn_provider` |
-| Key Vault data plane denies public access | On | Allow-list the deploying principal |
+| Key Vault data plane denies public access | On | Yes. Allow-list the egress IP or subnet that Terraform runs from: `key_vault_network_acls_ip_rules` or `key_vault_network_acls_virtual_network_subnet_ids` |
 | Storage data plane denies public access | On | Yes, if media is served from the blob endpoint: set `storage_network_rules_default_action = "Allow"`, which is necessary but not sufficient, because the account disallows anonymous reads. Before go-live, load an uploaded media URL in a signed-out browser; unsigned URLs fail. See [Unknown 6](#unknowns) and [Storage](#key-vault-and-storage-deny-public-access-by-default) |
 | SCM (Kudu) restricted to an allow-list | Off: default action `Allow` | Yes. Set the SCM variables |
 | FTP | Off at the transport layer | No |
@@ -611,7 +611,7 @@ The module has no rotation procedure for the database password, the storage acco
 Application Insights connection string. See the warning under
 [Terraform state](#terraform-state-holds-generated-secrets) before you try to rotate the
 database password. The one secret the module does rotate is the backup container SAS: it is
-re-issued by the first plan after `app_service_backup.sas_rotation_days`, and rotating the account
+re-issued by the first apply after `app_service_backup.sas_rotation_days`, and rotating the account
 key invalidates it until the next apply re-issues it
 ([The SAS: source, rotation and trade-off](../modules/wordpress-site/README.md#the-sas-source-rotation-and-trade-off)).
 

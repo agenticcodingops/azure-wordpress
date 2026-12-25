@@ -35,9 +35,10 @@ flowchart TD
 ## A 403 at the origin is by design
 
 **Cause.** With `cdn_provider = "cloudflare"` the app (and its staging slot) allow only Cloudflare's published address
-ranges and the Azure health-probe address, and deny the rest. With `azure_front_door` they allow the Front Door service
-tag and, on the main app, pin it to your profile with an `X-Azure-FDID` header. These rules belong to the site, so they
-also govern the default `*.azurewebsites.net` host. With the default `cdn_provider = "direct"` nothing is restricted.
+ranges and the Azure health-probe address, and deny the rest. With `azure_front_door` they allow the
+health-probe address and the Front Door service tag, the latter only when the `X-Azure-FDID` header carries your
+profile's ID, on the app and the slot alike. These rules belong to the site, so they also govern the default
+`*.azurewebsites.net` host. With the default `cdn_provider = "direct"` nothing is restricted.
 Sources: `modules/app-service/main.tf` (`ip_restriction`), [security model](../security-model.md#origin-restricted-to-the-cdn).
 
 **Confirm.**
@@ -58,8 +59,9 @@ fault.
 2. **The origin-header filter is on** (`app_service.cdn_origin_header_name` set) and the edge does not send an accepted
    value ([Rotate secrets](rotate-secrets.md#origin-header-values)). Enable the edge rule before the origin filter.
 3. **Cloudflare's address ranges changed.** The ranges are read on every run, so the next plan shows an update; apply it.
-4. **Front Door:** the custom domain is not validated yet, or the main app's restriction list was reset. After an apply
-   the web app can restore the module's list without the FDID check, and the next plan patches it back
+4. **Front Door:** the custom domain is not validated yet, or a restriction list was changed outside Terraform. Check
+   that `AllowFrontDoor` carries your profile's ID. From v4.3.5 the app and the slot each own their whole list, so a
+   restriction change that comes back in every plan is not expected: find what changes it
    ([deployment guide Verify item 1](../deployment-guide.md#verify)).
 
 **Do not** switch to `direct` or add an allow rule to "fix" a 403 from the app's own host. To reach the container for

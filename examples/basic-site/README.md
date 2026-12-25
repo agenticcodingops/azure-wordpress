@@ -25,7 +25,7 @@ choice is visible rather than implied:
 | Input | Why it is set | Tighter alternative |
 |---|---|---|
 | `key_vault_public_network_access_enabled = true` | Terraform is not a trusted Azure service, so creating the vault's secrets 403s unless the deploying principal can reach it. Hosted CI runners have a rotating egress range that cannot be allow-listed. | `key_vault_network_acls_ip_rules = ["<runner IP>"]` on a self-hosted runner with a stable IP |
-| `storage_network_rules_default_action = "Deny"` | The example keeps the default `Deny`. Media stays on the app's `/home` storage by default and the scheduled backup reaches the account over the VNet integration, so nothing in the default setup meets the firewall. Set `Allow` only if you install a Blob offload plugin that points media URLs at the account's own blob endpoint: **visitors' browsers** then fetch media directly from Azure, from addresses that cannot be allow-listed, and with `Deny` those requests 403. `Allow` removes only that firewall gate: the account also disallows anonymous blob access and the uploads container is private, so an anonymous browser still cannot read a blob. See [Media](../../docs/architecture.md#media) and the [security model](../../docs/security-model.md#key-vault-and-storage-deny-public-access-by-default). | None: `Deny` is the tighter setting. If you add such a plugin, do not rely on a CDN custom domain and `storage_network_rules_ip_rules` instead of `Allow`; see [Media](../../docs/architecture.md#media) |
+| `storage_network_rules_default_action = "Deny"` | The example keeps the default `Deny`. Media stays on the app's `/home` storage by default and a scheduled backup, which this example does not turn on, would reach the account over the VNet integration, so nothing in the default setup meets the firewall. Set `Allow` only if you install a Blob offload plugin that points media URLs at the account's own blob endpoint: **visitors' browsers** then fetch media directly from Azure, from addresses that cannot be allow-listed, and with `Deny` those requests 403. `Allow` removes only that firewall gate: the account also disallows anonymous blob access and the uploads container is private, so an anonymous browser still cannot read a blob. See [Media](../../docs/architecture.md#media) and the [security model](../../docs/security-model.md#key-vault-and-storage-deny-public-access-by-default). | None: `Deny` is the tighter setting. If you add such a plugin, do not rely on a CDN custom domain and `storage_network_rules_ip_rules` instead of `Allow`; see [Media](../../docs/architecture.md#media) |
 
 From v3.0.0, Key Vault purge protection and soft-delete retention default by environment —
 `true`/90 in production, `false`/7 in nonprod, so a destroyed nonprod vault's name is
@@ -45,8 +45,8 @@ an existing deployment, because they force a vault replacement.
 3. Before you apply, set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` in
    `app_service.extra_app_settings` in `main.tf`, as in
    [getting started](../../docs/getting-started.md#the-administrator-account). The container then installs
-   WordPress itself on first start. Without them the installer is open from the moment the apply finishes, the app
-   is reachable on its `*.azurewebsites.net` name, and whoever completes the installer first becomes administrator.
+   WordPress itself on first start. Without them the installer is open on the public custom domain from the
+   moment the apply finishes, and whoever completes it first becomes administrator.
 
 4. Initialize and apply:
    ```bash

@@ -5,7 +5,7 @@ what you need first, the steps with exact commands, how to check the result, and
 
 They are generic. Every name, ID and host name is a placeholder such as `<resource-group>`, and a command is shown
 only after its flags were checked against the tool's `--help` or documentation. The runbooks describe release
-**v4.3.0**. They do not repeat the long-form guides: where a guide already explains something they link to it, and
+**v5.0.0**. They do not repeat the long-form guides: where a guide already explains something they link to it, and
 the long-form guides stay the place for the reasoning.
 
 | Runbook | Use it to |

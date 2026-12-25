@@ -52,7 +52,7 @@ The [`docs/`](docs/README.md) directory is the documentation home:
 - **Staging Deployment Slots** with configurable app settings and always-on control
 - **Azure MySQL Flexible Server** on a delegated subnet with private DNS (no public endpoint)
 - **Backup & Recovery** -- configurable PITR retention (1-35 days), geo-redundant backup, storage auto-grow
-- **Storage account** with a private uploads container, also the target for the scheduled App Service backup.
+- **Storage account** with a private uploads container, also the target for the optional scheduled App Service backup.
   Media stays on the app's `/home` storage by default (no Azure Files latency)
 - **Blob Protection** -- versioning, soft-delete retention, additional containers (e.g., wp-backups)
 - **Storage Lifecycle Management** -- auto-tier to Cool, version/snapshot cleanup on schedule
@@ -93,7 +93,7 @@ One call to `modules/wordpress-site` deploys one site:
   They move to Blob Storage only after you install a Blob offload plugin (such as Microsoft Azure Storage for
   WordPress) yourself and make it the default upload target; the module installs none. If you do, the plugin
   points media URLs at the blob endpoint, so browsers fetch media from Azure directly, not through the CDN.
-  The storage firewall defaults to `Deny` (which also suits the scheduled backup, since the app subnet is
+  The storage firewall defaults to `Deny` (which also suits the optional scheduled backup, since the app subnet is
   allow-listed), and setting `Allow` is not enough on its own: the account also
   disallows anonymous blob access and the uploads container is private, so an unsigned media URL
   still fails. See [Media](docs/architecture.md#media).
@@ -147,7 +147,7 @@ module "wordpress_site" {
   # key_vault_network_acls_ip_rules = ["<runner IP>"] instead.
   key_vault_public_network_access_enabled = true
   # The storage firewall defaults to "Deny", which suits the default setup: uploads stay
-  # on the app's /home storage, and the scheduled backup reaches the account over the app
+  # on the app's /home storage, and a scheduled backup, if you turn it on, uses the app
   # subnet. Only if you install a Blob offload plugin that points media URLs at the blob
   # endpoint do visitors' browsers meet the firewall and get 403, and "Allow" removes
   # that gate. It is not enough on its own: the account disallows anonymous blob access
@@ -287,7 +287,7 @@ Prices for each SKU, with their date and region, are in the [cost guide](docs/co
   Front Door profile. See [Origin restricted to the CDN](docs/security-model.md#origin-restricted-to-the-cdn).
   The SCM (Kudu) endpoint has its own rules and allows all addresses by default
 - **TLS 1.2**: Minimum version on the web app, the storage account and the Front Door custom domain. MySQL does
-  not require TLS (`require_secure_transport = OFF`)
+  not require TLS unless you set `mysql_require_secure_transport = true`
 
 See [Network](docs/architecture.md#network) for the detail.
 
@@ -464,7 +464,7 @@ Configure via the `storage` variable:
 
 ```hcl
 storage = {
-  versioning_enabled              = true          # Point-in-time recovery for blobs (default: true)
+  versioning_enabled              = true          # Keep previous versions of blobs (default: true)
   blob_delete_retention_days      = 30            # Soft-delete for blobs (default: 30)
   container_delete_retention_days = 30            # Soft-delete for containers (default: 30)
 
@@ -527,8 +527,14 @@ The module automatically handles these -- do NOT duplicate them in `extra_app_se
 | `WP_HOME` | `https://{custom_domain}` | `https://app-{name}-staging.azurewebsites.net` | Yes |
 | `WP_SITEURL` | `https://{custom_domain}` | `https://app-{name}-staging.azurewebsites.net` | Yes |
 | `WP_DEBUG` | `true` in nonprod, `false` in production | `true` | Yes |
-| `DATABASE_*` | Key Vault reference | Same as production | No |
-| `MICROSOFT_AZURE_*` | Key Vault reference | Same as production | No |
+| `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USERNAME` | Plain values | Same as production | No |
+| `DATABASE_PASSWORD` | Key Vault reference | Same as production | No |
+| `MICROSOFT_AZURE_ACCOUNT_NAME`, `MICROSOFT_AZURE_CONTAINER` | Plain values | Same as production | No |
+| `MICROSOFT_AZURE_ACCOUNT_KEY` | Key Vault reference | Same as production | No |
+
+From stage 2 of the opt-in passwordless database path, the production app logs in with a token while the slot keeps
+its password login, so `DATABASE_USERNAME` and `DATABASE_PASSWORD` become sticky. See
+[Passwordless database access](modules/wordpress-site/README.md#passwordless-database-access-managed-identity).
 
 ### Key Vault Access
 
@@ -548,27 +554,16 @@ resource "azurerm_key_vault_access_policy" "shared" {
 }
 ```
 
-`staging_slot_principal_id` is exported the same way — but do **not** drive `count` from it.
-It is `null` on SKUs without slots (B-tier), yet on S\*/P\* tiers it is *unknown* until the
-slot is created, and Terraform rejects any plan whose `count` is unknown. Guard on the SKU
-you configured instead, which is known at plan time and mirrors the module's own
-`local.sku_supports_slots`:
-
-Declare the SKU once and feed both the module and the `count`, so the two cannot drift:
+`staging_slot_principal_id` is exported the same way, but do **not** drive `count` from it.
+It is `null` when the site has no slot, yet when the site has one it is *unknown* until the
+slot is created, and Terraform rejects any plan whose `count` is unknown. Use the
+`staging_slot_enabled` output instead. It is known at plan time, and it accounts for the SKU
+(`shared_plan_sku` on a shared plan) and for `app_service.staging_slot_enabled = false`:
 
 ```hcl
-locals {
-  app_service_sku = "P1v3"
-}
-
-module "wordpress_site" {
-  # ...
-  app_service = { sku_name = local.app_service_sku }
-}
-
 resource "azurerm_key_vault_access_policy" "shared_staging" {
-  # Known at plan time. Mirrors the module's own local.sku_supports_slots.
-  count = can(regex("^(S|P)[0-9]", local.app_service_sku)) ? 1 : 0
+  # Known at plan time, and true only when the module creates the slot.
+  count = module.wordpress_site.staging_slot_enabled ? 1 : 0
 
   key_vault_id       = azurerm_key_vault.shared.id
   tenant_id          = data.azurerm_client_config.current.tenant_id
