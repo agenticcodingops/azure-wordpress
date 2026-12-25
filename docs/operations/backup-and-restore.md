@@ -23,6 +23,8 @@ Server. To restore a whole site, restore the database to the same moment as the 
 
 - Rights to read and change the database and the storage account in the site's resource group, and the web app and its
   slot in the app's resource group. For a site on a shared plan, the app's group is the shared resource group.
+- For section 2, rights to create and delete a MySQL flexible server in the site's resource group: a point-in-time
+  restore makes a new server, and the last step deletes it.
 - Network reach, for any step that touches data: the MySQL server has no public endpoint and admits port 3306 only
   from the app subnet, and the storage account denies public access by default. Work from the app's SSH console
   (`az webapp ssh --resource-group <app-resource-group> --name <app-name>`) for database work.

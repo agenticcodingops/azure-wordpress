@@ -58,6 +58,17 @@ resource "azurerm_key_vault_access_policy" "app_service" {
 
   secret_permissions = ["Get", "List"]
 }
+
+# The staging slot has its own identity, so it needs its own policy to read the same secrets.
+resource "azurerm_key_vault_access_policy" "staging_slot" {
+  count = module.app_service.staging_slot_enabled ? 1 : 0
+
+  key_vault_id = module.key_vault.id
+  tenant_id    = data.azurerm_client_config.current.tenant_id
+  object_id    = module.app_service.staging_slot_principal_id
+
+  secret_permissions = ["Get", "List"]
+}
 ```
 
 Calling this module directly keeps purge protection **on** and retention at **90 days**.
