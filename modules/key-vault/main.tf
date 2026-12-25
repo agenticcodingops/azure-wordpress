@@ -47,10 +47,10 @@ resource "azurerm_key_vault" "main" {
   soft_delete_retention_days      = var.soft_delete_retention_days
 
   # Network rules - deny by default (CKV_AZURE_109 / AVD-AZU-0013).
-  # bypass = AzureServices lets trusted Azure services (including App Service
-  # Key Vault reference resolution) through. Anything else - notably Terraform's
-  # own data-plane calls to create secrets - must be allow-listed explicitly via
-  # network_acls_ip_rules, or public access re-enabled deliberately.
+  # AzureServices bypasses the firewall for trusted services. App Service resolves
+  # Key Vault references through its allow-listed subnet and Microsoft.KeyVault
+  # service endpoint. Terraform needs an allowed IP or subnet to create secrets
+  # when the default action is Deny.
   network_acls {
     bypass                     = "AzureServices"
     default_action             = var.public_network_access_enabled ? "Allow" : "Deny"
