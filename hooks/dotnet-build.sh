@@ -6,6 +6,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 run_push_snapshot "$@"
@@ -14,6 +16,8 @@ require_tool "dotnet" || exit 0
 
 # Select C# files from the immutable push tree (or explicit legacy index).
 read_nul_paths all_cs get_staged_files cs csproj
+# read_nul_paths populates all_cs by name.
+# shellcheck disable=SC2154
 if [[ ${#all_cs[@]} -eq 0 ]]; then
     hook_log "PASS: No C# files selected"
     exit 0

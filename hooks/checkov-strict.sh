@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # checkov-strict.sh — Checkov Terraform strict scan (hard-fail on CRITICAL + HIGH)
-# Stage: pre-push | Severity: CRITICAL + HIGH hard-fail
+# Stage: pre-push | Severity: CRITICAL + HIGH hard-fail; a missing severity counts as HIGH, as in CI
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 run_push_snapshot "$@"
@@ -16,6 +18,8 @@ start_timer
 # Detect Terraform directories in the selected object tree.
 read_nul_paths scan_dirs detect_changed_dirs
 
+# read_nul_paths populates scan_dirs by name.
+# shellcheck disable=SC2154
 if [[ ${#scan_dirs[@]} -eq 0 ]]; then
     hook_log "PASS: No Terraform files selected"
     exit 0
@@ -37,9 +41,12 @@ for dir in "${scan_dirs[@]}"; do
         continue
     fi
 
-    # Build Checkov command as array with hard-fail on CRITICAL,HIGH
-    checkov_cmd=("$SCAN_TOOL" -d "${dir}" --framework terraform --output json --compact --quiet --hard-fail-on CRITICAL,HIGH)
+    # The threshold is applied below, not with --hard-fail-on: Checkov gives its built-in
+    # checks no severity without a platform API key, and that flag exits 0 for those.
+    checkov_cmd=("$SCAN_TOOL" -d "${dir}" --framework terraform --output json --compact --quiet)
 
+    # prepare_checkov_policy sets checkov_policy_file in the sourced helper.
+    # shellcheck disable=SC2154
     checkov_cmd+=(--config-file "$checkov_policy_file")
 
     # Run Checkov
@@ -59,7 +66,11 @@ for dir in "${scan_dirs[@]}"; do
         total_low=$((total_low + local_low))
         # Show actionable details so developers know what to fix
         print_checkov_findings "${output}"
-        overall_exit=1
+        # Only a report whose findings are all MEDIUM or LOW passes. No counts at all
+        # means the report could not be read, which blocks.
+        if [[ $((local_critical + local_high)) -gt 0 || $((local_medium + local_low)) -eq 0 ]]; then
+            overall_exit=1
+        fi
     elif [[ ${exit_code} -ge 2 ]]; then
         # Exit 2 or higher is a tool error: blocks unless SCAN_ALLOW_TOOL_ERRORS=1
         handle_exit_code ${exit_code}

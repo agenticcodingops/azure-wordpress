@@ -1,6 +1,6 @@
 # ============================================================================
 # lefthook.yml — local pre-commit/pre-push scanning for azure-wordpress (Terraform).
-# Calls the vendored hooks/dispatcher.sh (auto-code-scanning @ v3.1.5).
+# Calls the vendored hooks/dispatcher.sh (auto-code-scanning @ v3.1.7).
 #
 # OFF-SWITCH: set `global.local_hooks_enabled: false` in scan-config.yaml (the
 # dispatcher honors it and skips everything), or `LEFTHOOK=0 git commit`. CI is
@@ -21,20 +21,20 @@ pre-commit:
     # Mandatory secret gate (always; secrets can be in any file).
     secret-scan:
       priority: 1
-      run: hooks/dispatcher.sh trivy-secrets
+      run: bash hooks/dispatcher.sh trivy-secrets
     gitleaks:
       priority: 1
-      run: hooks/dispatcher.sh gitleaks
+      run: bash hooks/dispatcher.sh gitleaks
 
     # Validate scan-config.yaml against its schema when it changes.
     validate-scan-config:
       glob: "scan-config.yaml"
-      run: hooks/dispatcher.sh validate-scan-config
+      run: bash hooks/dispatcher.sh validate-scan-config
 
     # Terraform / IaC — fast checks at commit.
     trivy-iac:
       glob: "*.tf"
-      run: hooks/dispatcher.sh trivy-iac-critical
+      run: bash hooks/dispatcher.sh trivy-iac-critical
     # terraform fmt is not a platform dispatcher hook, so we call terraform directly
     # AND honor the local_hooks_enabled kill-switch ourselves (the dispatcher-based
     # hooks above check it automatically). If the flag is false, the grep matches and

@@ -21,6 +21,8 @@ _COMMON_SH_LOADED=1
 
 SCAN_HOOK_ID="${SCAN_HOOK_ID:-unknown}"
 
+# The sibling helper path is resolved from this library's location at runtime.
+# shellcheck disable=SC1091
 source "$(dirname -- "${BASH_SOURCE[0]}")/tool-paths.sh"
 
 # Pre-push wrappers re-enter only after the transaction runner has copied the
@@ -56,6 +58,8 @@ prepare_checkov_policy() {
     checkov_policy_dir="$(mktemp -d)" || exit 1
     trap 'rm -rf -- "$checkov_policy_dir"' EXIT
     "$py" -E -P "${SCRIPT_DIR}/lib/checkov_policy.py" "$source" > "$checkov_policy_dir/policy.yaml" || exit 1
+    # Consumed by the Checkov wrappers after this function returns.
+    # shellcheck disable=SC2034
     checkov_policy_file="$checkov_policy_dir/policy.yaml"
 }
 
@@ -668,6 +672,8 @@ require_tool() {
         hook_warn "${tool} unavailable; explicit local fail-open opt-in"
         return 2
     fi
+    # Consumed by hook wrappers after this function returns.
+    # shellcheck disable=SC2034
     SCAN_TOOL="$(resolve_verified_tool "$tool")" || exit 1
     return 0
 }
@@ -720,6 +726,8 @@ format_summary() {
 }
 
 # Reporting only; no scanner exit status is interpreted here.
+# The dollar-prefixed names are jq variables, not shell expansions.
+# shellcheck disable=SC2016
 SCAN_SEVERITY_JQ='
 def normalized($tool):
     if $tool == "checkov" then
@@ -792,6 +800,8 @@ except (ValueError, TypeError, AttributeError):
 # Usage: parse_trivy_severities "$json_output"
 # Sets: TRIVY_CRITICAL, TRIVY_HIGH, TRIVY_MEDIUM, TRIVY_LOW
 parse_trivy_severities() {
+    # These counts are consumed by the sourcing Trivy IaC wrappers.
+    # shellcheck disable=SC2034
     read -r TRIVY_CRITICAL TRIVY_HIGH TRIVY_MEDIUM TRIVY_LOW < <(scanner_severity_counts "${1:-}" trivy Misconfigurations)
 }
 
@@ -918,5 +928,7 @@ print_tflint_findings() {
 # Usage: parse_trivy_secret_severities "$json_output"
 # Sets: TRIVY_CRITICAL, TRIVY_HIGH, TRIVY_MEDIUM, TRIVY_LOW
 parse_trivy_secret_severities() {
+    # These counts are consumed by the sourcing Trivy secrets wrapper.
+    # shellcheck disable=SC2034
     read -r TRIVY_CRITICAL TRIVY_HIGH TRIVY_MEDIUM TRIVY_LOW < <(scanner_severity_counts "${1:-}" trivy Secrets)
 }

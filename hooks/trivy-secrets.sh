@@ -5,6 +5,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 # Verify tool availability
@@ -15,6 +17,8 @@ require_tool "trivy" || exit 0
 # escape the scan.
 read_nul_paths staged_files get_staged_files
 
+# read_nul_paths populates staged_files by name.
+# shellcheck disable=SC2154
 if [[ ${#staged_files[@]} -eq 0 ]]; then
     hook_log "PASS: No files staged"
     exit 0

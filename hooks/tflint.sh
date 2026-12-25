@@ -4,6 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 run_push_snapshot "$@"
@@ -16,6 +18,8 @@ start_timer
 # Detect Terraform directories in the selected object tree.
 read_nul_paths scan_dirs detect_changed_dirs
 
+# read_nul_paths populates scan_dirs by name.
+# shellcheck disable=SC2154
 if [[ ${#scan_dirs[@]} -eq 0 ]]; then
     hook_log "PASS: No Terraform files selected"
     exit 0
@@ -38,6 +42,8 @@ for dir in "${scan_dirs[@]}"; do
     tflint_cmd=("$SCAN_TOOL" --chdir="${dir}" --format json)
     if [[ "${SCAN_PUSH_SNAPSHOT:-0}" == 1 ]]; then
         read_nul_paths changed_sources get_staged_files tf tf.json
+        # read_nul_paths populates changed_sources by name.
+        # shellcheck disable=SC2154
         for path in "${changed_sources[@]}"; do
             parent='.'
             [[ "$path" != */* ]] || parent="${path%/*}"
@@ -79,7 +85,7 @@ for dir in "${scan_dirs[@]}"; do
     if [[ ${exit_code} -eq 2 ]]; then
         # tflint uses exit 2 for findings (errors)
         # tflint severity: error -> HIGH, warning -> MEDIUM, notice -> LOW
-        read -r local_critical local_high local_medium local_low < <(scanner_severity_counts "${output}" tflint)
+        read -r _local_critical local_high local_medium local_low < <(scanner_severity_counts "${output}" tflint)
         total_high=$((total_high + local_high))
         total_medium=$((total_medium + local_medium))
         total_low=$((total_low + local_low))

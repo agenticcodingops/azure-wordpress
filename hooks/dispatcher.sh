@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dispatcher.sh — OS-detecting dispatcher for pre-commit hooks
 # Routes to .sh (Unix) or .ps1 (Windows) based on OS detection
-# Usage: hooks/dispatcher.sh <hook-id> [args...]
+# Usage: bash hooks/dispatcher.sh <hook-id> [args...]
 
 set -euo pipefail
 
@@ -18,6 +18,8 @@ export SCAN_CONFIG_DIR="${SCAN_CONFIG_DIR:-.scanning/configs}"
 
 # One stdin consumer fans the complete transaction out to every push scanner.
 if [[ "$HOOK_ID" == pre-push ]]; then
+    # The shared helper path is resolved from SCRIPT_DIR at runtime.
+    # shellcheck disable=SC1091
     source "${SCRIPT_DIR}/lib/common.sh"
     PY="$(find_python)" || { echo 'Python is required for push snapshots' >&2; exit 1; }
     exec "$PY" -E -P "${SCRIPT_DIR}/pre-push.py" --stdin-from-git "$@"
@@ -55,11 +57,11 @@ case "${OSTYPE:-}" in
             exec powershell -NoProfile -ExecutionPolicy Bypass -File "${SCRIPT_DIR}/${HOOK_ID}.ps1" "$@"
         else
             # Fallback to bash on Windows if no PowerShell
-            exec "${SCRIPT_DIR}/${HOOK_ID}.sh" "$@"
+            exec "$BASH" "${SCRIPT_DIR}/${HOOK_ID}.sh" "$@"
         fi
         ;;
     *)
         # Unix (Linux, macOS, etc.)
-        exec "${SCRIPT_DIR}/${HOOK_ID}.sh" "$@"
+        exec "$BASH" "${SCRIPT_DIR}/${HOOK_ID}.sh" "$@"
         ;;
 esac

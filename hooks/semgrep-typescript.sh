@@ -4,6 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 run_staged_snapshot "$@"
@@ -14,6 +16,8 @@ export PYTHONUTF8=1
 export SEMGREP_SEND_METRICS=off
 
 read_nul_paths files get_staged_files ts tsx js jsx
+# read_nul_paths populates files by name.
+# shellcheck disable=SC2154
 if [[ ${#files[@]} -eq 0 ]]; then
     hook_log "PASS: No TypeScript/JavaScript files staged"
     exit 0
@@ -52,7 +56,7 @@ if [[ "${total:-0}" -eq 0 ]]; then
     exit 0
 else
     print_semgrep_findings "${tmpjson}"
-    hook_log "FAIL: $(format_summary 0 ${high} ${medium} ${low})"
+    hook_log "FAIL: $(format_summary 0 "${high}" "${medium}" "${low}")"
     write_scan_json "$(build_findings_json "semgrep-typescript" "." "${duration_ms}" "[]" 0 "${high}" "${medium}" "${low}")"
     exit 1
 fi
