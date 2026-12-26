@@ -38,7 +38,7 @@ Keep `front_door.enabled = true` when `cdn_provider = "azure_front_door"`.
 Offline suites use Terraform 1.7 or later and mocked providers. The dependency graph checks live in
 `test-suites/front-door-dependencies.tftest.hcl`; `test-suites/environment-defaults.tftest.hcl` checks the
 environment-aware database, vault, log-retention and WAF defaults, plus explicit caller overrides.
-CI executes these suites on Terraform 1.9.8:
+CI executes these suites on Terraform 1.17.2 and 1.9.8:
 
 ```bash
 terraform -chdir=modules/wordpress-site init -backend=false

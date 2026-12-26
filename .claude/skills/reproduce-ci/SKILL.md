@@ -23,8 +23,10 @@ rm -rf modules/*/.terraform modules/*/.terraform.lock.hcl
 for m in modules/*/; do (cd "$m" && terraform init -backend=false >/dev/null && terraform validate); done
 rm -rf modules/*/.terraform modules/*/.terraform.lock.hcl   # leave none behind (see terraform-docs)
 # CI runs the same init and validate a second time on the consumer's version
-# (TERRAFORM_VERSION_CONSUMER in validate.yml, 1.9.8 today). Repeat the loop with that binary:
-# a module should pass on both. "Local CI parity" has the two-binary loop.
+# (TERRAFORM_VERSION_CONSUMER in validate.yml, 1.9.8 today) and a third time on the floor
+# (TERRAFORM_VERSION_FLOOR, 1.6.6 today). Repeat the loop with each binary: a module should pass on
+# all three. Both of the first two CI jobs also run the suites (scripts/tests/run_module_suite.sh);
+# the floor job does not. "Local CI parity" has the three-binary loop.
 
 # Checkov — the Checkov job runs 3.4.15, from `runs.image` in the action.yml of the
 # bridgecrewio/checkov-action tag validate.yml pins (v12.3151.0 today). Tags can move and the
