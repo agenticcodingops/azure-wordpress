@@ -17,7 +17,7 @@ variables {
 run "documented_defaults" {
   command = plan
   assert {
-    condition     = azurerm_mysql_flexible_server.main.backup_retention_days == 8
+    condition     = azurerm_mysql_flexible_server.main.backup_retention_days == 7
     error_message = "The non-production database must use the documented seven-day backup retention."
   }
 }
