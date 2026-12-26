@@ -69,7 +69,7 @@ The label was absent during adoption. The operator creates it; this PR changes
 no labels or settings. The previous ecosystem-specific labels are removed from
 the configuration, and the composition entry's PR limit changes from three to five.
 
-Automated update PRs pass Commit Metadata: the check rejects only AI-assistant
+Automated update PRs pass both Commit Metadata checks: they reject only AI-assistant
 attribution, and the update bot is not an AI assistant. Review workflows skip
 dependency-bot PRs, so the orchestrator arranges an independent current-head
 review when triaging an update.
