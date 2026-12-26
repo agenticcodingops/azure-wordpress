@@ -17,6 +17,9 @@ env:
   # construct that needs a newer CLI fails here before it fails there. Written here only; move it
   # when the consumer moves, not when a new release appears.
   TERRAFORM_VERSION_CONSUMER: "1.9.8"
+  # The oldest CLI line the modules declare (required_version ">= 1.6.0"), at its last patch, run by
+  # the "Validate on floor Terraform" job. Written here only; move it with required_version.
+  TERRAFORM_VERSION_FLOOR: "1.6.6"
 
 jobs:
   format:
@@ -84,10 +87,13 @@ jobs:
         working-directory: ${{ matrix.module }}
         run: terraform validate
 
+      - name: Terraform Test
+        run: bash scripts/tests/run_module_suite.sh '${{ matrix.module }}'
+
   # The same init and validate on the consumer's Terraform. This is a separate job and not a
   # second matrix dimension on the job above: a second dimension would rename that job's checks
   # ("Validate (modules/...)"), which the branch rules require by name, and they would then wait
-  # forever. Keep the two module lists identical.
+  # forever. Keep the module lists identical.
   validate-consumer:
     name: Validate on consumer Terraform
     runs-on: ubuntu-latest
@@ -129,15 +135,50 @@ jobs:
         run: terraform validate
 
       - name: Terraform Test
-        working-directory: ${{ matrix.module }}
+        run: bash scripts/tests/run_module_suite.sh '${{ matrix.module }}'
+
+  # init and validate on the modules' declared floor, so a construct that needs a newer CLI fails
+  # here. No test step: the suites use mock_provider, which needs Terraform 1.7 or later. A separate
+  # job for the same reason as above. Keep the three module lists identical.
+  validate-floor:
+    name: Validate on floor Terraform
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module:
+          - modules/wordpress-site
+          - modules/shared-infrastructure
+          - modules/app-service
+          - modules/database
+          - modules/storage
+          - modules/key-vault
+          - modules/networking
+          - modules/dns-zones
+          - modules/cloudflare
+          - modules/front-door
+          - modules/monitoring
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION_FLOOR }}
+          terraform_wrapper: false
+
+      - name: Terraform Version
         run: |
-          # Every matrix module has a suite; a missing or mistyped path must fail.
-          compgen -G 'test-suites/*.tftest.hcl' > /dev/null || { echo 'Missing module test suite' >&2; exit 1; }
-          if [ '${{ matrix.module }}' = 'modules/cloudflare' ]; then
-            python3 "$GITHUB_WORKSPACE/scripts/tests/run_cloudflare_suite.py" --module .
-          else
-            terraform test -test-directory=test-suites
-          fi
+          terraform version
+          terraform version | grep -Fqx "Terraform v${TERRAFORM_VERSION_FLOOR}"
+
+      - name: Initialize
+        working-directory: ${{ matrix.module }}
+        run: terraform init -backend=false
+
+      - name: Validate
+        working-directory: ${{ matrix.module }}
+        run: terraform validate
 
   # NOTE: the standalone `tfsec` job was removed — tfsec is EOL (Aqua folded its checks
   # into Trivy) and aquasecurity's org IP-allow-list now 403s the action's binary download
