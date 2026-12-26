@@ -38,7 +38,9 @@ flows and the network layout, see [Architecture](architecture.md). To deploy, st
 | WordPress logs in to MySQL with a password, as the administrator | On | Optional: the staged passwordless path, `mysql_entra_stage_*`. See [WordPress connects as the server administrator](#wordpress-connects-as-the-server-administrator) |
 | Storage account key written to Key Vault (`storage-key`) | On | Optional: `storage_key_secret_enabled = false`, once the `MICROSOFT_AZURE_*` settings are off |
 | Backup container SAS | None: `app_service_backup_enabled` is off | Optional. When on, the module signs and rotates it; it is never an output |
-| Certificate for the custom domain on App Service | Not managed by the module | Yes, with `cdn_provider = "direct"` and a `custom_domain` of your own (not `*.azurewebsites.net`, for which the module creates no binding, `modules/wordpress-site/main.tf:1084`). See [TLS settings](#tls-settings) |
+| Certificate for the custom domain on App Service | Not managed by the module | Yes, with `cdn_provider = "direct"` and a `custom_domain` of your own (not `*.azurewebsites.net`, for which the module creates no binding, `modules/wordpress-site/main.tf:1095`). See [TLS settings](#tls-settings) |
+| Publishing logins (FTP and Kudu) and MySQL connections logged | Off | Optional: `app_service_audit_logs_enabled` and `mysql_audit_log_enabled`. Most MySQL events copy statement text to the workspace. See [Audit logs](../modules/wordpress-site/README.md#audit-logs) |
+| Application Insights accepts telemetry from anyone with the connection string | On | Optional: `application_insights_local_authentication_enabled = false`. See [Application Insights local authentication](../modules/wordpress-site/README.md#application-insights-local-authentication) |
 | Terraform state protected | Not managed by the module | Yes. See [Terraform state](#terraform-state-holds-generated-secrets) |
 
 ## Trust boundaries
@@ -126,7 +128,7 @@ unmatched-rule action is `Allow`, so anyone can reach the app
 - `Deny` for everything else (`modules/app-service/main.tf:319`, slot `:570`).
 
 The ranges are read on every run from Cloudflare's published list
-(`modules/wordpress-site/main.tf:54-56` and `:657-658`). A built-in list is the fallback
+(`modules/wordpress-site/main.tf:54-56` and `:661-662`). A built-in list is the fallback
 when the module is used on its own (`modules/app-service/main.tf:37-65`). These rules
 depend only on `cdn_provider`. They apply even when `cloudflare.enabled` is `false` and the
 module manages no Cloudflare resources (`modules/wordpress-site/main.tf:199`). Cloudflare's
@@ -145,10 +147,10 @@ rules and existing plans.
   (`modules/app-service/main.tf:304-319`, slot `:556-570`). The health-probe rule remains in both lists.
 - The composition passes the profile's `resource_guid` to the App Service module, so both resources are bound to
   that profile; no second resource patches either restriction list (`modules/wordpress-site/main.tf:186-188`,
-  `:645-650`).
+  `:649-654`).
 - `front_door.enabled = false` with Front Door CDN mode fails a precondition instead of leaving an origin open to
   every Front Door profile (`modules/app-service/main.tf:404-407`, slot `:606-609`); the empty ID comes from
-  `modules/wordpress-site/main.tf:187` and `:650`.
+  `modules/wordpress-site/main.tf:187` and `:654`.
 
 This ownership model arrived in v4.3.5 (#167). It replaces the earlier arrangement, in which an
 `azapi_update_resource` patched the app's restriction list after Front Door was created and the slot had no header
@@ -219,7 +221,7 @@ what breaks when you turn basic auth off.
   set `key_vault_public_network_access_enabled = true`
   (`modules/key-vault/main.tf:54-59`; `modules/wordpress-site/variables.tf:231-235`).
 - The site's App Service subnet is always allow-listed
-  (`modules/wordpress-site/main.tf:556-559`). That subnet carries the `Microsoft.KeyVault`
+  (`modules/wordpress-site/main.tf:560-563`). That subnet carries the `Microsoft.KeyVault`
   service endpoint (`modules/networking/main.tf:49-51`).
 - `bypass = "AzureServices"` is set (`modules/key-vault/main.tf:55`). This does **not**
   admit App Service Key Vault references. Microsoft lists App Service as trusted "only for
@@ -240,10 +242,10 @@ what breaks when you turn basic auth off.
 - The storage firewall denies by default.
   `storage_network_rules_default_action` defaults to `"Deny"`
   (`modules/wordpress-site/variables.tf:273-282`; `modules/storage/main.tf:38-43`).
-- The App Service subnet is always allow-listed (`modules/wordpress-site/main.tf:493-496`).
+- The App Service subnet is always allow-listed (`modules/wordpress-site/main.tf:497-500`).
   It carries the `Microsoft.Storage` service endpoint (`modules/networking/main.tf:45-47`).
 - With `cdn_provider = "cloudflare"`, Cloudflare's IPv4 ranges are allow-listed too
-  (`modules/wordpress-site/main.tf:489-492`).
+  (`modules/wordpress-site/main.tf:493-496`).
 - Anonymous public access to blobs is off for the whole account:
   `allow_nested_items_to_be_public = false` (`modules/storage/main.tf:28`). The uploads container is private
   (`modules/storage/main.tf:98`).
@@ -296,8 +298,8 @@ see [Architecture: Media](architecture.md#media).
 
 The module stores up to three secrets of its own in the site's vault: `db-password`,
 `appinsights-connection` and, unless `storage_key_secret_enabled = false`, `storage-key`
-(`modules/wordpress-site/main.tf:512-518`). Consumer secrets from `extra_secrets` are stored
-beside them and cannot overwrite a module-owned name (`modules/wordpress-site/main.tf:564`).
+(`modules/wordpress-site/main.tf:516-522`). Consumer secrets from `extra_secrets` are stored
+beside them and cannot overwrite a module-owned name (`modules/wordpress-site/main.tf:568`).
 With the opt-out, `storage-key` is no longer module-owned, so a consumer
 `extra_secrets["storage-key"]` is written as given, and the vault then holds two module
 secrets. See [Retiring the `storage-key` secret](../README.md#retiring-the-storage-key-secret).
@@ -310,7 +312,7 @@ Vault references, which App Service resolves at run time:
 - `APPLICATIONINSIGHTS_CONNECTION_STRING` (`modules/app-service/main.tf:82`);
 - `MICROSOFT_AZURE_ACCOUNT_KEY`, unless `app_service_storage_plugin_app_settings_enabled`
   is `false` (`modules/app-service/main.tf:124-130`);
-- each entry of `extra_secret_app_settings` (`modules/wordpress-site/main.tf:580-583`).
+- each entry of `extra_secret_app_settings` (`modules/wordpress-site/main.tf:584-587`).
 
 These are defaults, not guarantees. `app_service.extra_app_settings`
 (`modules/wordpress-site/variables.tf:414`) is merged after the module's own settings, so
@@ -322,7 +324,7 @@ in the app's configuration and in Terraform state. Use `extra_secrets` with
 
 The app and the slot each have a system-assigned managed identity
 (`modules/app-service/main.tf:226-229`, `:496-498`). Each identity gets `Get` and `List` on
-secrets, and nothing else (`modules/wordpress-site/main.tf:691-705`, `:708-747`). The
+secrets, and nothing else (`modules/wordpress-site/main.tf:695-709`, `:712-751`). The
 deploying principal gets `Get`, `List`, `Set`, `Delete`, `Purge` and `Recover` on secrets
 (`modules/key-vault/main.tf:87-101`).
 
@@ -375,9 +377,9 @@ pages:
   string instead of the secret.
 
 The module grants the app's access only after the app exists: both access policies depend
-on the app-service module (`modules/wordpress-site/main.tf:701-704`, `:724-727`), and the
+on the app-service module (`modules/wordpress-site/main.tf:705-708`, `:728-731`), and the
 key-vault module's own app policy is never created, because it receives a placeholder ID
-(`modules/wordpress-site/main.tf:540`; `modules/key-vault/main.tf:73`). How soon the app
+(`modules/wordpress-site/main.tf:544`; `modules/key-vault/main.tf:73`). How soon the app
 resolves its references after the grant is **UNKNOWN**; see [Unknowns](#unknowns).
 
 ### TLS settings
@@ -392,15 +394,15 @@ resolves its references after the grant is **UNKNOWN**; see [Unknowns](#unknowns
 | Front Door route | HTTPS to the origin, HTTP redirected to HTTPS | `modules/front-door/main.tf:93`, `:95` |
 | Front Door origin | Certificate name check on | `modules/front-door/main.tf:69` |
 | Cloudflare zone | `ssl = strict`, minimum TLS 1.2, Always Use HTTPS, **only when `cloudflare.enable_zone_setting_overrides = true`** | `modules/cloudflare/main.tf:134-158`; defaults `modules/cloudflare/variables.tf:62-66`, `:73-76`; off by default `modules/wordpress-site/variables.tf:554` |
-| Cloudflare page rules | `ssl = strict` on `/wp-admin/*`, `/wp-login.php*` and `/wp-content/*`, **on by default** whenever `cdn_provider = "cloudflare"` and `cloudflare.enabled = true` (`cloudflare.enable_page_rules` defaults to `true`) | `modules/cloudflare/page-rules.tf:17-86`; default `modules/wordpress-site/variables.tf:552`; module gate `modules/wordpress-site/main.tf:199`, `:1020` |
+| Cloudflare page rules | `ssl = strict` on `/wp-admin/*`, `/wp-login.php*` and `/wp-content/*`, **on by default** whenever `cdn_provider = "cloudflare"` and `cloudflare.enabled = true` (`cloudflare.enable_page_rules` defaults to `true`) | `modules/cloudflare/page-rules.tf:17-86`; default `modules/wordpress-site/variables.tf:552`; module gate `modules/wordpress-site/main.tf:199`, `:1031` |
 | MySQL | TLS **not** required by default: `require_secure_transport = OFF` unless `mysql_require_secure_transport = true` | `modules/database/main.tf:118-123` |
-| App Service custom domain | Host name bound **without a certificate** | `modules/wordpress-site/main.tf:1082-1109` |
+| App Service custom domain | Host name bound **without a certificate** | `modules/wordpress-site/main.tf:1093-1120` |
 
 The module binds the custom host name on App Service but no certificate
-(`modules/wordpress-site/main.tf:1082-1109`). What that means depends on `cdn_provider`:
+(`modules/wordpress-site/main.tf:1093-1120`). What that means depends on `cdn_provider`:
 
 - **`direct` (the default), with a `custom_domain` of your own:** the module creates no
-  binding for an `*.azurewebsites.net` name (`modules/wordpress-site/main.tf:1084`), so
+  binding for an `*.azurewebsites.net` name (`modules/wordpress-site/main.tf:1095`), so
   there is nothing to certify there. Browsers connect to the web app on the custom domain. Microsoft:
   "Unless you configure a certificate binding for your custom domain, any HTTPS request from
   a browser to the domain receives an error or warning, depending on the browser"
@@ -411,7 +413,7 @@ The module binds the custom host name on App Service but no certificate
   certificate
   ([Secure a custom DNS name with a TLS/SSL binding](https://learn.microsoft.com/en-us/azure/app-service/configure-ssl-bindings)).
   The module's binding ignores `ssl_state` and `thumbprint`
-  (`modules/wordpress-site/main.tf:1104`), so Terraform does not undo it. See
+  (`modules/wordpress-site/main.tf:1115`), so Terraform does not undo it. See
   [Architecture: Request flow: direct](architecture.md#request-flow-direct).
 - **`azure_front_door`:** Front Door presents its managed certificate for the custom domain
   (`modules/front-door/main.tf:78-81`), and reaches the origin on the default host name
@@ -574,8 +576,8 @@ the network layer is **UNKNOWN**; see [Unknowns](#unknowns).
 
 ### WordPress connects as the server administrator
 
-The MySQL administrator login is `wpadmin` (`modules/wordpress-site/main.tf:438-439`), and
-WordPress connects with the same login (`modules/wordpress-site/main.tf:611`). The module
+The MySQL administrator login is `wpadmin` (`modules/wordpress-site/main.tf:442-443`), and
+WordPress connects with the same login (`modules/wordpress-site/main.tf:615`). The module
 creates no lower-privilege database user.
 
 That is the default. The staged passwordless path replaces it: stage 1 attaches a user-assigned
@@ -600,9 +602,9 @@ authorization: the account key, a SAS token or a Microsoft Entra ID token.
 ### A certificate for the custom domain
 
 The module binds the custom host name on App Service without a certificate
-(`modules/wordpress-site/main.tf:1082-1109`). With `cdn_provider = "direct"` and a `custom_domain` of your own
+(`modules/wordpress-site/main.tf:1093-1120`). With `cdn_provider = "direct"` and a `custom_domain` of your own
 (not `*.azurewebsites.net`, for which the module creates no binding,
-`modules/wordpress-site/main.tf:1084`), visitors get a certificate error or warning until
+`modules/wordpress-site/main.tf:1095`), visitors get a certificate error or warning until
 you bind one yourself. See [TLS settings](#tls-settings).
 
 ### Secret rotation
@@ -630,17 +632,17 @@ For each site, state holds at least:
 - the MySQL admin password, as the `random_password` result
   (`modules/wordpress-site/main.tf:321-325`), as the server's `administrator_password`
   (`modules/database/main.tf:41`) and as the `db-password` Key Vault secret;
-- the storage account key (`modules/wordpress-site/main.tf:515`;
+- the storage account key (`modules/wordpress-site/main.tf:519`;
   `modules/storage/outputs.tf:24-34`);
 - the backup container SAS, when `app_service_backup_enabled` is on: the module signs it from the
   account key at plan time (`modules/wordpress-site/backup.tf`), and it sits in state in the web
   app's backup block (`modules/app-service/main.tf:363`), never in an output
   ([The SAS: source, rotation and trade-off](../modules/wordpress-site/README.md#the-sas-source-rotation-and-trade-off));
-- the Application Insights connection string (`modules/wordpress-site/main.tf:516`);
+- the Application Insights connection string (`modules/wordpress-site/main.tf:520`);
 - every `extra_secrets` value that reaches the vault
   (`modules/wordpress-site/variables.tf:1015-1020`). Each becomes a Key Vault secret resource
   (`modules/key-vault/main.tf:105-110`). An entry named like a module-owned secret is
-  dropped by the merge (`modules/wordpress-site/main.tf:564`);
+  dropped by the merge (`modules/wordpress-site/main.tf:568`);
 - the publishing credentials of the app and the slot. The azurerm provider exports a
   `site_credential` block on the web app, with "the Site Credentials Password used for
   publishing"
@@ -648,7 +650,7 @@ For each site, state holds at least:
   With basic auth on (the default, see [SCM plane](#scm-plane)), these open Kudu;
 - the Log Analytics workspace's shared keys, when the module creates the workspace
   (`modules/wordpress-site/main.tf:372-382`), and the Application Insights instrumentation
-  key (`modules/wordpress-site/main.tf:385-394`). The provider exports both as attributes
+  key (`modules/wordpress-site/main.tf:385-396`). The provider exports both as attributes
   ([log_analytics_workspace](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/log_analytics_workspace),
   [application_insights](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/application_insights)).
 
@@ -700,12 +702,12 @@ These could not be confirmed from the code or from vendor documentation:
    `mysql_require_secure_transport = true`. The site module README says PHP connects with TLS by
    default (`DB_SSL_CONNECTION`); this page has not tested the parameter against the container.
 3. Whether Cloudflare's Full (strict) mode works end to end with the module's host-name
-   binding, which carries no certificate (`modules/wordpress-site/main.tf:1082-1109`). The
+   binding, which carries no certificate (`modules/wordpress-site/main.tf:1093-1120`). The
    default page rules use it on the admin, login and content paths
    (`modules/cloudflare/page-rules.tf:30`, `:57`, `:79`).
 4. How soon a new app resolves its Key Vault references after the module grants its
    identity access, which happens after the app is created
-   (`modules/wordpress-site/main.tf:701-704`).
+   (`modules/wordpress-site/main.tf:705-708`).
 5. A tested procedure for rotating the database password, the storage key or the
    Application Insights connection string.
 6. Whether any Blob offload plugin, should you install one, serves SAS-signed media URLs. The account disallows anonymous

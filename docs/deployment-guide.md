@@ -120,7 +120,7 @@ pause also needs a repository and plan where required reviewers are available (s
 
 Terraform state for this module holds secrets in plain text: the generated database password
 (`modules/wordpress-site/main.tf:321-325`), the storage account key and the Application Insights connection string
-(`modules/wordpress-site/main.tf:512-518`). Terraform's own documentation warns that state can contain sensitive
+(`modules/wordpress-site/main.tf:516-522`). Terraform's own documentation warns that state can contain sensitive
 data. Protect the state account like the secrets it holds.
 
 ```bash
@@ -561,7 +561,7 @@ That read returns **whoever runs the plan**. If plan and apply run as different 
 separate identity that plans pull requests, the plan shows the Terraform access policy being replaced. The
 planning identity also needs `Get` and `List` on each vault's secrets, granted outside the module, or the refresh
 fails: the module gives secret access only to the deployer and the app identities
-(`modules/key-vault/main.tf:70-101`, `modules/wordpress-site/main.tf:690-728`).
+(`modules/key-vault/main.tf:70-101`, `modules/wordpress-site/main.tf:694-732`).
 
 Set `deployer_object_id` and `deployer_tenant_id` when either of these is true
 (`modules/wordpress-site/variables.tf:46-66`):
@@ -600,7 +600,7 @@ Terraform defers every data source inside a module that has `depends_on` until a
   (`modules/wordpress-site/main.tf:58-68`; see "Upgrading to v4.0.2" in
   [the upgrade guide](upgrading/v4.0-to-v4.1.md#upgrading-to-v402)).
 - **Cloudflare rulesets.** With `cdn_provider = "cloudflare"`, the zone lookup becomes unknown, and `zone_id`
-  forces replacement on `cloudflare_ruleset` (`modules/wordpress-site/main.tf:1047-1052`).
+  forces replacement on `cloudflare_ruleset` (`modules/wordpress-site/main.tf:1058-1063`).
 
 Setting the deployer-ID inputs fixes only the first. If the module needs a value from another resource, pass it
 in an input. The reference orders the work, with no `depends_on`.
@@ -626,7 +626,7 @@ defaults to `P1v3` (`modules/wordpress-site/main.tf:162`).
 When a slot exists:
 
 - it is named `staging` and has its own system-assigned identity (`modules/app-service/main.tf:472-500`);
-- that identity gets `Get` and `List` on the site's Key Vault secrets (`modules/wordpress-site/main.tf:708-728`);
+- that identity gets `Get` and `List` on the site's Key Vault secrets (`modules/wordpress-site/main.tf:712-732`);
 - `WP_HOME` and `WP_SITEURL` point at `https://app-<project>-<site>-<np|prod>-staging.azurewebsites.net`, and
   `WP_DEBUG` is `true` (`modules/app-service/main.tf:7`, `:592-596`);
 - `always_on` is off on the slot unless you set `app_service.staging_always_on` (`modules/wordpress-site/variables.tf:418`).
@@ -662,7 +662,7 @@ module "shared" {
 - **Only `CanNotDelete` is accepted** (`modules/wordpress-site/variables.tf:1062-1065`). ReadOnly would block the
   list operations every refresh needs.
 - **The deploying identity needs `Microsoft.Authorization/locks/*`.** Owner and User Access Administrator have it,
-  Contributor does not (`modules/wordpress-site/variables.tf:1043`, `modules/wordpress-site/main.tf:1117-1118`).
+  Contributor does not (`modules/wordpress-site/variables.tf:1043`, `modules/wordpress-site/main.tf:1128-1129`).
   Grant it to each identity whose environment sets a lock, for example as a custom role with only that action,
   scoped to that environment's subscription.
 - **A lock blocks every delete in its resource group,** including on diagnostic settings and alert rules. While it
@@ -714,7 +714,7 @@ flowchart TD
 2. **Prepare DNS, unless Cloudflare does it.** **STOP:** yes for every DNS change.
    - With `cdn_provider = "cloudflare"` and `cloudflare.enabled = true`, the module creates the site's records and
      the `asuid` verification record in your existing zone. It waits 120 seconds, then binds the custom domain to
-     the app (`modules/wordpress-site/main.tf:1019-1109`). You create no DNS records by hand, but every plan and
+     the app (`modules/wordpress-site/main.tf:1030-1120`). You create no DNS records by hand, but every plan and
      apply needs the Cloudflare token from step 5. Page rules are another matter.
      - The module also creates three page rules in the zone, on by default (`cloudflare.enable_page_rules`,
        `modules/wordpress-site/variables.tf:552`; `modules/cloudflare/page-rules.tf:17-86`). Their targets are built
@@ -733,7 +733,7 @@ flowchart TD
    - In every other case with a custom domain that does not end in `.azurewebsites.net`, the module creates no DNS
      records. That covers `azure_front_door`, `direct`, and `cloudflare` with `cloudflare.enabled` left at its
      default, `false` (`modules/wordpress-site/variables.tf:547`, `modules/wordpress-site/main.tf:199`). It still
-     creates the App Service hostname binding, in the same apply (`modules/wordpress-site/main.tf:1082-1084`),
+     creates the App Service hostname binding, in the same apply (`modules/wordpress-site/main.tf:1093-1095`),
      unless you set `custom_hostname_binding_enabled = false` (an input that needs a module release after v5.0.0).
      - Create the TXT record `asuid.<subdomain>` = the app's domain verification ID in every case, for each
        environment's domain, before the first apply, unless you have no verification ID yet (below). It alone passes
@@ -844,10 +844,10 @@ module "wordpress_sites" {
   The staging slot belongs to the app, so it is replaced with it. What happens next is read from the code and has
   not been run:
   - **With a custom-domain binding,** the binding sets `create_before_destroy = true`
-    (`modules/wordpress-site/main.tf:1102-1108`). Terraform is expected to try to create the new app first, and Azure
+    (`modules/wordpress-site/main.tf:1113-1119`). Terraform is expected to try to create the new app first, and Azure
     rejects the duplicate name because the old app still holds it.
   - **Without a binding** (a custom domain ending in `.azurewebsites.net`, so the binding has `count = 0`,
-    `modules/wordpress-site/main.tf:1084`), nothing in the module sets `create_before_destroy` to true, and the app
+    `modules/wordpress-site/main.tf:1095`), nothing in the module sets `create_before_destroy` to true, and the app
     resource sets it to `false` (`modules/app-service/main.tf:400`). Read that case as destroy, then create: the
     app and its `/home` content are deleted.
   - **Either way,** read the plan for `must be replaced` on the web app and its slot, and do not apply it. Revert

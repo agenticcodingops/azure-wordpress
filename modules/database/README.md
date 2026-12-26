@@ -11,6 +11,7 @@ This module creates:
 - Optional high availability (Zone Redundant)
 - Geo-redundant backup support
 - Optional slow query log (`slow_query_log_enabled`)
+- Optional audit log (`audit_log_enabled`)
 
 ## CRITICAL: Production SKU Requirements
 
@@ -46,6 +47,8 @@ Burstable SKUs use CPU credits that deplete under sustained WordPress load:
 | tags | Resource tags | map(string) | {} | no |
 | slow_query_log_enabled | Set slow_query_log = ON and long_query_time | bool | false | no |
 | long_query_time | Slow-query threshold in seconds (0-31536000) | number | 2 | no |
+| audit_log_enabled | Set audit_log_enabled = ON and audit_log_events | bool | false | no |
+| audit_log_events | Events in the audit log; see [Audit log](#audit-log) | list(string) | ["CONNECTION", "DCL", "DDL", "ADMIN"] | no |
 
 ## Outputs
 
@@ -55,6 +58,7 @@ Burstable SKUs use CPU credits that deplete under sustained WordPress load:
 | server_name | MySQL server name |
 | server_fqdn | MySQL server FQDN |
 | database_name | WordPress database name |
+| audit_log_events | Events the audit log records; null while it is off |
 
 ## Usage
 
@@ -99,6 +103,7 @@ The module enforces these validations at plan time:
 | `storage_iops` | 360-20000 | Storage IOPS must be between 360 and 20000 |
 | `backup_retention_days` | 1-35 | Backup retention must be between 1 and 35 days |
 | `high_availability_mode` | `Disabled`, `SameZone`, `ZoneRedundant` | HA mode must be one of the valid values |
+| `audit_log_events` | at least one, no duplicates, only the events in [Audit log](#audit-log), in capitals | audit_log_events must name at least one event / must not contain duplicates |
 | `admin_username` | Not reserved name | Admin username cannot be admin, administrator, root, sa, guest |
 | `admin_password` | Length >= 8 | Admin password must be at least 8 characters |
 
@@ -118,7 +123,55 @@ not restart, but a new `long_query_time` applies to new connections only.
 - The accepted `long_query_time` range is MySQL's (0-31536000). Azure's own `allowedValues` for the
   parameter, and whether it reads back `"2"` unchanged, are not yet confirmed; check a nonprod plan after the
   first apply.
-- Audit logging (`audit_log_enabled`) is not offered.
+
+## Audit log
+
+Off by default. `audit_log_enabled = true` manages two server parameters: `audit_log_events` (from the input of the
+same name) and `audit_log_enabled = ON`. The events are set before the log is turned on. The input needs a module
+release after v5.0.0.
+
+| Event | What it records ([Microsoft](https://learn.microsoft.com/azure/mysql/flexible-server/concepts-audit-logs)) | Statement text |
+|---|---|---|
+| `CONNECTION` (default) | Connection initiation and termination: user, client IP address, database | No |
+| `CONNECTION_V2` | The same, with the error code of a successful or unsuccessful attempt | No |
+| `DCL` (default) | Queries like `GRANT PERMISSION` | Yes |
+| `DDL` (default) | Queries like `DROP DATABASE` | Yes |
+| `ADMIN` (default) | Queries like `SHOW STATUS` | Yes |
+| `DML_SELECT`, `DML_NONSELECT`, `DML` | `SELECT` queries; `INSERT`, `DELETE` and `UPDATE` queries; both | Yes |
+| `GENERAL` | Everything in `DML`, `DDL`, `DCL` and `ADMIN` | Yes |
+| `TABLE_ACCESS` | Each table read, insert, update and delete | Yes |
+
+**Before you turn it on:**
+
+- **The log can hold secrets and personal data.** Every event except the two connection events writes the full
+  statement, cut at 2,048 characters. `DML`, `DML_SELECT`, `DML_NONSELECT`, `GENERAL` and `TABLE_ACCESS` therefore copy
+  what WordPress reads and writes, password hashes and personal data included. The default events leave the site's own
+  queries out, but they do record account statements. Microsoft warns that a plaintext password in a query might appear
+  in the audit log, and does not say that `CREATE USER` or `ALTER USER` is redacted, so treat a password typed there as
+  exposed to everyone who can read the workspace.
+- **Every row is billed** on ingestion, and Microsoft recommends logging only the events you need, to protect the
+  server's performance. The `DML` events and `TABLE_ACCESS` log a row or more for every query of every page view.
+- **A failed login needs `CONNECTION_V2`.** Microsoft documents the error code of an attempt for that event only.
+
+**How it behaves:**
+
+- The rows go to whatever diagnostic setting ships the `MySqlAuditLogs` category. The `wordpress-site` composition has
+  always enabled that category, so they land in its workspace, in `AzureDiagnostics` with
+  `Category == "MySqlAuditLogs"`. Microsoft says that it can take up to 10 minutes for them to appear.
+- **No restart.** Both parameters are dynamic: Microsoft's [REST API example](https://github.com/Azure/azure-rest-api-specs/blob/main/specification/mysql/resource-manager/Microsoft.DBforMySQL/FlexibleServers/stable/2023-12-30/examples/ConfigurationsListByServer.json) lists both with
+  `isDynamicConfig` true.
+- Setting `audit_log_enabled` back to `false` deletes both configuration resources, which resets each parameter to its
+  server default (`OFF`, and `CONNECTION` in the same API example). A value set outside Terraform before you opted in is
+  not restored.
+- The module does not manage `audit_log_include_users` or `audit_log_exclude_users`, so a value you set yourself stays.
+
+**Not verified:**
+
+- Whether auditing works on the Burstable tier. Microsoft's audit log and
+  [service tier](https://learn.microsoft.com/azure/mysql/flexible-server/concepts-service-tiers-storage) pages name no
+  tier restriction, and do not say that it is supported either.
+- Whether Azure returns `audit_log_events` in the order it was given. The module keeps your order. If a plan after the
+  first apply shows a change, list the events in the order that Azure returns.
 
 ## Security
 
@@ -157,6 +210,8 @@ No modules.
 | [azurerm_mysql_flexible_database.wordpress](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_database) | resource |
 | [azurerm_mysql_flexible_server.main](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server) | resource |
 | [azurerm_mysql_flexible_server_active_directory_administrator.main](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server_active_directory_administrator) | resource |
+| [azurerm_mysql_flexible_server_configuration.audit_log_enabled](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server_configuration) | resource |
+| [azurerm_mysql_flexible_server_configuration.audit_log_events](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server_configuration) | resource |
 | [azurerm_mysql_flexible_server_configuration.long_query_time](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server_configuration) | resource |
 | [azurerm_mysql_flexible_server_configuration.require_secure_transport](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server_configuration) | resource |
 | [azurerm_mysql_flexible_server_configuration.slow_query_log](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server_configuration) | resource |
@@ -169,6 +224,8 @@ No modules.
 |------|-------------|------|---------|:--------:|
 | <a name="input_admin_password"></a> [admin\_password](#input\_admin\_password) | MySQL admin password (store in Key Vault) | `string` | n/a | yes |
 | <a name="input_admin_username"></a> [admin\_username](#input\_admin\_username) | MySQL admin username | `string` | `"wpadmin"` | no |
+| <a name="input_audit_log_enabled"></a> [audit\_log\_enabled](#input\_audit\_log\_enabled) | Set the audit\_log\_enabled server parameter to ON, and audit\_log\_events with it, so the MySqlAuditLogs diagnostic category carries rows. Off (the default) leaves both parameters unmanaged. Turning it off again deletes the two configuration resources, which resets both parameters to their server defaults. | `bool` | `false` | no |
+| <a name="input_audit_log_events"></a> [audit\_log\_events](#input\_audit\_log\_events) | The events the MySQL server writes to its audit log (the audit\_log\_events server parameter), applied only while audit\_log\_enabled is true. Allowed values: CONNECTION, CONNECTION\_V2, DML\_SELECT, DML\_NONSELECT, DML, DDL, DCL, ADMIN, GENERAL and TABLE\_ACCESS. WARNING: every event except CONNECTION and CONNECTION\_V2 records the statement text, up to 2,048 characters. DML, DML\_SELECT, DML\_NONSELECT, GENERAL and TABLE\_ACCESS therefore copy password hashes and personal data from the site's queries to the log destination, and a password typed in a CREATE USER or ALTER USER statement may appear under the default events too. Every row written to a Log Analytics workspace is billed. The order is kept as given. | `list(string)` | <pre>[<br/>  "CONNECTION",<br/>  "DCL",<br/>  "DDL",<br/>  "ADMIN"<br/>]</pre> | no |
 | <a name="input_backup_retention_days"></a> [backup\_retention\_days](#input\_backup\_retention\_days) | Backup retention in days (1-35) | `number` | `7` | no |
 | <a name="input_db_subnet_id"></a> [db\_subnet\_id](#input\_db\_subnet\_id) | ID of the database subnet (from networking module) | `string` | n/a | yes |
 | <a name="input_enforce_production_sku"></a> [enforce\_production\_sku](#input\_enforce\_production\_sku) | Enforce D-series SKU for production (fails if Burstable in prod) | `bool` | `true` | no |
@@ -200,6 +257,7 @@ No modules.
 | Name | Description |
 |------|-------------|
 | <a name="output_admin_username"></a> [admin\_username](#output\_admin\_username) | MySQL admin username |
+| <a name="output_audit_log_events"></a> [audit\_log\_events](#output\_audit\_log\_events) | The events the server's audit log records, as a comma-separated string. Null while audit\_log\_enabled is false. |
 | <a name="output_database_name"></a> [database\_name](#output\_database\_name) | Name of the WordPress database |
 | <a name="output_server_fqdn"></a> [server\_fqdn](#output\_server\_fqdn) | FQDN of the MySQL Flexible Server |
 | <a name="output_server_id"></a> [server\_id](#output\_server\_id) | ID of the MySQL Flexible Server |

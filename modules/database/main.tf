@@ -183,6 +183,30 @@ resource "azurerm_mysql_flexible_server_configuration" "long_query_time" {
   value               = tostring(var.long_query_time)
 }
 
+# MySQL Server Parameters: audit log (opt-in).
+# Both parameters are dynamic, so no restart, and deleting them resets both to the server
+# defaults, as for the slow query log. The events are set before the log is turned on, and
+# the log is turned off before they are reset, so it never runs with events nobody chose.
+resource "azurerm_mysql_flexible_server_configuration" "audit_log_events" {
+  count = var.audit_log_enabled ? 1 : 0
+
+  name                = "audit_log_events"
+  resource_group_name = var.resource_group_name
+  server_name         = azurerm_mysql_flexible_server.main.name
+  value               = join(",", var.audit_log_events)
+}
+
+resource "azurerm_mysql_flexible_server_configuration" "audit_log_enabled" {
+  count = var.audit_log_enabled ? 1 : 0
+
+  name                = "audit_log_enabled"
+  resource_group_name = var.resource_group_name
+  server_name         = azurerm_mysql_flexible_server.main.name
+  value               = "ON"
+
+  depends_on = [azurerm_mysql_flexible_server_configuration.audit_log_events]
+}
+
 # WordPress Database
 resource "azurerm_mysql_flexible_database" "wordpress" {
   name                = "wordpress"

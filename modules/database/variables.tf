@@ -172,7 +172,7 @@ variable "enforce_production_sku" {
 }
 
 # Slow query log. Opt-in: the MySqlSlowLogs diagnostic category carries rows only once
-# the slow_query_log server parameter is ON. Audit logging is deliberately not offered.
+# the slow_query_log server parameter is ON.
 variable "slow_query_log_enabled" {
   description = "Set the slow_query_log server parameter to ON, and long_query_time with it, so the MySqlSlowLogs diagnostic category carries rows. Off (the default) leaves both parameters unmanaged. Turning it off again deletes the two configuration resources, which resets both parameters to their server defaults (OFF and 10 seconds)."
   type        = bool
@@ -189,6 +189,32 @@ variable "long_query_time" {
   validation {
     condition     = var.long_query_time >= 0 && var.long_query_time <= 31536000
     error_message = "long_query_time must be between 0 and 31536000 seconds."
+  }
+}
+
+# Audit log. Opt-in: the MySqlAuditLogs diagnostic category carries rows only once the
+# audit_log_enabled server parameter is ON. Flat inputs, like the other security switches.
+variable "audit_log_enabled" {
+  description = "Set the audit_log_enabled server parameter to ON, and audit_log_events with it, so the MySqlAuditLogs diagnostic category carries rows. Off (the default) leaves both parameters unmanaged. Turning it off again deletes the two configuration resources, which resets both parameters to their server defaults."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "audit_log_events" {
+  description = "The events the MySQL server writes to its audit log (the audit_log_events server parameter), applied only while audit_log_enabled is true. Allowed values: CONNECTION, CONNECTION_V2, DML_SELECT, DML_NONSELECT, DML, DDL, DCL, ADMIN, GENERAL and TABLE_ACCESS. WARNING: every event except CONNECTION and CONNECTION_V2 records the statement text, up to 2,048 characters. DML, DML_SELECT, DML_NONSELECT, GENERAL and TABLE_ACCESS therefore copy password hashes and personal data from the site's queries to the log destination, and a password typed in a CREATE USER or ALTER USER statement may appear under the default events too. Every row written to a Log Analytics workspace is billed. The order is kept as given."
+  type        = list(string)
+  default     = ["CONNECTION", "DCL", "DDL", "ADMIN"]
+  nullable    = false
+
+  validation {
+    condition     = length(var.audit_log_events) > 0 && alltrue([for e in var.audit_log_events : contains(["CONNECTION", "CONNECTION_V2", "DML_SELECT", "DML_NONSELECT", "DML", "DDL", "DCL", "ADMIN", "GENERAL", "TABLE_ACCESS"], e)])
+    error_message = "audit_log_events must name at least one event, and only CONNECTION, CONNECTION_V2, DML_SELECT, DML_NONSELECT, DML, DDL, DCL, ADMIN, GENERAL or TABLE_ACCESS, in capitals. To log nothing, set audit_log_enabled = false."
+  }
+
+  validation {
+    condition     = length(distinct(var.audit_log_events)) == length(var.audit_log_events)
+    error_message = "audit_log_events must not contain duplicates."
   }
 }
 

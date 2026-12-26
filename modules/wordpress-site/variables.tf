@@ -94,7 +94,7 @@ variable "database" {
     storage_auto_grow_enabled = optional(bool, true)
     # Constant default, not environment-aware. See mysql_version in modules/database.
     mysql_version = optional(string, "8.0.21")
-    # Opt-in slow query log; constant defaults. Audit logging is not offered.
+    # Opt-in slow query log; constant defaults. The audit log inputs are flat: mysql_audit_log_*.
     slow_query_log_enabled = optional(bool, false)
     long_query_time        = optional(number, 2)
   })
@@ -826,7 +826,7 @@ variable "storage_blob_diagnostic_settings" {
 }
 
 variable "staging_slot_diagnostic_settings" {
-  description = "Diagnostic settings for the staging slot, AVM diagnostic_settings shape, one setting per map entry. Empty (the default) creates none. Only S* and P* SKUs have a slot; on any other SKU, or when app_service.staging_slot_enabled is false, this input is ignored, with a warning. logs = null sends the four App Service categories the production app sends; metrics = null sends AllMetrics. With no destination set, it sends to the site workspace."
+  description = "Diagnostic settings for the staging slot, AVM diagnostic_settings shape, one setting per map entry. Empty (the default) creates none. Only S* and P* SKUs have a slot; on any other SKU, or when app_service.staging_slot_enabled is false, this input is ignored, with a warning. logs = null sends the four App Service categories the production app sends, plus AppServiceAuditLogs when app_service_audit_logs_enabled is true; metrics = null sends AllMetrics. With no destination set, it sends to the site workspace."
   type = map(object({
     name = optional(string, null) # null => diag-<target>-<site_name>-<map key>
     logs = optional(set(object({  # null => the target's default categories
@@ -1092,6 +1092,47 @@ variable "name_discriminator" {
 
 variable "custom_hostname_binding_enabled" {
   description = "Bind custom_domain to the web app. Defaults to true, the behaviour of every earlier release. Set false to create the site before its DNS records exist: publish the asuid TXT record with the value of the custom_domain_verification_id output, then set it back to true. While it is false, App Service does not serve requests for custom_domain. No effect when custom_domain ends in .azurewebsites.net, which is never bound."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+# Audit logs, and the Application Insights local authentication switch. Flat top-level
+# variables, like the other security-relevant switches (docs/adr/0004). Every default keeps
+# the behaviour of every earlier release.
+variable "app_service_audit_logs_enabled" {
+  description = "Send AppServiceAuditLogs to the site's Log Analytics workspace. It records logins to the publishing endpoints (FTP and Kudu), not WordPress logins. Also added to every staging_slot_diagnostic_settings entry that leaves logs null; without an entry the slot sends nothing. Off by default."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "mysql_audit_log_enabled" {
+  description = "Set the MySQL audit_log_enabled server parameter to ON, and audit_log_events to mysql_audit_log_events, so the MySqlAuditLogs category of the MySQL diagnostic setting carries rows. Off (the default) leaves both parameters unmanaged; turning it off again resets both to their server defaults. Read the warning on mysql_audit_log_events first: most events record the statement text."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "mysql_audit_log_events" {
+  description = "The events the MySQL server writes to its audit log (the audit_log_events server parameter), applied only while mysql_audit_log_enabled is true. Allowed values: CONNECTION, CONNECTION_V2, DML_SELECT, DML_NONSELECT, DML, DDL, DCL, ADMIN, GENERAL and TABLE_ACCESS. WARNING: every event except CONNECTION and CONNECTION_V2 records the statement text, up to 2,048 characters. DML, DML_SELECT, DML_NONSELECT, GENERAL and TABLE_ACCESS therefore copy password hashes and personal data from the site's queries to the log destination, and a password typed in a CREATE USER or ALTER USER statement may appear under the default events too. Every row written to a Log Analytics workspace is billed. The order is kept as given."
+  type        = list(string)
+  default     = ["CONNECTION", "DCL", "DDL", "ADMIN"]
+  nullable    = false
+
+  validation {
+    condition     = length(var.mysql_audit_log_events) > 0 && alltrue([for e in var.mysql_audit_log_events : contains(["CONNECTION", "CONNECTION_V2", "DML_SELECT", "DML_NONSELECT", "DML", "DDL", "DCL", "ADMIN", "GENERAL", "TABLE_ACCESS"], e)])
+    error_message = "mysql_audit_log_events must name at least one event, and only CONNECTION, CONNECTION_V2, DML_SELECT, DML_NONSELECT, DML, DDL, DCL, ADMIN, GENERAL or TABLE_ACCESS, in capitals. To log nothing, set mysql_audit_log_enabled = false."
+  }
+
+  validation {
+    condition     = length(distinct(var.mysql_audit_log_events)) == length(var.mysql_audit_log_events)
+    error_message = "mysql_audit_log_events must not contain duplicates."
+  }
+}
+
+variable "application_insights_local_authentication_enabled" {
+  description = "Let the Application Insights component accept telemetry that carries only its instrumentation key or connection string, and data access with API keys. Defaults to true, matching the azurerm provider default. False turns local authentication off, so that only Microsoft Entra authenticated telemetry is accepted: each sender then needs an identity with the Monitoring Metrics Publisher role on the component, which this module does not assign, and an SDK that supports Entra authentication, which the browser JavaScript SDK does not."
   type        = bool
   default     = true
   nullable    = false

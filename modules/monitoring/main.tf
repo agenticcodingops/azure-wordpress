@@ -48,6 +48,8 @@ resource "azurerm_application_insights" "main" {
   application_type    = "web"
   retention_in_days   = local.retention
 
+  local_authentication_enabled = var.application_insights_local_authentication_enabled
+
   tags = merge(var.tags, {
     Site = var.site_name
   })
@@ -74,6 +76,13 @@ resource "azurerm_monitor_diagnostic_setting" "app_service" {
 
   enabled_log {
     category = "AppServicePlatformLogs"
+  }
+
+  dynamic "enabled_log" {
+    for_each = var.app_service_audit_logs_enabled ? [1] : []
+    content {
+      category = "AppServiceAuditLogs"
+    }
   }
 
   # Metrics

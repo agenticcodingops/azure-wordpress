@@ -452,7 +452,7 @@ locals {
     staging_slot = {
       settings = var.staging_slot_diagnostic_settings
       prefix   = "diag-appservice-staging"
-      logs     = ["AppServiceHTTPLogs", "AppServiceConsoleLogs", "AppServiceAppLogs", "AppServicePlatformLogs"]
+      logs     = concat(["AppServiceHTTPLogs", "AppServiceConsoleLogs", "AppServiceAppLogs", "AppServicePlatformLogs"], var.app_service_audit_logs_enabled ? ["AppServiceAuditLogs"] : [])
       metrics  = ["AllMetrics"]
     }
   }
