@@ -26,3 +26,8 @@ output "admin_username" {
   value       = azurerm_mysql_flexible_server.main.administrator_login
   sensitive   = true
 }
+
+output "audit_log_events" {
+  description = "The events the server's audit log records, as a comma-separated string. Null while audit_log_enabled is false."
+  value       = one(azurerm_mysql_flexible_server_configuration.audit_log_events[*].value)
+}

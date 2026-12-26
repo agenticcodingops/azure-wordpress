@@ -13,8 +13,8 @@ This module creates:
 ## Log Analytics Workspace
 
 Per environment, a shared Log Analytics Workspace centralizes logs:
-- App Service HTTP/console/app logs
-- MySQL slow query and audit logs
+- App Service HTTP/console/app/platform logs, and publishing logins when `app_service_audit_logs_enabled` is true
+- MySQL slow query and audit logs, once the server parameters turn them on
 - Front Door access and WAF logs
 
 Retention:
@@ -43,6 +43,8 @@ production value below 90 set there is honoured as given.
 | app_service_id | App Service ID to monitor | string | - | yes |
 | mysql_server_id | MySQL server ID | string | "" | no |
 | front_door_profile_id | Front Door profile ID | string | "" | no |
+| app_service_audit_logs_enabled | Send AppServiceAuditLogs | bool | false | no |
+| application_insights_local_authentication_enabled | Accept telemetry without Entra authentication | bool | true | no |
 | alert_recipients | Email addresses for alerts | list(string) | [] | no |
 | alert_rules | Alert thresholds | object | {} | no |
 | tags | Resource tags | map(string) | {} | no |
@@ -55,6 +57,41 @@ production value below 90 set there is honoured as given.
 | instrumentation_key | App Insights instrumentation key |
 | connection_string | App Insights connection string |
 | log_analytics_workspace_id | Log Analytics Workspace ID |
+
+## App Service audit logs
+
+`app_service_audit_logs_enabled = true` adds `AppServiceAuditLogs` to the App Service diagnostic setting. Off by default;
+the input needs a module release after v5.0.0.
+
+- **Records:** logins to the publishing endpoints. Microsoft describes the category as "Login activity via FTP and Kudu"
+  and lists it as supported for Linux containers ([App Service](https://learn.microsoft.com/azure/app-service/monitor-app-service-reference#resource-logs)). Each row has the user, the client IP address
+  and the protocol, and the email address when the login used Microsoft Entra ID ([table](https://learn.microsoft.com/azure/azure-monitor/reference/tables/appserviceauditlogs)).
+- **Does not record:** WordPress logins, which are ordinary requests to the site, or what someone does after the login.
+- **Failed logins: Microsoft's pages disagree.** The table reference says that rows are written when publishing users
+  "successfully log on"; the [basic authentication page](https://learn.microsoft.com/azure/app-service/configure-basic-auth-disable#monitor-for-basic-authentication-attempts) says that "all successful and attempted logins" are
+  logged. Do not rely on failed attempts until you have seen one in your workspace.
+- **Not verified:** whether a browser or `az` SSH session to the container, which goes through Kudu, writes a row.
+- This module has no diagnostic setting for a staging slot, so the input covers the app in `app_service_id` only.
+- Rows are billed on ingestion.
+
+The MySQL diagnostic setting exists only when `mysql_server_id` is set. It then always enables the `MySqlAuditLogs`
+category, but rows arrive only when the server's audit log is on too: see the
+[database module](../database/README.md#audit-log). Turning the audit log on without `mysql_server_id` sends nothing to
+this workspace.
+
+## Application Insights local authentication
+
+The component accepts telemetry from any sender that has its connection string, because the provider leaves local
+authentication on. `application_insights_local_authentication_enabled = false` turns it off. The component then accepts
+only telemetry authenticated with Microsoft Entra ID, and data access with API keys is affected too
+([Microsoft](https://learn.microsoft.com/azure/azure-monitor/app/azure-ad-authentication#disable-local-authentication)). It is an in-place change.
+
+- **Every sender needs an identity first:** the Monitoring Metrics Publisher role on the component, and an SDK that
+  supports Entra authentication. The module assigns no role. A sender that has only the connection string is refused.
+- **Browser telemetry stops.** The Application Insights JavaScript SDK does not support Entra authentication
+  ([unsupported scenarios](https://learn.microsoft.com/azure/azure-monitor/app/azure-ad-authentication#unsupported-scenarios)).
+
+The default, `true`, is the provider's own. The input needs a module release after v5.0.0.
 
 ## Alert Rules
 
@@ -140,8 +177,10 @@ No modules.
 |------|-------------|------|---------|:--------:|
 | <a name="input_alert_recipients"></a> [alert\_recipients](#input\_alert\_recipients) | Email addresses for alert notifications | `list(string)` | `[]` | no |
 | <a name="input_alert_rules"></a> [alert\_rules](#input\_alert\_rules) | Alert threshold configuration | <pre>object({<br/>    http_5xx_threshold   = optional(number, 10)<br/>    high_cpu_threshold   = optional(number, 80)<br/>    db_failure_threshold = optional(number, 5)<br/>    alert_window_minutes = optional(number, 5)<br/>  })</pre> | `{}` | no |
+| <a name="input_app_service_audit_logs_enabled"></a> [app\_service\_audit\_logs\_enabled](#input\_app\_service\_audit\_logs\_enabled) | Send AppServiceAuditLogs to the workspace. It records logins to the publishing endpoints (FTP and Kudu), not WordPress logins. Off by default. | `bool` | `false` | no |
 | <a name="input_app_service_id"></a> [app\_service\_id](#input\_app\_service\_id) | ID of the App Service to monitor | `string` | n/a | yes |
 | <a name="input_app_service_plan_id"></a> [app\_service\_plan\_id](#input\_app\_service\_plan\_id) | ID of the App Service Plan for CPU percentage alert (Microsoft.Web/serverfarms) | `string` | n/a | yes |
+| <a name="input_application_insights_local_authentication_enabled"></a> [application\_insights\_local\_authentication\_enabled](#input\_application\_insights\_local\_authentication\_enabled) | Let the Application Insights component accept telemetry that carries only its instrumentation key or connection string, and data access with API keys. Defaults to true, matching the azurerm provider default. False turns local authentication off, so that only Microsoft Entra authenticated telemetry is accepted: each sender then needs an identity with the Monitoring Metrics Publisher role on the component, which this module does not assign, and an SDK that supports Entra authentication, which the browser JavaScript SDK does not. | `bool` | `true` | no |
 | <a name="input_environment"></a> [environment](#input\_environment) | Environment name (nonprod or production) | `string` | n/a | yes |
 | <a name="input_front_door_profile_id"></a> [front\_door\_profile\_id](#input\_front\_door\_profile\_id) | ID of the Front Door profile to monitor | `string` | `""` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for resources | `string` | n/a | yes |

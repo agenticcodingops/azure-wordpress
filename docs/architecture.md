@@ -47,7 +47,7 @@ code nor Microsoft's documentation settles a question, the text says **UNKNOWN**
 - The composition creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
 
 Sources: `modules/wordpress-site/variables.tf:532-541` (`cdn_provider`), `modules/app-service/main.tf:24`,
-`:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-394`, `:512-518`.
+`:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-396`, `:516-522`.
 
 ## Container view
 
@@ -122,9 +122,9 @@ one case. With
 `use_shared_plan = true`, the web app and its slot live in the shared plan's resource group, because Azure needs a
 web app and its plan in the same group.
 
-Sources: `modules/wordpress-site/main.tf:81`, `:181`, `:187-188`, `:199`, `:230-233`, `:372-394`, `:403-448`, `:451-502`,
-`:524-574`, `:589-688`, `:838-854`, `:961-983`, `:1019-1053`; `modules/app-service/main.tf:16`, `:178-191`,
-`:194-229`, `:472-498`, `:592-596`, `:614-629`; `modules/database/main.tf:35-111`, `:187-193`;
+Sources: `modules/wordpress-site/main.tf:81`, `:181`, `:187-188`, `:199`, `:230-233`, `:372-396`, `:405-452`, `:455-506`,
+`:528-578`, `:593-692`, `:849-865`, `:972-994`, `:1030-1064`; `modules/app-service/main.tf:16`, `:178-191`,
+`:194-229`, `:472-498`, `:592-596`, `:614-629`; `modules/database/main.tf:35-111`, `:211-217`;
 `modules/key-vault/main.tf:29-68`; `modules/storage/main.tf:15-24`, `:95-99`; `modules/storage/variables.tf:110-114`;
 `modules/front-door/main.tf:17-25`; `modules/cloudflare/main.tf:16-18`.
 
@@ -219,12 +219,12 @@ Other ordering facts, left out of the diagram:
   a replacement. See
   [The SAS: source, rotation and trade-off](../modules/wordpress-site/README.md#the-sas-source-rotation-and-trade-off).
 
-Sources: `modules/wordpress-site/main.tf:1-12`, `:230-325`, `:333-363`, `:372-394`, `:403-448`, `:451-502`,
-`:512-518`, `:524-574` (placeholder `:540`, `depends_on` `:569-573`), `:589-688` (`depends_on` `:682-687`),
-`:691-747`, `:760-818`, `:961-983`, `:1019-1053`, `:1064-1109`, `:1143-1156`;
+Sources: `modules/wordpress-site/main.tf:1-12`, `:230-325`, `:333-363`, `:372-396`, `:405-452`, `:455-506`,
+`:516-522`, `:528-578` (placeholder `:544`, `depends_on` `:573-577`), `:593-692` (`depends_on` `:686-691`),
+`:695-751`, `:764-829`, `:972-994`, `:1030-1064`, `:1075-1120`, `:1154-1167`;
 `modules/wordpress-site/monitoring.tf:117`; `modules/app-service/main.tf:82`; `modules/key-vault/main.tf:72-84`;
-`modules/monitoring/main.tf:43-54`, `:57-59`; `modules/monitoring/variables.tf:63-66`; `modules/wordpress-site/main.tf:365-369`, `:377`,
-`:389`, `:1087`, `:1096-1100`; site module README, [Resource locks](../modules/wordpress-site/README.md#resource-locks).
+`modules/monitoring/main.tf:43-56`, `:59-61`; `modules/monitoring/variables.tf:63-66`; `modules/wordpress-site/main.tf:365-369`, `:377`,
+`:389`, `:1098`, `:1107-1111`; site module README, [Resource locks](../modules/wordpress-site/README.md#resource-locks).
 
 ## Request flow: Cloudflare
 
@@ -290,7 +290,7 @@ What the code sets up for this flow:
   The hostname binding is still created, unless `custom_hostname_binding_enabled = false`, so you must create the
   DNS records yourself.
 
-Sources: `modules/wordpress-site/main.tf:54-56`, `:198-208`, `:654-658`, `:1019-1053`, `:1064-1109`;
+Sources: `modules/wordpress-site/main.tf:54-56`, `:198-208`, `:658-662`, `:1030-1064`, `:1075-1120`;
 `modules/wordpress-site/variables.tf:544-558`; `modules/cloudflare/main.tf:37-40`, `:48-87`, `:111-126`,
 `:134-140`; `modules/cloudflare/variables.tf:62-66`; `modules/cloudflare/page-rules.tf:17-86` (`ssl` `:30`, `:57`, `:79`), `:97`; `modules/cloudflare/waf.tf` (`wordpress_rate_limit`, `wordpress_security`);
 `modules/wordpress-site/main.tf:206`; `modules/app-service/main.tf:32-65`, `:204`, `:261-302`, `:319`, `:515-554`, `:570`.
@@ -370,7 +370,7 @@ What the code sets up for this flow:
   the custom domain. The `custom_domain_verification_id` output is the web app's domain verification ID. Both
   examples in this repository use `cloudflare`, so whether this mode applies cleanly on a first deploy is UNKNOWN.
 
-Sources: `modules/wordpress-site/main.tf:186-192`, `:645-652`, `:960-983`, `:1019-1021`, `:1082-1109`;
+Sources: `modules/wordpress-site/main.tf:186-192`, `:649-656`, `:971-994`, `:1030-1032`, `:1093-1120`;
 `modules/wordpress-site/outputs.tf:168-186`; `modules/front-door/main.tf:17-210`, `:220-342` (route `:85-113`);
 `modules/front-door/outputs.tf:14-17`; `modules/wordpress-site/variables.tf:519-529`;
 `modules/app-service/main.tf:32`, `:261-266`, `:305-319`, `:402-407`, `:515-520`, `:556-570`, `:603-610`;
@@ -392,7 +392,7 @@ Sources: `modules/wordpress-site/main.tf:186-192`, `:645-652`, `:960-983`, `:101
 - Media comes from the web app's `/home` storage, like every other response. Only a Blob offload plugin you install
   makes browsers fetch it from the blob endpoint instead. See [Media](#media).
 
-Sources: `modules/wordpress-site/variables.tf:532-541`; `modules/wordpress-site/main.tf:1082-1109`;
+Sources: `modules/wordpress-site/variables.tf:532-541`; `modules/wordpress-site/main.tf:1093-1120`;
 `modules/app-service/main.tf:261-266`, `:319`, `:570`.
 
 ## Media
@@ -412,7 +412,7 @@ With such a plugin installed and set as the default upload target:
    The key is a Key Vault reference to the `storage-key` secret. The settings are optional: they exist so you can
    configure such a plugin (Microsoft Azure Storage for WordPress reads them as `wp-config.php` constants). The
    container image does not read them, and this module installs no plugin. With the settings off,
-   `storage_key_secret_enabled = false` also stops writing the `storage-key` secret (`modules/wordpress-site/main.tf:512-518`);
+   `storage_key_secret_enabled = false` also stops writing the `storage-key` secret (`modules/wordpress-site/main.tf:516-522`);
    see [Retiring the `storage-key` secret](../README.md#retiring-the-storage-key-secret).
 2. **Uploads.** The web app writes to the account through the App Service subnet, which carries the
    `Microsoft.Storage` service endpoint and is always on the account's allow-list.
@@ -449,7 +449,7 @@ changes either side. **UNKNOWN:** whether another storage plugin serves SAS-sign
 go live.
 
 Sources: `modules/app-service/main.tf:85`, `:124-132`, `:375-377`;
-`modules/wordpress-site/variables.tf:273-282`, `:369-374`; `modules/wordpress-site/main.tf:487-496`;
+`modules/wordpress-site/variables.tf:273-282`, `:369-374`; `modules/wordpress-site/main.tf:491-500`;
 `modules/storage/main.tf:26-43`, `:95-99`; `docs/upgrading/v1-to-v2.md:116-141` (the v2.0.0 media note); `modules/storage/README.md:76-120`;
 plugin source: `plugins.svn.wordpress.org/windows-azure-storage/tags/4.5.2/`.
 
@@ -509,8 +509,8 @@ How it fits together:
 - **Extra secrets as settings.** `extra_secret_app_settings` turns secret names into Key Vault references inside
   the module, and applies them to both the web app and the slot.
 
-Sources: `modules/wordpress-site/main.tf:68-77`, `:321-325`, `:438-439`, `:512-518`, `:524-574`, `:580-583`,
-`:617-629`, `:691-747`; `modules/wordpress-site/variables.tf:231-247`, `:1015-1029`;
+Sources: `modules/wordpress-site/main.tf:68-77`, `:321-325`, `:442-443`, `:516-522`, `:528-578`, `:584-587`,
+`:621-633`, `:695-751`; `modules/wordpress-site/variables.tf:231-247`, `:1015-1029`;
 `modules/database/main.tf:40-41`, `:89-110`; `modules/key-vault/main.tf:29-123` (`network_acls` `:54-59`, policies
 `:72-101`, secrets `:105-123`); `modules/key-vault/outputs.tf:24-27`; `modules/app-service/main.tf:70-83`,
 `:124-130`, `:226-229`, `:239`, `:348`, `:496-498`, `:592-596`. Microsoft:
@@ -601,7 +601,7 @@ account over the VNet integration and the account can keep `Deny`; see
 
 Sources: `modules/networking/main.tf:14-183` (app subnet `:27-52`, db subnet `:56-72`, PE subnet `:76-84`,
 NSGs `:87-171`); `modules/dns-zones/main.tf:7-27`; `modules/database/main.tf:65-67`, `:118-123`;
-`modules/wordpress-site/main.tf:218-223`, `:333-348`, `:487-496`, `:554-559`, `:663-667`;
+`modules/wordpress-site/main.tf:218-223`, `:333-348`, `:491-500`, `:558-563`, `:667-671`;
 `modules/wordpress-site/variables.tf:319-355`, `:995-1004`; `modules/app-service/main.tf:89`, `:215`, `:239`,
 `:261-344`, `:572-588`; v3-to-v4 upgrade guide,
 [Hardening the SCM/Kudu endpoint](upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint); app-service module README,
@@ -658,16 +658,16 @@ flowchart TB
 
 | Target | When | Logs | Metrics |
 | --- | --- | --- | --- |
-| Web app | Always | `AppServiceHTTPLogs`, `AppServiceConsoleLogs`, `AppServiceAppLogs`, `AppServicePlatformLogs` | `AllMetrics` |
+| Web app | Always | `AppServiceHTTPLogs`, `AppServiceConsoleLogs`, `AppServiceAppLogs`, `AppServicePlatformLogs`; `AppServiceIPSecAuditLogs` and `AppServiceAuditLogs` each when its input is true | `AllMetrics` |
 | MySQL server | Always | `MySqlSlowLogs`, `MySqlAuditLogs` | `AllMetrics` |
 | Front Door profile | `cdn_provider = "azure_front_door"` and `front_door.enabled` | `FrontDoorAccessLog`, `FrontDoorHealthProbeLog`, `FrontDoorWebApplicationFirewallLog` | `AllMetrics` |
 | Key Vault | `key_vault_diagnostic_settings` is set | `AuditEvent` by default | `AllMetrics` by default |
 | Blob service | `storage_blob_diagnostic_settings` is set | `StorageRead`, `StorageWrite`, `StorageDelete` by default | `Transaction` by default |
-| Staging slot | `staging_slot_diagnostic_settings` is set and the slot exists (an S\* or P\* SKU with `app_service.staging_slot_enabled` true) | The four App Service categories by default | `AllMetrics` by default |
+| Staging slot | `staging_slot_diagnostic_settings` is set and the slot exists (an S\* or P\* SKU with `app_service.staging_slot_enabled` true) | The four App Service categories by default, plus `AppServiceAuditLogs` when `app_service_audit_logs_enabled` is true | `AllMetrics` by default |
 
 The three opt-in targets send to the site workspace unless an entry names another destination: a workspace, a
 storage account, an event hub or a partner solution. `MySqlSlowLogs` carries rows only when
-`database.slow_query_log_enabled = true`.
+`database.slow_query_log_enabled = true`, and `MySqlAuditLogs` only when `mysql_audit_log_enabled = true`.
 
 **Alert routing.** Every alert notifies the site action group and every entry in `extra_action_group_ids`. The site
 action group exists only when `alert_recipients` is non-empty, and has one email receiver per address.
@@ -689,8 +689,8 @@ Terraform; see
 For thresholds and examples, see [Alerting](../modules/wordpress-site/README.md#alerting) and
 [Diagnostic settings](../modules/wordpress-site/README.md#diagnostic-settings) in the site module README.
 
-Sources: `modules/wordpress-site/main.tf:211-215`, `:226`, `:243-250`, `:372-394`, `:755-818`, `:828-958`,
-`:986-1012`; `modules/wordpress-site/monitoring.tf:20-37`, `:41`, `:44-146`, `:152-274`, `:282-344`, `:351-380`,
+Sources: `modules/wordpress-site/main.tf:211-215`, `:226`, `:243-250`, `:372-396`, `:759-829`, `:839-969`,
+`:997-1023`; `modules/wordpress-site/monitoring.tf:20-37`, `:41`, `:44-146`, `:152-274`, `:282-344`, `:351-380`,
 `:386-426`, `:433-658`; `modules/wordpress-site/variables.tf:567-703`; `modules/app-service/main.tf:82`;
 site module README, [Failure Anomalies](../modules/wordpress-site/README.md#failure-anomalies-platform-created).
 Microsoft:
@@ -723,7 +723,7 @@ it, and the module is expected to fail partway (read from the code, not run). Cr
 plan and migrate instead; see
 [step 11 of the deployment guide](deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
 
-Sources: `modules/shared-infrastructure/main.tf:43-71`, `:160-167`; `modules/wordpress-site/main.tf:162-181`, `:596`;
+Sources: `modules/shared-infrastructure/main.tf:43-71`, `:160-167`; `modules/wordpress-site/main.tf:162-181`, `:600`;
 `modules/wordpress-site/monitoring.tf:390`, `:403-406`; `modules/app-service/main.tf:16-17`, `:179`, `:615`.
 
 ## What the composition does not create
@@ -745,4 +745,4 @@ Sources: `modules/shared-infrastructure/main.tf:43-71`, `:160-167`; `modules/wor
   and [Passwordless database access (managed identity)](../modules/wordpress-site/README.md#passwordless-database-access-managed-identity).
 
 Sources: `modules/networking/main.tf:76-84`; `modules/cloudflare/main.tf:16-26`;
-`modules/wordpress-site/main.tf:199`, `:1019-1021`, `:1102-1105`; `modules/app-service/main.tf:124-130`.
+`modules/wordpress-site/main.tf:199`, `:1030-1032`, `:1113-1116`; `modules/app-service/main.tf:124-130`.
