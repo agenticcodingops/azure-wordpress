@@ -74,8 +74,10 @@ the input needs a module release after v5.0.0.
 - This module has no diagnostic setting for a staging slot, so the input covers the app in `app_service_id` only.
 - Rows are billed on ingestion.
 
-The `MySqlAuditLogs` category is always enabled here, but it carries rows only when the server's audit log is on: see
-the [database module](../database/README.md#audit-log).
+The MySQL diagnostic setting exists only when `mysql_server_id` is set. It then always enables the `MySqlAuditLogs`
+category, but rows arrive only when the server's audit log is on too: see the
+[database module](../database/README.md#audit-log). Turning the audit log on without `mysql_server_id` sends nothing to
+this workspace.
 
 ## Application Insights local authentication
 
