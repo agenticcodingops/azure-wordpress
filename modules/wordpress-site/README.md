@@ -650,7 +650,7 @@ module "wordpress" {
 ## Running a second copy of a site
 
 Two optional inputs let you create a second copy of a site next to the first one, for example to rebuild it in
-another subscription and switch traffic later. If you set neither, planned resources and existing outputs do not
+another subscription and switch traffic later. They need a module release after v5.0.0. If you set neither, planned resources and existing outputs do not
 change.
 
 The new output `custom_domain_verification_id` is sensitive. A root output that passes the whole module object
@@ -716,10 +716,12 @@ hyphens, so it also matches the one of a site called `foob`. Do not use such nam
 
 1. Create the copy with `custom_hostname_binding_enabled = false`. Keep `cloudflare.enabled = false` on it as long
    as the first copy manages the domain's Cloudflare records: both copies would try to create the same ones. With
-   both switches off, the plan holds no Cloudflare record, no DNS wait and no binding. Leave `availability_tests`
-   empty on the copy until the traffic moves: by default a test probes `custom_domain`, which is still the first copy.
-   A `url` with the copy's default host name does not solve this. WordPress redirects it to `custom_domain` and the
-   test follows, and with Cloudflare or Front Door the app refuses direct requests.
+   both switches off, the plan holds no Cloudflare record, no DNS wait and no binding. (With
+   `cloudflare.enabled = true`, the first apply creates the records and still waits 120 seconds, also with the
+   binding off.) Leave `availability_tests` empty on the copy until the traffic moves: by default a test probes
+   `custom_domain`, which is still the first copy. A `url` with the copy's default host name does not solve this.
+   WordPress redirects it to `custom_domain` and the test follows, and with Cloudflare or Front Door the app refuses
+   direct requests.
 2. Read the verification ID: `terraform output -raw asuid_txt_value`. The output is sensitive, so Terraform hides it
    in a plan. Without the output, `az webapp show --ids <app_service_id output> --query customDomainVerificationId
    -o tsv` prints the same value.

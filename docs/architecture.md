@@ -4,8 +4,8 @@ This page shows what one call to `modules/wordpress-site` deploys, the order Ter
 requests, secrets and telemetry move between the parts. Read it before you choose a `cdn_provider` or change
 network settings.
 
-It describes release **v5.0.0**. Every section ends with its sources: file paths and line ranges at tag `v5.0.0`
-(commit [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2)), relative to the repository root. Line numbers can move in later releases. Where neither the
+It describes release **v5.0.0**, plus `custom_hostname_binding_enabled` and `custom_domain_verification_id`, which need a later release. Every section ends with its sources: file paths and line ranges in the same revision of this repository as this page, relative to its root.
+All were read at tag `v5.0.0` (commit [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2)); a change that moves a cited line updates it here. Where neither the
 code nor Microsoft's documentation settles a question, the text says **UNKNOWN**.
 
 - [At a glance](#at-a-glance)

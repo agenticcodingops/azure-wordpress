@@ -6,9 +6,9 @@ Deploy one non-production WordPress site from a CI pipeline, with the smallest c
 cleanly. It needs no CDN account and no DNS changes: the site is served on the App Service's own
 `*.azurewebsites.net` name.
 
-Code references are `file:line` at commit
+Code references are `file:line` in the same revision of this repository as this page. All were read at commit
 [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2),
-which is release v5.0.0.
+which is release v5.0.0; a change that moves a cited line updates it here.
 
 If you are upgrading an existing caller, v5.0.0 removes `plan_density_limit` and the direct Cloudflare module input `cloudflare_account_id`; a legacy `cloudflare.account_id` object attribute is ignored. Follow the [v4.3 to v5.0 upgrade guide](upgrading/v4.3-to-v5.0.md).
 
@@ -236,14 +236,19 @@ is therefore likely to be taken. Choose a distinctive one.
 Leave `name_discriminator` unset on a first deployment. It is for a second copy of a site that already runs. The
 copy goes in a subscription of its own, because its resource group name does not change.
 
+- **It needs a module release after v5.0.0.** The configuration above pins `?ref=v5.0.0`, which has neither
+  `name_discriminator` nor the other input and the output named below.
+- With the configuration above, `custom_domain` is the app's own host name, so put the discriminator in it too:
+  `app-<project_name>-<site_name>-<name_discriminator>-np.azurewebsites.net`. Otherwise it names the first copy.
 - **Never set or change it on an existing site.** Terraform then **replaces** the web app, the MySQL server and the
   storage account, and their data is lost. It is for new copies only.
 - A second copy of the same site must also set its own `key_vault_name_suffix`, because the discriminator does not
   change the vault name.
-- The host name binding needs a DNS record that proves you own the domain. To create the copy before that record
-  exists, set `custom_hostname_binding_enabled = false`, apply, publish the `asuid` TXT record with the value of the
-  module's `custom_domain_verification_id` output, then set the input back to `true` and apply again. To read the
-  value, your root configuration needs its own `output` block with `sensitive = true`.
+- With a `custom_domain` of your own, the host name binding needs a DNS record that proves you own the domain. The
+  configuration above needs none. To create the copy before that record exists, set
+  `custom_hostname_binding_enabled = false`, apply, publish the `asuid` TXT record with the value of the module's
+  `custom_domain_verification_id` output, then set the input back to `true` and apply again. To read the value, your
+  root configuration needs its own `output` block with `sensitive = true`.
 - A tool that reads the site name out of the app name reads a longer name (`shop-b` for site `shop` with
   discriminator `b`). Site `foo` with discriminator `b` also builds the same names as a site called `foo-b`, and the
   same storage account name as a site called `foob`.

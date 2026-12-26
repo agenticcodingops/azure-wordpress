@@ -10,9 +10,9 @@ carrying their own figures.
   The MySQL figures were also checked against the
   [Azure Database for MySQL pricing page](https://azure.microsoft.com/en-us/pricing/details/mysql/flexible-server/), which showed East US.
 - **Month:** 730 hours, the convention the Azure pricing pages use.
-- **Code:** every `file:line` reference is at commit
+- **Code:** every `file:line` reference is to the same revision of this repository as this page. All were read at commit
   [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2),
-  which is release v5.0.0.
+  which is release v5.0.0; a change that moves a cited line updates it here.
 
 East US is used because it is the examples' default `location` (`examples/basic-site/variables.tf:24`).
 Prices differ by region. Taxes, reservations, savings plans and data transfer out of Azure are not included.
