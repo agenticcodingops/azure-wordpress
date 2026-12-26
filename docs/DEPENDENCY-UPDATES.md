@@ -70,11 +70,10 @@ no labels or settings. The previous ecosystem-specific labels are removed from
 the configuration, and the composition entry's PR limit changes from three to five.
 
 Automated update PRs do not trip the Commit Metadata checks: they reject only
-AI-assistant attribution, and the update bot is not an AI assistant. Until an
-Actions event policy allows `pull_request_target`, the pull request check does not
-run, and `Required guards` is red on these PRs too. Review workflows skip
-dependency-bot PRs, so the orchestrator arranges an independent current-head
-review when triaging an update.
+AI-assistant attribution, and the update bot is not an AI assistant. The pull
+request check and `Required guards` are required on these PRs too. Review
+workflows skip dependency-bot PRs, so the orchestrator arranges an independent
+current-head review when triaging an update.
 
 This is a production repository. The operator merges these adoption and platform
 upgrade PRs. Under the org-wide plan, eligible Actions/scanner patch/minor updates
