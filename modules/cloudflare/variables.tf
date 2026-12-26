@@ -2,12 +2,12 @@
 # Configures DNS records and CDN settings for WordPress sites
 
 variable "domain" {
-  description = "Root domain name (e.g., example.com)"
+  description = "Root domain name (e.g., example.com or example.co.uk)"
   type        = string
 
   validation {
-    condition     = can(regex("^[a-z0-9][a-z0-9-]*\\.[a-z]{2,}$", var.domain))
-    error_message = "Domain must be a valid domain name (e.g., example.com)."
+    condition     = can(regex("^([a-z0-9][a-z0-9-]*\\.)+[a-z]{2,}$", var.domain))
+    error_message = "Domain must be a valid domain name (e.g., example.com or example.co.uk)."
   }
 }
 
