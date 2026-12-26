@@ -6,6 +6,11 @@ set -euo pipefail
 
 module=${1:?usage: run_module_suite.sh modules/<name>}
 terraform=${TERRAFORM:-terraform}
+# The script changes directory below, so make a relative path to the binary absolute first.
+case $terraform in
+  /* | [A-Za-z]:*) ;;
+  */*) terraform=$PWD/$terraform ;;
+esac
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root/$module"
 
