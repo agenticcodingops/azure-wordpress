@@ -189,6 +189,11 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("\n    permissions:\n      contents: read\n      actions: read\n    steps:\n", job)
         self.assertNotIn("continue-on-error", job)
 
+    def test_the_poll_ends_before_the_job_times_out(self):
+        job = job_text(read(VALIDATE), "required-guards")
+        for line in ("    timeout-minutes: 20", '          POLL_SECONDS: "15"', '          DEADLINE_SECONDS: "900"'):
+            self.assertIn("\n" + line + "\n", job)
+
     def test_the_tests_run_before_the_judge(self):
         job = job_text(read(VALIDATE), "required-guards")
         order = [job.index(part) for part in ("test_required_guards.py", "mutate_required_guards.py", "gh api")]
@@ -212,9 +217,14 @@ class WorkflowWiringTests(unittest.TestCase):
 
 
 class PollingStepTests(unittest.TestCase):
-    """The "Judge the guards" step in real bash, with a stub gh that gives one answer per call."""
+    """The "Judge the guards" step in real bash, with a stub gh that gives one answer per call.
 
-    def run_step(self, answers, deadline="2", needs=None):
+    `sleep` only moves bash's SECONDS clock forward, so the deadline is reached without waiting and does not depend on
+    how fast the machine is."""
+
+    CLOCK = 'sleep() { SECONDS=$((SECONDS + $1)); }\n'
+
+    def run_step(self, answers, deadline="900", needs=None):
         """`answers` holds one item per gh call, the last repeated: a list of runs, or None for a failed call."""
         if not IS_LINUX:
             self.skipTest("runs the step the way the Linux runner does")
@@ -235,18 +245,18 @@ class PollingStepTests(unittest.TestCase):
             stub.chmod(0o700)
             env = {**os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"], "STUB": tmp, "RUNNER_TEMP": tmp, "REPO": "o/r",
                    "NEEDS": json.dumps(needs_context() if needs is None else needs), "RUN_EVENT": EVENT, "HEAD_SHA": SHA,
-                   "RUN_BRANCH": "", "POLL_SECONDS": "0.1", "DEADLINE_SECONDS": deadline}
-            done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", textwrap.dedent(script)],
+                   "RUN_BRANCH": "", "POLL_SECONDS": "15", "DEADLINE_SECONDS": deadline}
+            done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.CLOCK + textwrap.dedent(script)],
                                   cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, check=False)
             return done.returncode, done.stdout + done.stderr, int(Path(tmp, "count").read_text(encoding="utf-8"))
 
     def test_it_waits_for_the_run_to_appear_and_finish(self):
         queued = [hygiene_run(status="queued", conclusion=None)]
-        code, output, calls = self.run_step([[], None, queued, [hygiene_run()]], deadline="30")
+        code, output, calls = self.run_step([[], None, queued, [hygiene_run()]])
         self.assertEqual((code, calls), (0, 4), output)
 
     def test_it_stops_at_a_startup_failure(self):
-        code, output, calls = self.run_step([[hygiene_run(conclusion="startup_failure")]], deadline="30")
+        code, output, calls = self.run_step([[hygiene_run(conclusion="startup_failure")]])
         self.assertEqual((code, calls), (1, 1), output)
         self.assertIn("FAIL commit-hygiene: startup_failure", output)
 
@@ -254,7 +264,7 @@ class PollingStepTests(unittest.TestCase):
         cases = {"absent": [[]], "absent, the API never answered": [None], "pending": [[hygiene_run(status="queued", conclusion=None)]]}
         for name, answers in cases.items():
             with self.subTest(name):
-                code, output, calls = self.run_step(answers, deadline="1")
+                code, output, calls = self.run_step(answers, deadline="60")
                 self.assertEqual(code, 1, output)
                 self.assertGreater(calls, 1)
                 self.assertIn("FAIL commit-hygiene: " + name.split(",")[0], output)
