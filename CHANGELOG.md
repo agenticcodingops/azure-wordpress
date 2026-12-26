@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0](https://github.com/agenticcodingops/azure-wordpress/compare/v5.0.0...v5.1.0) (2026-12-26)
+
+
+### Features
+
+* **wordpress-site:** add inputs for a second copy of a site ([#241](https://github.com/agenticcodingops/azure-wordpress/issues/241)) ([cccd9a5](https://github.com/agenticcodingops/azure-wordpress/commit/cccd9a5e16a3363dced1f421f41103431caebd86)), refs [#237](https://github.com/agenticcodingops/azure-wordpress/issues/237)
+
+
+### Bug Fixes
+
+* **app-service:** mark custom_domain_verification_id output sensitive ([#219](https://github.com/agenticcodingops/azure-wordpress/issues/219)) ([96cce98](https://github.com/agenticcodingops/azure-wordpress/commit/96cce986f045c2cbe04bb1ddb33a8b4dc8e6ae12))
+* **dns-zones:** make the unused project_name input optional ([#231](https://github.com/agenticcodingops/azure-wordpress/issues/231)) ([03617ba](https://github.com/agenticcodingops/azure-wordpress/commit/03617ba292d7edfc58ac471299efcf598c159b39))
+
 ## [5.0.0](https://github.com/agenticcodingops/azure-wordpress/compare/v4.3.5...v5.0.0) (2026-11-13)
 
 
