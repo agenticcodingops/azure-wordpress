@@ -169,8 +169,18 @@ module "wordpress_site" {
     extra_sticky_app_setting_names = ["WP_ENVIRONMENT_TYPE"]
     staging_app_settings_override  = { "WP_ENVIRONMENT_TYPE" = "staging" }
   }
+
+  # MySQL 8.4 for a new server: 8.0 leaves standard support on 2027-01-31. On an existing
+  # 8.0 server this plans an in-place upgrade that cannot be undone:
+  # docs/operations/mysql-major-version-upgrade.md
+  database = {
+    mysql_version = "8.4"
+  }
 }
 ```
+
+> **MySQL version:** `mysql_version = "8.4"` is for a **new** server. On an existing 8.0 server it plans an
+> in-place upgrade that cannot be undone. Read the [MySQL major-version upgrade runbook](docs/operations/mysql-major-version-upgrade.md) first.
 
 > **Version pinning:** Always use `?ref=v<VERSION>` to pin to a specific release. Check the [Releases](https://github.com/agenticcodingops/azure-wordpress/releases) page for the latest version. See [Versioning](#versioning) for upgrade guidance.
 

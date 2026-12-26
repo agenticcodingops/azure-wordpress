@@ -119,6 +119,9 @@ module "wordpress_sites" {
   database = {
     sku_name        = each.value.database_sku
     storage_size_gb = each.value.database_storage_gb
+    # For a new server only: 8.4 on an existing 8.0 server plans an in-place upgrade that cannot be
+    # undone. Set "8.0.21" for such a site. docs/operations/mysql-major-version-upgrade.md
+    mysql_version = each.value.mysql_version
   }
 
   # Storage -- backup container for UpdraftPlus

@@ -123,6 +123,10 @@ module "wordpress" {
   database = {
     sku_name        = "B_Standard_B2s" # Burstable for dev/test
     storage_size_gb = 100
+    # MySQL 8.4 for a new server: 8.0 leaves standard support on 2027-01-31. On an existing 8.0
+    # server this plans an in-place upgrade that cannot be undone:
+    # docs/operations/mysql-major-version-upgrade.md
+    mysql_version = "8.4"
   }
 
   # Storage configuration -- backup container for UpdraftPlus

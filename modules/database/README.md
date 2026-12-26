@@ -84,9 +84,16 @@ module "database" {
   admin_username = "wpadmin"
   admin_password = random_password.db.result
 
+  # MySQL 8.4 for a new server: 8.0 leaves standard support on 2027-01-31. On an existing 8.0
+  # server this plans an in-place upgrade that cannot be undone.
+  mysql_version = "8.4"
+
   tags = local.tags
 }
 ```
+
+> **MySQL version:** `mysql_version = "8.4"` is for a **new** server. On an existing 8.0 server it plans an
+> in-place upgrade that cannot be undone. Read the [MySQL major-version upgrade runbook](../../docs/operations/mysql-major-version-upgrade.md) first.
 
 ## Validation Rules
 

@@ -96,6 +96,10 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
    plan). If the site joins a shared plan, set `app_service.use_shared_plan = true` and pass
    `shared_resource_group_name` ([deployment guide step 11](../deployment-guide.md#step-11-host-several-sites-on-a-shared-plan)).
    To defer the binding (step 2), set `custom_hostname_binding_enabled = false` in the same entry.
+   Give the new site MySQL 8.4 (`database = { mysql_version = "8.4" }`, or `mysql_version` in the
+   `examples/multi-site` map): MySQL 8.0 leaves standard support on 2027-01-31, and a later move to 8.4 cannot be undone.
+   The module's default is still `8.0.21`. This is for a new server only: on an existing 8.0 server it plans an
+   in-place upgrade ([runbook](mysql-major-version-upgrade.md)).
    Run the formatter locally:
 
    ```bash

@@ -16,7 +16,10 @@ cloudflare_domain    = "example.com"
 # cdn_origin_header_names  = { main-site = "x_azure_fdid" }
 # cdn_origin_header_values = { main-site = ["xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"] }
 
-# Multiple WordPress sites on shared infrastructure
+# Multiple WordPress sites on shared infrastructure.
+# Each site gets MySQL 8.4 unless it says otherwise. That is for a new server: a site whose server is
+# on 8.0 must set mysql_version = "8.0.21", or the plan upgrades it in place, which cannot be
+# undone: docs/operations/mysql-major-version-upgrade.md
 sites = {
   "main-site" = {
     custom_domain       = "example.com"
