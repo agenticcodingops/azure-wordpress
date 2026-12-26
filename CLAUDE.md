@@ -108,7 +108,8 @@ terraform-docs --output-check fails on the default branch when measured on a Win
 
 - semgrep.yml: runs in CI only: `semgrep ci` needs SEMGREP_APP_TOKEN (semgrep 1.185.0).
 - terraform-scan.yml: runs in CI only: the shared scan workflow at v3.1.7 (Trivy IaC, Checkov, tflint) uploads SARIF.
-- commit-hygiene.yml "Commit Metadata": runs in CI only: it reads the push or pull_request_target event. The same checks are `.githooks/branding-guard.sh`, installed with `sh .githooks/install.sh`.
+- validate.yml "Required guards": its verdict runs in CI only, because it reads the other jobs' results and the Commit Hygiene run. Its tests run anywhere, the polling tests on Linux only: `python3 -m unittest discover -s scripts/tests -p 'test_required_guards.py' -v` and `python3 -B scripts/tests/mutate_required_guards.py`.
+- commit-hygiene.yml "Commit Metadata (push)" and "Commit Metadata (pull_request_target)": run in CI only: they read the event. The same checks are `.githooks/branding-guard.sh`, installed with `sh .githooks/install.sh`.
 - the automated review workflows: runs in CI only: they post a review and need a token.
 
 ## Architecture
@@ -236,7 +237,9 @@ Copied word for word from the files in the index above, so they are always loade
 ### CI
 
 - Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
-- Review guard and Scan configuration run on every pull request and are not among the required checks, so a red one does not block the merge button: fix it before merging all the same.
+- Required guards is not a required check yet, so a red Review guard, Scan configuration or Required guards does not block the merge button: fix it before merging all the same.
+- Keep `if: always()` on the Required guards job: without it a failed need skips the job, and GitHub counts a skipped job as passing.
+- Do not make Required guards a required check before the event policy allows `pull_request_target`, because every merge would be blocked.
 - Move the `uses:` pin and `scanning-repo-ref` together at v3.1.7: the setup job copies a helper from `scanning-repo-ref`, so a `uses:`-only bump fails it.
 - Do not add a third skip-list source, and keep `skip_check` in the format "Checkov skip_check Format" requires: the job strips spaces and drops duplicates before it passes the list on, but the Checkov action's own handling of a folded block is what has misled before.
 - `validate.yml` triggers **only on pushes and PRs targeting `main`**. A stacked PR (base = another feature branch) runs none of Format/Validate/Checkov/Documentation — only Semgrep and the reusable scan. Verify stacked work locally (below) and retarget to `main` before relying on CI.
@@ -287,6 +290,15 @@ Copied word for word from the files in the index above, so they are always loade
   `main`'s version until it merges, and the PR that introduced the workflow had no PR check at all
   (only the advisory push run). Never add a step to that workflow that checks out or executes the
   PR head — under `pull_request_target` that is the classic privileged-checkout hole.
+- **The PR check needs an Actions policy.** Since 2026-12-02 GitHub blocks `pull_request_target` in public
+  repositories by default. Until an Actions event policy allows it for this repository, the PR check ends in
+  `startup_failure` with no jobs and posts no check, so nothing in the check list names it. The `Required
+  guards` job in `validate.yml` turns red instead. Do not switch the trigger to `pull_request` to get it
+  running: that would judge a PR with the PR's own copy of the guard.
+- **Each event has its own check name.** The PR check is `Commit Metadata (pull_request_target)` and the
+  push run is `Commit Metadata (push)`. Never require the push name: that run judges a branch with the
+  branch's own copy. Never add a job-level `if:` either: a skipped job would post the PR check's name as
+  passing.
 - **Branch protection is what closes direct pushes to `main` — keep it on.**
 - Do not add the scan's Snyk IaC Scan (Optional), Upload SARIF, Upload Metrics or PR Comment jobs: they are optional or only report results, so they are not gates.
 - If

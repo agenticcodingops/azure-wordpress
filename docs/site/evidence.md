@@ -7,7 +7,7 @@
 - The getting-started configuration was mocked on Terraform `1.9.8` against release v4.1.1 and planned 34 additions, including the staging slot, its Key Vault policy, and the administrator password; the record says Azure was not called and v5.0.0 was not rerun ([test record](../getting-started.md#how-this-configuration-was-tested)).
 - A MySQL 8.0-to-8.4 Burstable upgrade was measured once on 2026-11-14 with Terraform `1.17.1` and azurerm `5.14.0`, using a new server with an empty database ([MySQL upgrade run](../operations/mysql-major-version-upgrade.md#steps-burstable)).
 - The image-tag check on 2026-10-17 found floating `8.2` and `8.3` tags, no floating `8.4` tag, and dated 8.4 tags through the date recorded in the runbook ([image-tag record](../operations/image-tag-policy.md#what-the-tag-is-and-what-the-registry-offers)).
-- The current validation workflow runs format checks, initializes and validates 11 modules on Terraform `1.17.2` and `1.9.8`, runs Checkov, tests the review guard, checks generated module documentation, and validates scan configuration ([validation workflow](../../.github/workflows/validate.yml)).
+- The current validation workflow runs format checks, initializes and validates 11 modules on Terraform `1.17.2` and `1.9.8`, runs Checkov, tests the review guard, checks generated module documentation, validates scan configuration, and runs a `Required guards` job that fails unless the review guard, the scan configuration check and the commit check all succeeded ([validation workflow](../../.github/workflows/validate.yml)).
 
 ## Merged changes and fixes
 

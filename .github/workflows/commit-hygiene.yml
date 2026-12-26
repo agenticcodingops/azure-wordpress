@@ -14,6 +14,11 @@
 # revision's copy of everything, this file included, so they are advisory: a direct push
 # to the default branch can rewrite the check it is judged by. Only branch protection
 # that requires pull requests closes that path.
+#
+# GitHub blocks pull_request_target in public repositories unless an Actions policy allows it
+# (since 2026-12-02). A blocked run ends in startup_failure and posts no check. The Required
+# guards job in validate.yml looks this workflow's run up and is red when that happens. Do not
+# "fix" it by switching the trigger to pull_request: that would run the PR's own copy.
 # ============================================================================
 name: Commit Hygiene
 
@@ -29,7 +34,8 @@ permissions:
 
 jobs:
   commit-metadata:
-    name: Commit Metadata
+    # The event is part of the check name, so the advisory push run cannot post the PR check's name.
+    name: Commit Metadata (${{ github.event_name }})
     runs-on: ubuntu-latest
     steps:
       # pull_request_target checks out the default branch, not the PR.

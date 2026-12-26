@@ -29,10 +29,28 @@ data. Two consequences: a PR that edits any of those files is judged by
 (only the advisory push run). Never add a step to that workflow that checks out or executes the
 PR head — under `pull_request_target` that is the classic privileged-checkout hole.
 
+**The PR check needs an Actions policy.** Since 2026-12-02 GitHub blocks `pull_request_target` in public
+repositories by default. Until an Actions event policy allows it for this repository, the PR check ends in
+`startup_failure` with no jobs and posts no check, so nothing in the check list names it. The `Required
+guards` job in `validate.yml` turns red instead. Do not switch the trigger to `pull_request` to get it
+running: that would judge a PR with the PR's own copy of the guard. GitHub
+documents the default under
+[Default policy for `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
+
+**Each event has its own check name.** The PR check is `Commit Metadata (pull_request_target)` and the
+push run is `Commit Metadata (push)`. Never require the push name: that run judges a branch with the
+branch's own copy. Never add a job-level `if:` either: a skipped job would post the PR check's name as
+passing.
+
+**What Required guards does not see.** It judges once, when Validate runs, and Validate does not run when
+only the PR body is edited. An AI byline added to the body later turns the PR check red, not Required
+guards. It also looks the run up by head commit, so if two open PRs share a head commit, the newest run
+answers for both. Read the PR check itself before merging.
+
 **Branch protection is what closes direct pushes to `main` — keep it on.** Push runs take
 everything from the pushed revision, the workflow file included, so a direct push could weaken
 the guard or the workflow and be judged by its own weakened copy. No workflow
-change can close that. As read on 2026-11-24, the active repository ruleset requires 31 status checks: Format Check, Checkov, Documentation, semgrep/ci, the 11 `Validate (modules/<name>)` checks, the 11 `Validate on consumer Terraform (modules/<name>)` checks, and five `terraform-scan` jobs (Setup Scanning Tools, Trivy IaC Scan, Checkov Policy Scan, TFLint Scan and Aggregate Results). Do not add the scan's Snyk IaC Scan (Optional), Upload SARIF, Upload Metrics or PR Comment jobs: they are optional or only report results, so they are not gates. GitHub counts a job skipped by its own `if` as passing, but a required check that is never reported, for example because its workflow did not run, leaves the PR waiting. As read on 2026-11-13, two layers on the default branch require a PR:
+change can close that. As read on 2026-12-26, the active repository ruleset requires 31 status checks: Format Check, Checkov, Documentation, semgrep/ci, the 11 `Validate (modules/<name>)` checks, the 11 `Validate on consumer Terraform (modules/<name>)` checks, and five `terraform-scan` jobs (Setup Scanning Tools, Trivy IaC Scan, Checkov Policy Scan, TFLint Scan and Aggregate Results). `Required guards` is not one of them yet; the [CI pipeline](ci-pipeline.md) rules say what has to happen first. Do not add the scan's Snyk IaC Scan (Optional), Upload SARIF, Upload Metrics or PR Comment jobs: they are optional or only report results, so they are not gates. GitHub counts a job skipped by its own `if` as passing, but a required check that is never reported, for example because its workflow did not run, leaves the PR waiting. As read on 2026-11-13, two layers on the default branch require a PR:
 
 - the repository ruleset `required-PR` (id `23947709`): active, **no bypass actors**, and it also
   blocks deletion and force-push. This is the layer that actually stops a direct push.

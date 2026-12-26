@@ -69,8 +69,10 @@ The label was absent during adoption. The operator creates it; this PR changes
 no labels or settings. The previous ecosystem-specific labels are removed from
 the configuration, and the composition entry's PR limit changes from three to five.
 
-Automated update PRs pass Commit Metadata: the check rejects only AI-assistant
-attribution, and the update bot is not an AI assistant. Review workflows skip
+Automated update PRs do not trip the Commit Metadata checks: they reject only
+AI-assistant attribution, and the update bot is not an AI assistant. Until an
+Actions event policy allows `pull_request_target`, the pull request check does not
+run, and `Required guards` is red on these PRs too. Review workflows skip
 dependency-bot PRs, so the orchestrator arranges an independent current-head
 review when triaging an update.
 
