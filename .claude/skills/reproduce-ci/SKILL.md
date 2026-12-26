@@ -26,17 +26,17 @@ rm -rf modules/*/.terraform modules/*/.terraform.lock.hcl   # leave none behind 
 # (TERRAFORM_VERSION_CONSUMER in validate.yml, 1.9.8 today). Repeat the loop with that binary:
 # a module should pass on both. "Local CI parity" has the two-binary loop.
 
-# Checkov — the Checkov job runs 3.4.5, from `runs.image` in the action.yml of the
-# bridgecrewio/checkov-action tag validate.yml pins (v12.3141.0 today). Tags can move and the
+# Checkov — the Checkov job runs 3.4.15, from `runs.image` in the action.yml of the
+# bridgecrewio/checkov-action tag validate.yml pins (v12.3151.0 today). Tags can move and the
 # dependency-update bot bumps this one: re-read action.yml rather than trusting this number.
 #   gh api 'repos/bridgecrewio/checkov-action/contents/action.yml?ref=<tag-from-validate.yml>' \
 #     --jq '.content' | base64 -d | grep image:
 # Install the pinned CLI with a suffix for parity. Push hooks additionally need a trusted checkov executable on PATH.
-pipx install --suffix=@345 checkov==3.4.5
+pipx install --suffix=@3415 checkov==3.4.15
 # The skip list is read from validate.yml, so it cannot drift from what CI skips;
 # inline #checkov:skip comments on a resource apply on their own.
 # The render setting mirrors validate.yml's env (see Static Analysis Constraints).
-RENDER_EDGES_DUPLICATE_ITER_COUNT=50 checkov@345 -d . --framework terraform -o json \
+RENDER_EDGES_DUPLICATE_ITER_COUNT=50 checkov@3415 -d . --framework terraform -o json \
   --skip-check "$(sed -n 's/^ *skip_check: *\([^[:space:]]*\).*/\1/p' .github/workflows/validate.yml)"
 # Drop --quiet when comparing before/after: it hides PASSED and UNKNOWN, which is
 # exactly the signal you need (see Static Analysis Constraints).
