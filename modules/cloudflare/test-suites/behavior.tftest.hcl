@@ -59,3 +59,18 @@ run "site_can_disable_proxy" {
     error_message = "A per-site proxy opt-out must keep DNS-only mode even with the Cloudflare CDN selected."
   }
 }
+
+run "two_label_ending_zone_plans" {
+  command = plan
+  variables { domain = "example.co.uk" }
+  assert {
+    condition     = output.zone_name == "example.co.uk" && cloudflare_dns_record.www["site"].content == "example.co.uk"
+    error_message = "A zone such as example.co.uk must be the zone name and the www record's target."
+  }
+}
+
+run "empty_label_domain_rejected" {
+  command = plan
+  variables { domain = "example..uk" }
+  expect_failures = [var.domain]
+}

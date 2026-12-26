@@ -62,7 +62,7 @@ module "cloudflare" {
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|----------|
-| `domain` | Root domain name | `string` | - | Yes |
+| `domain` | Name of the Cloudflare zone, such as `example.com` or `example.co.uk`. A site's `subdomain` is the part before the zone: `staging` in `staging.example.co.uk` | `string` | - | Yes |
 | `sites` | Map of WordPress sites | `map(object)` | - | Yes |
 | `cdn_provider` | CDN mode: cloudflare, azure_front_door, direct | `string` | `"cloudflare"` | No |
 | `ssl_mode` | SSL mode: strict, full, flexible. Applied only with `enable_zone_setting_overrides = true` | `string` | `"strict"` | No |
@@ -252,7 +252,7 @@ No modules.
 | <a name="input_app_service_verification_tokens"></a> [app\_service\_verification\_tokens](#input\_app\_service\_verification\_tokens) | Map of site name to Azure App Service custom domain verification ID (for asuid TXT records) | `map(string)` | `{}` | no |
 | <a name="input_browser_cache_ttl"></a> [browser\_cache\_ttl](#input\_browser\_cache\_ttl) | Browser cache TTL in seconds (0 = respect origin headers) | `number` | `0` | no |
 | <a name="input_cdn_provider"></a> [cdn\_provider](#input\_cdn\_provider) | CDN provider: 'cloudflare' (proxied), 'azure\_front\_door' (DNS-only), or 'direct' (DNS-only) | `string` | `"cloudflare"` | no |
-| <a name="input_domain"></a> [domain](#input\_domain) | Root domain name (e.g., example.com) | `string` | n/a | yes |
+| <a name="input_domain"></a> [domain](#input\_domain) | Root domain name (e.g., example.com or example.co.uk) | `string` | n/a | yes |
 | <a name="input_enable_cache_rules"></a> [enable\_cache\_rules](#input\_enable\_cache\_rules) | Enable the WordPress cache ruleset (Cache Rules). Available on every plan, including Free, which allows 10 cache rules; the ruleset uses 5 | `bool` | `false` | no |
 | <a name="input_enable_page_rules"></a> [enable\_page\_rules](#input\_enable\_page\_rules) | Enable page rules for WordPress caching (Free plan has 3 rule limit) | `bool` | `true` | no |
 | <a name="input_enable_waf"></a> [enable\_waf](#input\_enable\_waf) | Enable the WordPress rate limiting and custom security rules. Managed rulesets and their exceptions are configured separately. Needs Cloudflare Business or higher: the login rate-limit rule matches on the request method (http.request.method), which rate-limiting rules allow from Business upward. Pro's other limits (2 rules, periods up to 1 min, timeouts up to 1 h) fit; Free allows 1 rule with a 10 s period and timeout | `bool` | `true` | no |

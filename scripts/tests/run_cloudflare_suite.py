@@ -14,6 +14,10 @@ def main():
     parser.add_argument("--terraform", default="terraform")
     parser.add_argument("--module", default="modules/cloudflare")
     args = parser.parse_args()
+    zone_ids = {
+        "example.com": "00000000000000000000000000000001",
+        "example.co.uk": "00000000000000000000000000000002",
+    }
     requests = []
     unexpected = []
 
@@ -21,13 +25,14 @@ def main():
         def do_GET(self):
             url = urlsplit(self.path)
             query = parse_qs(url.query)
-            if url.path != "/zones" or query.get("name") != ["example.com"]:
+            name = query.get("name", [""])[0]
+            if url.path != "/zones" or name not in zone_ids:
                 unexpected.append((self.command, self.path))
                 self.send_error(400, "Unexpected fixture request")
                 return
             requests.append(self.path)
             page = int(query.get("page", ["1"])[0])
-            zones = [{"id": "00000000000000000000000000000001", "name": "example.com"}] if page == 1 else []
+            zones = [{"id": zone_ids[name], "name": name}] if page == 1 else []
             body = json.dumps({
                 "success": True,
                 "errors": [],
