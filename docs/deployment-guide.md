@@ -380,6 +380,10 @@ infra/
 
 - **One `for_each` over a map of sites** in each environment, as in
   [`examples/multi-site/main.tf`](../examples/multi-site/main.tf) (`examples/multi-site/main.tf:64-74`).
+- **MySQL 8.4 for a new site.** Set `database = { mysql_version = "8.4" }` on its module call, as the examples do.
+  The module's default is still `8.0.21`: MySQL 8.0 leaves standard support on 2027-01-31, and a later move to 8.4 cannot be undone. For an existing 8.0
+  server, leave the input as it is: `8.4` plans an in-place upgrade that cannot be undone
+  ([runbook](operations/mysql-major-version-upgrade.md)).
 - **Coming from [getting started](getting-started.md)?** Its root calls the module once, as `module "wordpress"`,
   without `for_each`. Renaming that call, or only adding `for_each` to it, gives every resource a new address.
   Terraform then plans to destroy the running site and create it again under the same names. The creates fail while
@@ -830,6 +834,9 @@ module "wordpress_sites" {
 }
 ```
 
+- **Set `database.mysql_version = "8.4"` for a new site.** MySQL 8.0 leaves standard support on 2027-01-31, and a later move to 8.4 cannot be undone.
+  Do not add it to the call of a site already on 8.0: it plans that upgrade
+  ([runbook](operations/mysql-major-version-upgrade.md)).
 - **Set `use_shared_plan = true` explicitly.** It keeps the plan decision known at plan time
   (`modules/app-service/main.tf:13-17`).
 - **Set `shared_plan_sku` from the same value as `app_service_sku`.** Slot detection reads it. If you leave it

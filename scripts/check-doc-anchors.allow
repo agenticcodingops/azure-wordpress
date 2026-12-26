@@ -8,8 +8,8 @@ docs/cost.md:131 modules/app-service/main.tf:348  # app_settings merge of the we
 docs/cost.md:131 modules/app-service/main.tf:592  # app_settings merge of the staging slot, which carries PHP_MEMORY_LIMIT
 docs/getting-started.md:20 modules/app-service/main.tf:319  # ip_restriction_default_action: Allow with cdn_provider = direct, so the origin admits everyone
 docs/getting-started.md:26 modules/wordpress-site/main.tf:15  # required_version = ">= 1.6.0"
-docs/getting-started.md:167 modules/storage/main.tf:28  # allow_nested_items_to_be_public = false: anonymous blob access is disallowed
-docs/getting-started.md:183 modules/app-service/main.tf:592  # the slot's app_settings merge, which inherits the WORDPRESS_ADMIN_* settings
+docs/getting-started.md:177 modules/storage/main.tf:28  # allow_nested_items_to_be_public = false: anonymous blob access is disallowed
+docs/getting-started.md:193 modules/app-service/main.tf:592  # the slot's app_settings merge, which inherits the WORDPRESS_ADMIN_* settings
 docs/security-model.md:191 modules/app-service/main.tf:331-344  # the web app's scm_ip_restriction block and scm_ip_restriction_default_action
 docs/security-model.md:191 modules/app-service/main.tf:575-588  # the slot's scm_ip_restriction block and scm_ip_restriction_default_action
 docs/security-model.md:265 modules/storage/main.tf:28  # allow_nested_items_to_be_public = false: anonymous blob access is disallowed

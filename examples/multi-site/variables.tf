@@ -62,6 +62,9 @@ variable "sites" {
     subdomain           = string
     database_sku        = optional(string, "B_Standard_B2s")
     database_storage_gb = optional(number, 100)
+    # "8.4" is for a new server. A site whose server is on 8.0 must say "8.0.21", or the plan upgrades
+    # it in place, which cannot be undone: docs/operations/mysql-major-version-upgrade.md
+    mysql_version = optional(string, "8.4")
   }))
 }
 
