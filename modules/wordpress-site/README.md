@@ -692,11 +692,16 @@ With project `example`, site `shop` and environment `production`:
 - A second copy of the same site must also set its own `key_vault_name_suffix`: the vault name is unique across
   Azure too. The vault name holds 24 characters at most, so keep the suffix short.
 
-**Limits.** With a discriminator, a web app name over 60 characters or a MySQL server name over 63 fails the plan,
-and the message gives the name and how far over it is. In production, the longest project name (24) and site name
-(22) leave room for three characters, not four. With a staging slot, keep the web app name at 40 characters or
-fewer: that is [Microsoft's limit](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots) for the
-slot's URL, and the module does not check it.
+**Limits.** With a discriminator, a name that is too long fails the plan, and the message gives the name and how far
+over it is. Without one, nothing new is checked.
+
+- **Web app, with a staging slot: 40 characters.** S\* and P\* plans create a slot by default. Microsoft gives this
+  [limit for the slot's URL](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots). In
+  production, a one-character discriminator leaves 28 characters for the project and site names together. If yours
+  are longer, set `app_service.staging_slot_enabled = false` on the copy.
+- **Web app, without a slot: 60 characters.** In production, the longest project name (24) and site name (22) leave
+  room for a discriminator of three characters, not four.
+- **MySQL server: 63 characters.**
 
 **Names that look alike.** A tool that reads the site name out of the app name reads a longer one (`shop-b`). Site
 `foo` with discriminator `b` builds the same three names as a site called `foo-b`, so do not use both.
@@ -711,8 +716,7 @@ slot's URL, and the module does not check it.
    -o tsv` prints the same value.
 3. Publish it as the TXT record `asuid.<subdomain>` (`asuid` for an apex domain). Leave the CNAME or A record alone:
    it still sends visitors to the first copy. If the first copy already has an `asuid` record with another value,
-   add a second TXT record and keep the first. Whether App Service accepts two values at that name is **UNKNOWN**
-   here, so try it on a test domain first.
+   stop and test first: whether App Service accepts two TXT values at that name is **UNKNOWN**.
 4. When the record resolves, set `custom_hostname_binding_enabled = true` and apply. The plan adds the binding only.
 
 A domain can be bound to two apps at once only when they are in different App Service deployment units; see

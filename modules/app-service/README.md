@@ -234,7 +234,7 @@ The module enforces these validations at plan time:
 |----------|------|---------------|
 | `site_name` | `^[a-z0-9-]+$` | Site name must contain only lowercase letters, numbers, and hyphens |
 | `name_discriminator` | null, or `^[a-z0-9]{1,4}$` | name_discriminator must be 1 to 4 lowercase letters or digits, with no hyphen, or null for none |
-| web app name, when `name_discriminator` is set | at most 60 characters (precondition on the web app) | The web app name has N characters, M over Azure's limit of 60 |
+| web app name, when `name_discriminator` is set | at most 60 characters, or 40 when the staging slot is created (precondition on the web app) | The web app name has N characters, M over Azure's limit of 60, or of 40 for an app with a staging slot |
 | `environment` | `nonprod` or `production` | Environment must be 'nonprod' or 'production' |
 | `sku_name` | `^(B\|S\|P)[0-9]v?[0-9]?$` | SKU must be a valid App Service Plan SKU (e.g., B1, S1, P1v3) |
 | `worker_count` | 1-30 | Worker count must be between 1 and 30 |

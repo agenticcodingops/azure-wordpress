@@ -453,10 +453,10 @@ resource "azurerm_linux_web_app" "main" {
       error_message = "database_password_app_setting_enabled = false requires mysql_managed_identity_enabled = true: without the token login the app would have no database credentials."
     }
 
-    # Only with a discriminator, so a caller that sets none sees no new failure.
+    # Only with a discriminator, so a caller that sets none sees no new failure. A slot's URL lowers the limit to 40.
     precondition {
-      condition     = var.name_discriminator == null || length(local.app_name) <= 60
-      error_message = "The web app name ${local.app_name} has ${length(local.app_name)} characters, ${length(local.app_name) - 60} over Azure's limit of 60. Shorten project_name, site_name or name_discriminator."
+      condition     = var.name_discriminator == null || length(local.app_name) <= (local.create_staging_slot ? 40 : 60)
+      error_message = "The web app name ${local.app_name} has ${length(local.app_name)} characters, ${length(local.app_name) - (local.create_staging_slot ? 40 : 60)} over Azure's limit of ${local.create_staging_slot ? "40 for an app with a staging slot. Set staging_slot_enabled = false, or shorten" : "60. Shorten"} project_name, site_name or name_discriminator."
     }
 
     ignore_changes = [

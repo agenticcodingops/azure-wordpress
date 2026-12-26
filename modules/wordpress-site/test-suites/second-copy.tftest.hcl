@@ -89,6 +89,7 @@ run "longest_names_at_the_web_app_limit" {
     project_name       = "abcdefghijklmnopqrstuvwx"
     site_name          = "abcdefghijklmnopqrstuv"
     name_discriminator = "b12"
+    app_service        = { staging_slot_enabled = false } # with a slot the limit is 40
   }
 
   assert {

@@ -143,3 +143,61 @@ run "hyphen_discriminator_is_rejected" {
   variables { name_discriminator = "b-" }
   expect_failures = [var.name_discriminator]
 }
+
+# With a staging slot, Microsoft limits the app name to 40 characters, for the slot's URL.
+run "app_name_of_40_characters_with_a_slot" {
+  command = plan
+  variables {
+    sku_name           = "S1"
+    project_name       = "abcdefghijklmn"
+    site_name          = "abcdefghijklmn"
+    environment        = "production"
+    name_discriminator = "b"
+  }
+  assert {
+    condition     = length(azurerm_linux_web_app.main.name) == 40 && length(azurerm_linux_web_app_slot.staging) == 1
+    error_message = "An app name of exactly 40 characters must plan with a staging slot."
+  }
+}
+
+run "app_name_over_40_characters_with_a_slot_is_rejected" {
+  command = plan
+  variables {
+    sku_name           = "S1"
+    project_name       = "abcdefghijklmn"
+    site_name          = "abcdefghijklmn"
+    environment        = "production"
+    name_discriminator = "b1"
+  }
+  expect_failures = [azurerm_linux_web_app.main]
+}
+
+run "app_name_over_40_characters_without_a_slot" {
+  command = plan
+  variables {
+    sku_name             = "S1"
+    staging_slot_enabled = false
+    project_name         = "abcdefghijklmn"
+    site_name            = "abcdefghijklmn"
+    environment          = "production"
+    name_discriminator   = "b1"
+  }
+  assert {
+    condition     = length(azurerm_linux_web_app.main.name) == 41 && length(azurerm_linux_web_app_slot.staging) == 0
+    error_message = "Without a staging slot the limit must stay at 60 characters."
+  }
+}
+
+run "app_name_over_40_characters_with_a_slot_and_no_discriminator" {
+  command = plan
+  variables {
+    sku_name     = "S1"
+    project_name = "abcdefghijklmnop"
+    site_name    = "abcdefghijklmnop"
+    environment  = "production"
+  }
+  assert {
+    condition     = length(azurerm_linux_web_app.main.name) == 42 && length(azurerm_linux_web_app_slot.staging) == 1
+    error_message = "A caller that sets no discriminator must see no new failure."
+  }
+}
