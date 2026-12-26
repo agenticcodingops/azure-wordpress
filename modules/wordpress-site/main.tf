@@ -390,6 +390,8 @@ resource "azurerm_application_insights" "main" {
   application_type    = "web"
   retention_in_days   = local.mon_config.retention_days
 
+  local_authentication_enabled = var.application_insights_local_authentication_enabled
+
   tags = local.common_tags
 }
 
@@ -422,6 +424,8 @@ module "database" {
   mysql_version             = local.db_config.mysql_version
   slow_query_log_enabled    = var.database.slow_query_log_enabled
   long_query_time           = var.database.long_query_time
+  audit_log_enabled         = var.mysql_audit_log_enabled
+  audit_log_events          = var.mysql_audit_log_events
 
   # Passwordless access: the Entra administrator and the server identity (stage 1) and the TLS
   # requirement. All off by default. The aad_auth_only parameter (stage 4) is the resource below
@@ -783,6 +787,13 @@ resource "azurerm_monitor_diagnostic_setting" "app_service" {
     for_each = var.app_service_ip_security_audit_logs_enabled ? [1] : []
     content {
       category = "AppServiceIPSecAuditLogs"
+    }
+  }
+
+  dynamic "enabled_log" {
+    for_each = var.app_service_audit_logs_enabled ? [1] : []
+    content {
+      category = "AppServiceAuditLogs"
     }
   }
 

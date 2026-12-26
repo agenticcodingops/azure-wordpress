@@ -47,7 +47,7 @@ None. To re-price for another region or date, you need `curl` and `jq`.
 | 12 | Blob storage, Standard LRS, Hot | One account per site (`modules/storage/variables.tf:88-102`) | $0.0208 per GB-month; writes $0.05 per 10,000; reads $0.004 per 10,000 | Usage |
 | 13 | Key Vault, Standard | One vault per site (`modules/key-vault/main.tf:39`) | $0.03 per 10,000 operations | Usage |
 | 14 | Log Analytics (also holds Application Insights data) | One workspace per site unless you pass your own (`modules/wordpress-site/main.tf:372-382`) | First 5 GB a month per billing account free, then $2.30 per GB ingested. Retention beyond the included period: $0.10 per GB-month (see note 2) | Usage |
-| 15 | Metric alert rules | Three baseline alerts when `alert_recipients` or `extra_action_group_ids` is set (`modules/wordpress-site/main.tf:857-958`) | First 10 time series a month $0.00, then $0.10 per time series | $0.00 to $0.30 |
+| 15 | Metric alert rules | Three baseline alerts when `alert_recipients` or `extra_action_group_ids` is set (`modules/wordpress-site/main.tf:868-969`) | First 10 time series a month $0.00, then $0.10 per time series | $0.00 to $0.30 |
 | 16 | Log search alert, 5xx rate (opt-in) | Evaluates every 5 minutes by default (`modules/wordpress-site/variables.tf:593`) | $1.50 per rule-month at a 5-minute frequency | $1.50 when enabled |
 | 17 | Standard availability test (opt-in) | Every 300 s from 5 locations by default (`modules/wordpress-site/variables.tf:899-901`) | $0.0005 per test run | $21.90 per test (43,800 runs) |
 | 18 | Azure Front Door **Standard** | **Not usable with this module at v5.0.0** (see note 4) | $35.00 per month base fee, plus requests and data transfer | n/a |
@@ -116,7 +116,7 @@ enable. Row 20 is the getting-started configuration. Row 21 is a production site
 **Who:** operator. **STOP:** no.
 
 A shared plan is paid once. Every site still pays for its own MySQL server, storage, Key Vault and DNS zone,
-because the site module creates those per site (`modules/wordpress-site/main.tf:351-363`, `:403-574`). The
+because the site module creates those per site (`modules/wordpress-site/main.tf:351-363`, `:405-578`). The
 [deployment guide](deployment-guide.md#step-11-host-several-sites-on-a-shared-plan) explains the shared plan.
 
 Worked example: three nonprod sites, each on Burstable B2s with 100 GB, with every plan at one instance,

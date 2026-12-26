@@ -82,6 +82,21 @@ variable "front_door_profile_id" {
   default     = ""
 }
 
+# Security switches. Both defaults keep the behaviour of every earlier release.
+variable "app_service_audit_logs_enabled" {
+  description = "Send AppServiceAuditLogs to the workspace. It records logins to the publishing endpoints (FTP and Kudu), not WordPress logins. Off by default."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "application_insights_local_authentication_enabled" {
+  description = "Let the Application Insights component accept telemetry that carries only its instrumentation key or connection string, and data access with API keys. Defaults to true, matching the azurerm provider default. False turns local authentication off, so that only Microsoft Entra authenticated telemetry is accepted: each sender then needs an identity with the Monitoring Metrics Publisher role on the component, which this module does not assign, and an SDK that supports Entra authentication, which the browser JavaScript SDK does not."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 # Alert configuration
 variable "alert_recipients" {
   description = "Email addresses for alert notifications"
