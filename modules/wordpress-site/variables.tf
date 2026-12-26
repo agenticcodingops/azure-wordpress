@@ -1074,3 +1074,25 @@ variable "lock" {
     error_message = "lock.notes must be at most 512 characters."
   }
 }
+
+# Two optional inputs for running a second copy of a site next to the first one. See the
+# README's "Running a second copy of a site" section. The length of the names built with the
+# discriminator is checked by preconditions in the child modules, not here: a validation that
+# reads another variable needs Terraform 1.9, and this module supports >= 1.6.
+variable "name_discriminator" {
+  description = "Optional 1 to 4 lowercase letters or digits placed directly before the environment suffix in the names of the web app, the MySQL server and the storage account (app-example-shop-b-prod, mysql-example-shop-b-prod, sttrshopbprod), so that a second copy of a site does not collide with the first. Null (the default) keeps the names every earlier release built. No other name changes: the copy needs its own subscription, because the resource group name stays the same, and its own key_vault_name_suffix. For new copies only: setting or changing it on an existing site REPLACES the web app, the MySQL server and the storage account, and their data is lost."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.name_discriminator == null || can(regex("^[a-z0-9]{1,4}$", var.name_discriminator))
+    error_message = "name_discriminator must be 1 to 4 lowercase letters or digits, with no hyphen, or null for none."
+  }
+}
+
+variable "custom_hostname_binding_enabled" {
+  description = "Bind custom_domain to the web app. Defaults to true, the behaviour of every earlier release. Set false to create the site before its DNS records exist: publish the asuid TXT record with the value of the custom_domain_verification_id output, then set it back to true. While it is false, App Service does not serve requests for custom_domain. No effect when custom_domain ends in .azurewebsites.net, which is never bound."
+  type        = bool
+  default     = true
+  nullable    = false
+}

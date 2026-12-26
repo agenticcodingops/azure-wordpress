@@ -408,7 +408,7 @@ module "database" {
   environment         = var.environment
   location            = var.location
   resource_group_name = azurerm_resource_group.main.name
-
+  name_discriminator  = var.name_discriminator
   db_subnet_id        = module.networking.db_subnet_id
   private_dns_zone_id = module.dns_zones.mysql_dns_zone_id
 
@@ -494,8 +494,8 @@ module "storage" {
     [module.networking.app_subnet_id],
     var.storage_network_rules_virtual_network_subnet_ids
   ))
-
-  tags = local.common_tags
+  name_discriminator = var.name_discriminator
+  tags               = local.common_tags
 
   # Explicit dependency on Layer 1
   depends_on = [module.networking]
@@ -594,8 +594,8 @@ module "app_service" {
   environment         = var.environment
   location            = var.location
   resource_group_name = local.app_service_resource_group
-
-  app_subnet_id = module.networking.app_subnet_id
+  name_discriminator  = var.name_discriminator
+  app_subnet_id       = module.networking.app_subnet_id
 
   plan_id           = local.app_config.plan_id
   use_shared_plan   = local.app_config.use_shared_plan
@@ -1080,8 +1080,8 @@ resource "time_sleep" "dns_propagation" {
 # Custom hostname binding for the App Service
 # This tells Azure to accept traffic for the custom domain
 resource "azurerm_app_service_custom_hostname_binding" "main" {
-  # Only create if we have a custom domain that's not the default azurewebsites.net
-  count = !endswith(var.custom_domain, ".azurewebsites.net") ? 1 : 0
+  # Only create if we have a custom domain that's not the default azurewebsites.net, and the caller wants it bound
+  count = var.custom_hostname_binding_enabled && !endswith(var.custom_domain, ".azurewebsites.net") ? 1 : 0
 
   hostname            = var.custom_domain
   app_service_name    = module.app_service.name

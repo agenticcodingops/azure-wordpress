@@ -137,6 +137,7 @@ The module enforces these validations at plan time:
 | Variable | Rule | Error Message |
 |----------|------|---------------|
 | `site_name` | `^[a-z0-9-]+$` | Site name must contain only lowercase letters, numbers, and hyphens |
+| `name_discriminator` | null, or `^[a-z0-9]{1,4}$` | name_discriminator must be 1 to 4 lowercase letters or digits, with no hyphen, or null for none |
 | `environment` | `nonprod` or `production` | Environment must be 'nonprod' or 'production' |
 | `account_tier` | `Standard` or `Premium` | Account tier must be 'Standard' or 'Premium' |
 | `account_replication_type` | `LRS`, `GRS`, `RAGRS`, `ZRS`, `GZRS`, `RAGZRS` | Invalid replication type |
@@ -187,6 +188,7 @@ No modules.
 | <a name="input_lifecycle_snapshot_delete_days"></a> [lifecycle\_snapshot\_delete\_days](#input\_lifecycle\_snapshot\_delete\_days) | Days since creation before deleting old snapshots | `number` | `90` | no |
 | <a name="input_lifecycle_version_delete_days"></a> [lifecycle\_version\_delete\_days](#input\_lifecycle\_version\_delete\_days) | Days since creation before deleting old blob versions | `number` | `90` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for resources | `string` | n/a | yes |
+| <a name="input_name_discriminator"></a> [name\_discriminator](#input\_name\_discriminator) | Optional 1 to 4 lowercase letters or digits placed directly before the environment suffix in the storage account name, so that a second copy of a site gets its own globally unique name. Null (the default) keeps the name every earlier release built. For new copies only: setting or changing it on an existing account replaces the account, and its data is lost. | `string` | `null` | no |
 | <a name="input_network_rules_bypass"></a> [network\_rules\_bypass](#input\_network\_rules\_bypass) | Traffic permitted to bypass the network rules. Valid values: AzureServices, Logging, Metrics, None. | `set(string)` | <pre>[<br/>  "AzureServices"<br/>]</pre> | no |
 | <a name="input_network_rules_default_action"></a> [network\_rules\_default\_action](#input\_network\_rules\_default\_action) | Default action for storage account network rules. 'Deny' is secure-by-default but blocks direct browser access to the blob endpoint (for example media from a Blob offload plugin, if you install one); see the module README before changing. | `string` | `"Deny"` | no |
 | <a name="input_network_rules_ip_rules"></a> [network\_rules\_ip\_rules](#input\_network\_rules\_ip\_rules) | Public IPv4 addresses or CIDRs permitted to reach the storage data plane. Azure Storage does not accept IPv6 CIDRs, nor /31 and /32 prefixes (use a bare IP instead). | `list(string)` | `[]` | no |

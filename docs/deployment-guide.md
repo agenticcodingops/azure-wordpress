@@ -614,7 +614,7 @@ whether it does.
 
 | Plan tier | Staging slot | Notes |
 |---|---|---|
-| Basic (`B1`-`B3`) | No | On a dedicated plan the module still creates an autoscale setting (`modules/app-service/main.tf:608-609`). Microsoft documents autoscale for Standard and up. Whether Azure accepts it on Basic is **UNKNOWN**. Use Basic through a shared plan (step 11). |
+| Basic (`B1`-`B3`) | No | On a dedicated plan the module still creates an autoscale setting (`modules/app-service/main.tf:614-615`). Microsoft documents autoscale for Standard and up. Whether Azure accepts it on Basic is **UNKNOWN**. Use Basic through a shared plan (step 11). |
 | Standard (`S1`-`S3`) | Yes | The cheapest tier with slots and autoscale. |
 | Premium v2 and v3 (`P1v2`, `P1v3`, …) | Yes | `P1v3` is the default for a dedicated plan (`modules/wordpress-site/variables.tf:410`). |
 
@@ -625,10 +625,10 @@ defaults to `P1v3` (`modules/wordpress-site/main.tf:162`).
 
 When a slot exists:
 
-- it is named `staging` and has its own system-assigned identity (`modules/app-service/main.tf:466-494`);
+- it is named `staging` and has its own system-assigned identity (`modules/app-service/main.tf:472-500`);
 - that identity gets `Get` and `List` on the site's Key Vault secrets (`modules/wordpress-site/main.tf:708-728`);
 - `WP_HOME` and `WP_SITEURL` point at `https://app-<project>-<site>-<np|prod>-staging.azurewebsites.net`, and
-  `WP_DEBUG` is `true` (`modules/app-service/main.tf:7`, `:586-590`);
+  `WP_DEBUG` is `true` (`modules/app-service/main.tf:7`, `:592-596`);
 - `always_on` is off on the slot unless you set `app_service.staging_always_on` (`modules/wordpress-site/variables.tf:418`).
 
 Slots cost nothing extra. They exist on Standard, Premium and Isolated plans only
@@ -733,7 +733,8 @@ flowchart TD
    - In every other case with a custom domain that does not end in `.azurewebsites.net`, the module creates no DNS
      records. That covers `azure_front_door`, `direct`, and `cloudflare` with `cloudflare.enabled` left at its
      default, `false` (`modules/wordpress-site/variables.tf:547`, `modules/wordpress-site/main.tf:199`). It still
-     creates the App Service hostname binding, in the same apply (`modules/wordpress-site/main.tf:1082-1084`).
+     creates the App Service hostname binding, in the same apply (`modules/wordpress-site/main.tf:1082-1084`),
+     unless you set `custom_hostname_binding_enabled = false`.
      - Create the TXT record `asuid.<subdomain>` = the app's domain verification ID in every case, for each
        environment's domain, before the first apply. It alone passes the binding check
        ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/app-service-web-tutorial-custom-domain)).
@@ -760,8 +761,10 @@ flowchart TD
      the site's group. For either layout, `az webapp show --ids <the module's app_service_id output> --query
      customDomainVerificationId -o tsv` also works.
 
-     If you cannot create the record before the first apply, that apply fails at the binding. Create the record,
-     then run the pipeline again. In production, the re-run waits for a reviewer again.
+     If you cannot create the record before the first apply, set `custom_hostname_binding_enabled = false` for that
+     apply. Then read the `custom_domain_verification_id` output, create the record, remove the setting and apply
+     again. Without the setting, the first apply fails at the binding: create the record, then run the pipeline
+     again. In production, each run waits for a reviewer.
    - With Front Door, whether a first deploy applies cleanly has not been tested; see
      [Request flow: Azure Front Door](architecture.md#request-flow-azure-front-door). Do not point `<subdomain>` at
      the app. With `azure_front_door` the app answers HTTP 403 to everything except Front Door (only your own profile; `front_door.enabled = false` is rejected in this mode), and the
@@ -845,7 +848,7 @@ module "wordpress_sites" {
 - **No autoscale setting by default.** `shared-infrastructure` creates one only with `enable_autoscale = true`
   (`modules/shared-infrastructure/variables.tf:50-53`). Keep it off on Basic.
 - **PHP memory.** The module sets `PHP_MEMORY_LIMIT = 256M` on every site and its staging slot, on a dedicated
-  plan as well as a shared one (`modules/app-service/main.tf:91-98`, `:348`, `:586`). The container's default and
+  plan as well as a shared one (`modules/app-service/main.tf:91-98`, `:348`, `:592`). The container's default and
   maximum is 512M
   ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/reference-app-settings#wordpress)). To
   raise it, add `PHP_MEMORY_LIMIT = "512M"` to `app_service.extra_app_settings`, which reaches the slot too.
@@ -1218,7 +1221,7 @@ v4.3.0 adds four opt-ins, all off by default, so a pin bump alone plans no resou
      - Continue only when the plan creates nothing that already exists and destroys or replaces nothing you did not
        intend.
      - The plan must also not create `random_password.db`. A new value would reach Key Vault, while MySQL keeps the
-       old password (`modules/database/main.tf:101-102`).
+       old password (`modules/database/main.tf:107-108`).
   6. **Re-enable the workflow** (`gh workflow enable <workflow>`) and remove the temporary role.
 - **A deleted state container (STOP):** restore it within 30 days. Find its version with
   `az storage container list --account-name sttfstateexample --include-deleted --auth-mode login`. Then run

@@ -127,7 +127,7 @@ storage_network_rules_default_action = "Allow"
 
 `Allow` removes the firewall gate only. The storage module also sets
 `allow_nested_items_to_be_public = false` (`modules/storage/main.tf:28`) and creates the uploads container as
-`private` (`modules/storage/main.tf:91`); neither is an input of this module. Azure then rejects every anonymous
+`private` (`modules/storage/main.tf:98`); neither is an input of this module. Azure then rejects every anonymous
 read, so an anonymous browser still cannot read a blob, and media loads only from a SAS-signed URL. The Microsoft
 Azure Storage for WordPress plugin writes unsigned URLs. See
 [Security model: Key Vault and Storage deny public access by default](../security-model.md#key-vault-and-storage-deny-public-access-by-default)

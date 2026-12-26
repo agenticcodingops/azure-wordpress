@@ -47,7 +47,7 @@ code nor Microsoft's documentation settles a question, the text says **UNKNOWN**
 - The composition creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
 
 Sources: `modules/wordpress-site/variables.tf:532-541` (`cdn_provider`), `modules/app-service/main.tf:24`,
-`:242-245`, `:466-467`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-394`, `:512-518`.
+`:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-394`, `:512-518`.
 
 ## Container view
 
@@ -124,8 +124,8 @@ web app and its plan in the same group.
 
 Sources: `modules/wordpress-site/main.tf:81`, `:181`, `:187-188`, `:199`, `:230-233`, `:372-394`, `:403-448`, `:451-502`,
 `:524-574`, `:589-688`, `:838-854`, `:961-983`, `:1019-1053`; `modules/app-service/main.tf:16`, `:178-191`,
-`:194-229`, `:466-492`, `:586-590`, `:608-623`; `modules/database/main.tf:35-105`, `:181-187`;
-`modules/key-vault/main.tf:29-68`; `modules/storage/main.tf:15-24`, `:88-92`; `modules/storage/variables.tf:110-114`;
+`:194-229`, `:472-498`, `:592-596`, `:614-629`; `modules/database/main.tf:35-111`, `:187-193`;
+`modules/key-vault/main.tf:29-68`; `modules/storage/main.tf:15-24`, `:95-99`; `modules/storage/variables.tf:110-114`;
 `modules/front-door/main.tf:17-25`; `modules/cloudflare/main.tf:16-18`.
 
 ## Deployment order
@@ -262,8 +262,8 @@ What the code sets up for this flow:
 - **DNS.** A `CNAME` for the subdomain (or `@` for the apex) points at the web app's default host name, proxied when
   `cloudflare.proxied` is true (the default). An apex site also gets a `www` CNAME. A TXT record `asuid.SUBDOMAIN`
   (or `asuid` for the apex) holds the web app's domain verification ID.
-- **Hostname binding.** The composition binds the custom domain to the web app, after the 120-second wait. It binds
-  no certificate: `ssl_state` and `thumbprint` are ignored.
+- **Hostname binding.** Unless `custom_hostname_binding_enabled = false`, the composition binds the custom domain to
+  the web app after the 120-second wait. It binds no certificate: `ssl_state` and `thumbprint` are ignored.
 - **Origin lock-down.** The web app and the slot allow Cloudflare's IPv4 and IPv6 ranges and `168.63.129.16/32`, and
   deny everything else. The composition reads the ranges live from `data.cloudflare_ip_ranges` on every run. The
   app-service module falls back to a built-in list only when it is called without them. These ranges are
@@ -287,12 +287,13 @@ What the code sets up for this flow:
   ranges and denies them.
 - **`cloudflare.enabled` defaults to `false`.** With `cdn_provider = "cloudflare"` but `enabled = false`, the
   origin lock-down and the storage allow-list still apply, but no DNS record, wait or Cloudflare rule is created.
-  The hostname binding is still created, so you must create the DNS records yourself.
+  The hostname binding is still created, unless `custom_hostname_binding_enabled = false`, so you must create the
+  DNS records yourself.
 
 Sources: `modules/wordpress-site/main.tf:54-56`, `:198-208`, `:654-658`, `:1019-1053`, `:1064-1109`;
 `modules/wordpress-site/variables.tf:544-558`; `modules/cloudflare/main.tf:37-40`, `:48-87`, `:111-126`,
 `:134-140`; `modules/cloudflare/variables.tf:62-66`; `modules/cloudflare/page-rules.tf:17-86` (`ssl` `:30`, `:57`, `:79`), `:97`; `modules/cloudflare/waf.tf` (`wordpress_rate_limit`, `wordpress_security`);
-`modules/wordpress-site/main.tf:206`; `modules/app-service/main.tf:32-65`, `:204`, `:261-302`, `:319`, `:509-548`, `:564`.
+`modules/wordpress-site/main.tf:206`; `modules/app-service/main.tf:32-65`, `:204`, `:261-302`, `:319`, `:515-554`, `:570`.
 
 ## Request flow: Azure Front Door
 
@@ -365,14 +366,14 @@ What the code sets up for this flow:
   no DNS records. Use the outputs `front_door_endpoint_hostname` (the CNAME target) and
   `custom_domain_validation_token` (the `_dnsauth` TXT value).
 - **The App Service hostname binding is still created** whenever the custom domain is not an `azurewebsites.net`
-  name. Azure validates that binding against DNS for the custom domain. The composition does not output the web
-  app's domain verification ID. Both examples in this repository use `cloudflare`, so whether this mode applies
-  cleanly on a first deploy is UNKNOWN.
+  name and `custom_hostname_binding_enabled` is `true` (the default). Azure validates that binding against DNS for
+  the custom domain. The `custom_domain_verification_id` output is the web app's domain verification ID. Both
+  examples in this repository use `cloudflare`, so whether this mode applies cleanly on a first deploy is UNKNOWN.
 
 Sources: `modules/wordpress-site/main.tf:186-192`, `:645-652`, `:960-983`, `:1019-1021`, `:1082-1109`;
 `modules/wordpress-site/outputs.tf:168-186`; `modules/front-door/main.tf:17-210`, `:220-342` (route `:85-113`);
 `modules/front-door/outputs.tf:14-17`; `modules/wordpress-site/variables.tf:519-529`;
-`modules/app-service/main.tf:32`, `:261-266`, `:305-319`, `:402-407`, `:509-514`, `:550-564`, `:597-604`;
+`modules/app-service/main.tf:32`, `:261-266`, `:305-319`, `:402-407`, `:515-520`, `:556-570`, `:603-610`;
 `examples/basic-site/main.tf:112`; `examples/multi-site/main.tf:110`. Microsoft:
 [Secure traffic to origins](https://learn.microsoft.com/azure/frontdoor/origin-security),
 [What is a rule set?](https://learn.microsoft.com/azure/frontdoor/front-door-rules-engine).
@@ -385,13 +386,14 @@ Sources: `modules/wordpress-site/main.tf:186-192`, `:645-652`, `:960-983`, `:101
   `168.63.129.16/32` allow rule is still declared.
 - With a custom domain that is not an `azurewebsites.net` name, the composition creates the hostname binding in the
   same apply, and Azure checks domain ownership then. Create the CNAME (or the `asuid` TXT record) before the first
-  apply; see [step 10 of the deployment guide](deployment-guide.md#step-10-onboard-a-site). The module binds no
-  certificate; bind one yourself.
+  apply, or start with `custom_hostname_binding_enabled = false`; see
+  [step 10 of the deployment guide](deployment-guide.md#step-10-onboard-a-site). The module binds no certificate;
+  bind one yourself.
 - Media comes from the web app's `/home` storage, like every other response. Only a Blob offload plugin you install
   makes browsers fetch it from the blob endpoint instead. See [Media](#media).
 
 Sources: `modules/wordpress-site/variables.tf:532-541`; `modules/wordpress-site/main.tf:1082-1109`;
-`modules/app-service/main.tf:261-266`, `:319`, `:564`.
+`modules/app-service/main.tf:261-266`, `:319`, `:570`.
 
 ## Media
 
@@ -420,7 +422,7 @@ With such a plugin installed and set as the default upload target:
 4. **The firewall is one gate.** `storage_network_rules_default_action` defaults to `Deny`, which returns 403 to those
    browsers. `Allow` removes that gate, but it is not enough on its own. The account disallows anonymous blob access
    (`allow_nested_items_to_be_public = false`, `modules/storage/main.tf:28`, not an input), and the uploads container
-   is `private` (`container_access_type = "private"`, `modules/storage/main.tf:91`, also not an input). Microsoft
+   is `private` (`container_access_type = "private"`, `modules/storage/main.tf:98`, also not an input). Microsoft
    documents that Azure then rejects every anonymous read, whatever the container's access level
    ([Microsoft](https://learn.microsoft.com/azure/storage/blobs/anonymous-read-access-prevent)). A browser can read a
    blob from the endpoint only with a SAS token in the URL. A CDN custom domain in front of the blob endpoint does
@@ -437,7 +439,7 @@ ranges are left out, because Azure Storage IP rules accept IPv4 only.
 **If you install the Microsoft Azure Storage for WordPress plugin, media from the blob endpoint does not load with
 it.** The account
 hard-codes `allow_nested_items_to_be_public = false` (`modules/storage/main.tf:28`) and the uploads container is
-`private` (`modules/storage/main.tf:91`). Azure rejects every anonymous read on such an account. That plugin
+`private` (`modules/storage/main.tf:98`). Azure rejects every anonymous read on such an account. That plugin
 (version 4.5.2) writes plain URLs, the CNAME or `https://ACCOUNT.blob.core.windows.net/CONTAINER` followed by the
 file path, with no SAS token, and its settings page says a private container "cannot be used"
 (the warning is at `windows-azure-storage-settings.php:577`; the attachment URL is returned from stored metadata,
@@ -448,7 +450,7 @@ go live.
 
 Sources: `modules/app-service/main.tf:85`, `:124-132`, `:375-377`;
 `modules/wordpress-site/variables.tf:273-282`, `:369-374`; `modules/wordpress-site/main.tf:487-496`;
-`modules/storage/main.tf:26-43`, `:88-92`; `docs/upgrading/v1-to-v2.md:116-141` (the v2.0.0 media note); `modules/storage/README.md:76-120`;
+`modules/storage/main.tf:26-43`, `:95-99`; `docs/upgrading/v1-to-v2.md:116-141` (the v2.0.0 media note); `modules/storage/README.md:76-120`;
 plugin source: `plugins.svn.wordpress.org/windows-azure-storage/tags/4.5.2/`.
 
 ## Secrets
@@ -509,9 +511,9 @@ How it fits together:
 
 Sources: `modules/wordpress-site/main.tf:68-77`, `:321-325`, `:438-439`, `:512-518`, `:524-574`, `:580-583`,
 `:617-629`, `:691-747`; `modules/wordpress-site/variables.tf:231-247`, `:1015-1029`;
-`modules/database/main.tf:40-41`, `:89-104`; `modules/key-vault/main.tf:29-123` (`network_acls` `:54-59`, policies
+`modules/database/main.tf:40-41`, `:89-110`; `modules/key-vault/main.tf:29-123` (`network_acls` `:54-59`, policies
 `:72-101`, secrets `:105-123`); `modules/key-vault/outputs.tf:24-27`; `modules/app-service/main.tf:70-83`,
-`:124-130`, `:226-229`, `:239`, `:348`, `:490-492`, `:586-590`. Microsoft:
+`:124-130`, `:226-229`, `:239`, `:348`, `:496-498`, `:592-596`. Microsoft:
 [Use Key Vault references as app settings](https://learn.microsoft.com/azure/app-service/app-service-key-vault-references),
 [Virtual network integration routes](https://learn.microsoft.com/azure/app-service/overview-vnet-integration#routes).
 
@@ -598,10 +600,10 @@ account over the VNet integration and the account can keep `Deny`; see
 [Backup & Recovery](../modules/wordpress-site/README.md#backup--recovery).
 
 Sources: `modules/networking/main.tf:14-183` (app subnet `:27-52`, db subnet `:56-72`, PE subnet `:76-84`,
-NSGs `:87-171`); `modules/dns-zones/main.tf:7-27`; `modules/database/main.tf:65-67`, `:112-117`;
+NSGs `:87-171`); `modules/dns-zones/main.tf:7-27`; `modules/database/main.tf:65-67`, `:118-123`;
 `modules/wordpress-site/main.tf:218-223`, `:333-348`, `:487-496`, `:554-559`, `:663-667`;
 `modules/wordpress-site/variables.tf:319-355`, `:995-1004`; `modules/app-service/main.tf:89`, `:215`, `:239`,
-`:261-344`, `:566-582`; v3-to-v4 upgrade guide,
+`:261-344`, `:572-588`; v3-to-v4 upgrade guide,
 [Hardening the SCM/Kudu endpoint](upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint); app-service module README,
 [SCM/Kudu Network Posture](../modules/app-service/README.md#scmkudu-network-posture). Microsoft:
 [Integrate your app with an Azure virtual network](https://learn.microsoft.com/azure/app-service/overview-vnet-integration),
@@ -722,7 +724,7 @@ plan and migrate instead; see
 [step 11 of the deployment guide](deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
 
 Sources: `modules/shared-infrastructure/main.tf:43-71`, `:160-167`; `modules/wordpress-site/main.tf:162-181`, `:596`;
-`modules/wordpress-site/monitoring.tf:390`, `:403-406`; `modules/app-service/main.tf:16-17`, `:179`, `:609`.
+`modules/wordpress-site/monitoring.tf:390`, `:403-406`; `modules/app-service/main.tf:16-17`, `:179`, `:615`.
 
 ## What the composition does not create
 

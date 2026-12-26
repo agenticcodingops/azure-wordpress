@@ -647,6 +647,79 @@ module "wordpress" {
   `metric_categories`): those attributes are dropped too, `logs` and `metrics` end up null, and the target
   defaults apply **without an error**. Rename them to `logs` and `metrics` to take effect.
 
+## Running a second copy of a site
+
+Two optional inputs let you create a second copy of a site next to the first one, for example to rebuild it in
+another subscription and switch traffic later. Both are off by default, and a plan that sets neither is unchanged.
+
+| Input | Default | Effect |
+|---|---|---|
+| `name_discriminator` | `null` | 1 to 4 lowercase letters or digits, placed directly before the environment suffix in the names of the web app, the MySQL server and the storage account |
+| `custom_hostname_binding_enabled` | `true` | `false` creates no custom hostname binding, so the site can exist before its DNS records do |
+
+> **Warning: for new copies only.** Setting or changing `name_discriminator` on an existing site **replaces** its web
+> app (with the slot), its MySQL server and its storage account. The data in all three is lost.
+
+```hcl
+# In a root configuration of its own, whose azurerm provider points at the copy's subscription.
+module "wordpress_copy" {
+  # ... the same project_name, site_name and environment as the first copy ...
+
+  name_discriminator    = "b"
+  key_vault_name_suffix = "b1" # must differ from the first copy's
+
+  custom_hostname_binding_enabled = false # until the asuid TXT record exists
+}
+
+output "asuid_txt_value" {
+  value     = module.wordpress_copy.custom_domain_verification_id
+  sensitive = true
+}
+```
+
+With project `example`, site `shop` and environment `production`:
+
+| Resource | First copy | With `name_discriminator = "b"` | Azure's limit |
+|---|---|---|---|
+| Web app | `app-example-shop-prod` | `app-example-shop-b-prod` | 60 |
+| MySQL server | `mysql-example-shop-prod` | `mysql-example-shop-b-prod` | 63 |
+| Storage account | `sttrshopprod` | `sttrshopbprod` | 24 |
+
+**What it does not change.** The resource group, plan, Key Vault, network and alert names stay the same. So:
+
+- The copy needs **its own subscription**. In the first copy's subscription, its resource group name is taken,
+  also when the region is different.
+- A second copy of the same site must also set its own `key_vault_name_suffix`: the vault name is unique across
+  Azure too. The vault name holds 24 characters at most, so keep the suffix short.
+
+**Limits.** With a discriminator, a web app name over 60 characters or a MySQL server name over 63 fails the plan,
+and the message gives the name and how far over it is. In production, the longest project name (24) and site name
+(22) leave room for three characters, not four. With a staging slot, keep the web app name at 40 characters or
+fewer: that is [Microsoft's limit](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots) for the
+slot's URL, and the module does not check it.
+
+**Names that look alike.** A tool that reads the site name out of the app name reads a longer one (`shop-b`). Site
+`foo` with discriminator `b` builds the same three names as a site called `foo-b`, so do not use both.
+
+### The order of steps
+
+1. Create the copy with `custom_hostname_binding_enabled = false`. Keep `cloudflare.enabled = false` on it as long
+   as the first copy manages the domain's Cloudflare records: both copies would try to create the same ones. With
+   both switches off, the plan holds no Cloudflare record, no DNS wait and no binding.
+2. Read the verification ID: `terraform output -raw asuid_txt_value`. The output is sensitive, so Terraform hides it
+   in a plan. Without the output, `az webapp show --ids <app_service_id output> --query customDomainVerificationId
+   -o tsv` prints the same value.
+3. Publish it as the TXT record `asuid.<subdomain>` (`asuid` for an apex domain). Leave the CNAME or A record alone:
+   it still sends visitors to the first copy. If the first copy already has an `asuid` record with another value,
+   add a second TXT record and keep the first. Whether App Service accepts two values at that name is **UNKNOWN**
+   here, so try it on a test domain first.
+4. When the record resolves, set `custom_hostname_binding_enabled = true` and apply. The plan adds the binding only.
+
+A domain can be bound to two apps at once only when they are in different App Service deployment units; see
+[How do I migrate a domain from another app?](https://learn.microsoft.com/en-us/azure/app-service/manage-custom-dns-migrate-domain#how-do-i-migrate-a-domain-from-another-app)
+Until the traffic moves, WordPress on the copy redirects its default host name to `custom_domain`, because `WP_HOME`
+and `WP_SITEURL` hold it. The module does not move any data between the two copies.
+
 ## Resource locks
 
 `lock` puts a management lock on the site resource group, in the Azure Verified Modules lock shape. The
@@ -785,6 +858,7 @@ the shared plan, fail in the same way.
 | <a name="input_cdn_provider"></a> [cdn\_provider](#input\_cdn\_provider) | CDN provider: 'cloudflare' (uses Cloudflare CDN/WAF), 'azure\_front\_door' (uses Azure Front Door), 'direct' (no CDN) | `string` | `"direct"` | no |
 | <a name="input_cloudflare"></a> [cloudflare](#input\_cloudflare) | Cloudflare configuration | <pre>object({<br/>    enabled                        = optional(bool, false)<br/>    domain                         = optional(string, "")<br/>    subdomain                      = optional(string, "")<br/>    proxied                        = optional(bool, true)<br/>    enable_waf                     = optional(bool, false) # Needs Business or higher: the login rate-limit rule matches the request method<br/>    enable_page_rules              = optional(bool, true)  # Free plan: 3 rules (wp-admin bypass, wp-login bypass, wp-content cache)<br/>    enable_cache_rules             = optional(bool, false) # Works on Free: 5 of the 10 cache rules it allows<br/>    enable_zone_setting_overrides  = optional(bool, false) # Some settings can't be modified on Free plan<br/>    enable_wordpress_optimizations = optional(bool, true)<br/>  })</pre> | `{}` | no |
 | <a name="input_custom_domain"></a> [custom\_domain](#input\_custom\_domain) | Custom domain for the WordPress site | `string` | n/a | yes |
+| <a name="input_custom_hostname_binding_enabled"></a> [custom\_hostname\_binding\_enabled](#input\_custom\_hostname\_binding\_enabled) | Bind custom\_domain to the web app. Defaults to true, the behaviour of every earlier release. Set false to create the site before its DNS records exist: publish the asuid TXT record with the value of the custom\_domain\_verification\_id output, then set it back to true. While it is false, App Service does not serve requests for custom\_domain. No effect when custom\_domain ends in .azurewebsites.net, which is never bound. | `bool` | `true` | no |
 | <a name="input_database"></a> [database](#input\_database) | Database configuration. sku\_name, backup\_retention\_days and geo\_redundant\_backup default by environment when unset - see Environment-aware Defaults in the repository README. NOTE: geo\_redundant\_backup forces replacement of the MySQL server, so set it explicitly on an existing deployment before upgrading. mysql\_version defaults to 8.0.21; changing it on an existing server is an in-place, irreversible major-version upgrade (see Upgrading MySQL 8.0 to 8.4 in this module's README). slow\_query\_log\_enabled (default false) sets the slow\_query\_log and long\_query\_time server parameters (long\_query\_time defaults to 2 seconds), so the MySqlSlowLogs category of the MySQL diagnostic setting carries rows. | <pre>object({<br/>    sku_name                  = optional(string)<br/>    storage_size_gb           = optional(number, 100)<br/>    storage_iops              = optional(number, 700)<br/>    backup_retention_days     = optional(number)<br/>    geo_redundant_backup      = optional(bool)<br/>    high_availability_mode    = optional(string, "Disabled")<br/>    storage_auto_grow_enabled = optional(bool, true)<br/>    # Constant default, not environment-aware. See mysql_version in modules/database.<br/>    mysql_version = optional(string, "8.0.21")<br/>    # Opt-in slow query log; constant defaults. Audit logging is not offered.<br/>    slow_query_log_enabled = optional(bool, false)<br/>    long_query_time        = optional(number, 2)<br/>  })</pre> | `{}` | no |
 | <a name="input_deployer_object_id"></a> [deployer\_object\_id](#input\_deployer\_object\_id) | Object ID of the principal that runs terraform apply; it gets the Terraform secret-management access policy on the site's Key Vault. Null (the default) keeps the module's own azurerm\_client\_config read. Set it, together with deployer\_tenant\_id, only when plan and apply run as different identities or when the caller needs its own depends\_on on this module; pass a lowercase value known at plan time. The policy's object\_id forces replacement, so a value that differs from the principal that created the existing policy replaces it: do that only as a planned identity cutover. | `string` | `null` | no |
 | <a name="input_deployer_tenant_id"></a> [deployer\_tenant\_id](#input\_deployer\_tenant\_id) | Tenant ID of the principal that runs terraform apply, used on its Key Vault access policy. Null (the default) keeps the module's own azurerm\_client\_config read. Set it together with deployer\_object\_id, as a lowercase value. | `string` | `null` | no |
@@ -814,6 +888,7 @@ the shared plan, fail in the same way.
 | <a name="input_mysql_entra_stage_drop_password_enabled"></a> [mysql\_entra\_stage\_drop\_password\_enabled](#input\_mysql\_entra\_stage\_drop\_password\_enabled) | Stage 3, off by default; requires mysql\_entra\_stage\_app\_switch\_enabled. Removes DATABASE\_PASSWORD from the production app, and rejects extra settings that name DATABASE\_PASSWORD, which would put it back. The db-password Key Vault secret is still written, because the way back needs it, and the staging slot keeps its DATABASE\_PASSWORD. Turn it off again, and apply, before turning stage 2 off. | `bool` | `false` | no |
 | <a name="input_mysql_entra_stage_identity_enabled"></a> [mysql\_entra\_stage\_identity\_enabled](#input\_mysql\_entra\_stage\_identity\_enabled) | Stage 1 of the passwordless database path, off by default. Attaches mysql\_entra\_server\_identity to the MySQL server, sets mysql\_entra\_admin as its Microsoft Entra administrator, and attaches mysql\_entra\_app\_identity to the production app (SystemAssigned, UserAssigned). No app setting changes, so the app keeps using its password. Requires the three inputs. None of it replaces the server or the app, and turning it off removes the identity and the administrator again. | `bool` | `false` | no |
 | <a name="input_mysql_require_secure_transport"></a> [mysql\_require\_secure\_transport](#input\_mysql\_require\_secure\_transport) | Set the MySQL require\_secure\_transport server parameter to ON, so the server refuses connections made without TLS, token logins included. The default, false, keeps the OFF every earlier release set. PHP connects with TLS by default (DB\_SSL\_CONNECTION defaults to true) but the image does not verify the server certificate, so this closes the plain-text path without adding verification. Not one of the four stages; it applies at once and refuses any client that does not use TLS, so check the app and any other client first. | `bool` | `false` | no |
+| <a name="input_name_discriminator"></a> [name\_discriminator](#input\_name\_discriminator) | Optional 1 to 4 lowercase letters or digits placed directly before the environment suffix in the names of the web app, the MySQL server and the storage account (app-example-shop-b-prod, mysql-example-shop-b-prod, sttrshopbprod), so that a second copy of a site does not collide with the first. Null (the default) keeps the names every earlier release built. No other name changes: the copy needs its own subscription, because the resource group name stays the same, and its own key\_vault\_name\_suffix. For new copies only: setting or changing it on an existing site REPLACES the web app, the MySQL server and the storage account, and their data is lost. | `string` | `null` | no |
 | <a name="input_networking"></a> [networking](#input\_networking) | Networking configuration | <pre>object({<br/>    vnet_address_space           = optional(string, "10.0.0.0/16")<br/>    app_subnet_cidr              = optional(string, "10.0.0.0/24")<br/>    db_subnet_cidr               = optional(string, "10.0.1.0/24")<br/>    private_endpoint_subnet_cidr = optional(string, "10.0.2.0/24")<br/>  })</pre> | `{}` | no |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Project name used in resource naming (lowercase, 2-24 chars) | `string` | n/a | yes |
 | <a name="input_shared_plan_sku"></a> [shared\_plan\_sku](#input\_shared\_plan\_sku) | SKU of the shared App Service Plan. Required when app\_service.use\_shared\_plan = true to determine feature availability. | `string` | `null` | no |
@@ -852,6 +927,7 @@ the shared plan, fail in the same way.
 | <a name="output_cloudflare_proxied"></a> [cloudflare\_proxied](#output\_cloudflare\_proxied) | Whether Cloudflare proxy (CDN) is active |
 | <a name="output_cloudflare_zone_id"></a> [cloudflare\_zone\_id](#output\_cloudflare\_zone\_id) | Cloudflare zone ID (when cdn\_provider = cloudflare) |
 | <a name="output_custom_domain_validation_token"></a> [custom\_domain\_validation\_token](#output\_custom\_domain\_validation\_token) | TXT record value for custom domain validation |
+| <a name="output_custom_domain_verification_id"></a> [custom\_domain\_verification\_id](#output\_custom\_domain\_verification\_id) | Value of the asuid TXT record that proves ownership of custom\_domain to App Service (asuid.<subdomain>, or asuid for an apex domain). Publish it before the hostname binding is created whenever this module does not manage the Cloudflare records. Not the Front Door token, which is custom\_domain\_validation\_token. |
 | <a name="output_database_name"></a> [database\_name](#output\_database\_name) | WordPress database name |
 | <a name="output_database_server_fqdn"></a> [database\_server\_fqdn](#output\_database\_server\_fqdn) | MySQL server FQDN |
 | <a name="output_database_server_id"></a> [database\_server\_id](#output\_database\_server\_id) | MySQL server ID |

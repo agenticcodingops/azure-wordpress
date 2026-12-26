@@ -36,7 +36,7 @@ None. To re-price for another region or date, you need `curl` and `jq`.
 | 1 | App Service plan, Linux **B1** | Default SKU of the shared plan (`modules/shared-infrastructure/variables.tf:28-31`) | $0.017 per hour | **$12.41** |
 | 2 | App Service plan, Linux **S1** | The SKU used by [getting started](getting-started.md) | $0.095 per hour, per instance | **$69.35** per instance; up to $346.75 at 5 instances (see note 5) |
 | 3 | App Service plan, Linux **P1v3** | Default `app_service.sku_name` for a dedicated plan (`modules/wordpress-site/variables.tf:410`) | $0.155 per hour, per instance | **$113.15** per instance; up to $565.75 at 5 instances (see note 5) |
-| 4 | Staging slot | One slot on S\* and P\* plans unless `app_service.staging_slot_enabled = false` (`modules/app-service/main.tf:24`, `:28`, `:466-467`) | No extra charge ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots)) | $0.00 |
+| 4 | Staging slot | One slot on S\* and P\* plans unless `app_service.staging_slot_enabled = false` (`modules/app-service/main.tf:24`, `:28`, `:472-473`) | No extra charge ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots)) | $0.00 |
 | 5 | MySQL Flexible Server, Burstable **B2s** | Nonprod default `database.sku_name` (`modules/wordpress-site/main.tf:100`) | $0.068 per hour | **$49.64** |
 | 6 | MySQL Flexible Server, General Purpose **D2ds_v4** | Production default `database.sku_name` (`modules/wordpress-site/main.tf:100`) | $0.0855 per vCore-hour × 2 vCores | **$124.83** |
 | 7 | MySQL storage | 100 GB to start (`modules/wordpress-site/variables.tf:89`); auto-grow is on (`modules/wordpress-site/variables.tf:94`), so it can grow | $0.115 per GB-month | **$11.50** at 100 GB |
@@ -90,7 +90,7 @@ Notes:
    (`modules/front-door/main.tf:123-183`), and the azurerm provider accepts managed rules only on the Premium SKU
    ([provider docs](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_firewall_policy)).
 5. **Autoscale.** Every dedicated plan gets an autoscale setting: 1 to 5 instances, scaling out when CPU passes
-   70% or memory passes 80% (`modules/app-service/main.tf:608-692`: capacity at `:619-623`, scale-out rules at `:626-666`). Each instance costs
+   70% or memory passes 80% (`modules/app-service/main.tf:614-698`: capacity at `:625-629`, scale-out rules at `:632-672`). Each instance costs
    the row's hourly price. The totals assume one instance. A shared plan has no autoscale setting unless you set
    `enable_autoscale = true` (`modules/shared-infrastructure/variables.tf:50-53`).
 6. **v4.3.0 opt-ins.** The staging-slot opt-out (the slot is free, row 4), the `storage-key` secret opt-out and the
@@ -130,7 +130,7 @@ excluding row 8 and usage.
 
 How many sites one plan can carry is **UNKNOWN**: it depends on traffic, plugins and PHP memory. The module
 sets `PHP_MEMORY_LIMIT = 256M` on every site and its staging slot, on a dedicated plan as well as a shared one
-(`modules/app-service/main.tf:91-98`, `:348`, `:586`). The container's default and maximum is 512M
+(`modules/app-service/main.tf:91-98`, `:348`, `:592`). The container's default and maximum is 512M
 ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/reference-app-settings#wordpress)), so 256M is
 a module choice, not a limit of the shared plan. Watch the plan's CPU and memory metrics after each site you add.
 

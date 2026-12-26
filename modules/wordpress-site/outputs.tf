@@ -222,3 +222,9 @@ output "wordpress_admin_url" {
   description = "WordPress admin URL"
   value       = "https://${var.custom_domain}/wp-admin"
 }
+
+output "custom_domain_verification_id" {
+  description = "Value of the asuid TXT record that proves ownership of custom_domain to App Service (asuid.<subdomain>, or asuid for an apex domain). Publish it before the hostname binding is created whenever this module does not manage the Cloudflare records. Not the Front Door token, which is custom_domain_validation_token."
+  value       = module.app_service.custom_domain_verification_id
+  sensitive   = true
+}

@@ -25,10 +25,23 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
 
    | Resource | Name |
    | --- | --- |
-   | App Service | `app-<project_name>-<site_name>-<np\|prod>` |
-   | MySQL server | `mysql-<project_name>-<site_name>-<np\|prod>` |
+   | App Service | `app-<project_name>-<site_name>-[<name_discriminator>-]<np\|prod>` |
+   | MySQL server | `mysql-<project_name>-<site_name>-[<name_discriminator>-]<np\|prod>` |
    | Key Vault | `kv-<site_name, hyphens removed, cut to 14 characters>-<np\|prod><key_vault_name_suffix>` |
-   | Storage account | `sttr<site_name, hyphens removed, cut to 12 characters><np\|prod>` |
+   | Storage account | `sttr<site_name, hyphens removed, cut to 12 characters>[<name_discriminator>]<np\|prod>` |
+
+   The part in square brackets is there only when you set `name_discriminator`. Leave it unset for a new site. It is
+   for a second copy of a site that already runs. The copy goes in a subscription of its own, because its resource
+   group name does not change.
+
+   - A second copy of the same site must also set its own `key_vault_name_suffix`, because the discriminator does
+     not change the vault name.
+   - **Never set or change the discriminator on an existing site.** That **replaces** its web app, MySQL server and
+     storage account, and their data is lost.
+   - Tools that read the site name out of the app name read a longer name, and site `foo` with discriminator `b`
+     builds the same names as a site called `foo-b`.
+
+   See [Running a second copy of a site](../../modules/wordpress-site/README.md#running-a-second-copy-of-a-site).
 
    Sources: `modules/app-service/main.tf`, `modules/database/main.tf`, `modules/key-vault/main.tf`,
    `modules/storage/main.tf`. Check the storage name, the most likely clash:
@@ -53,6 +66,11 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
      CNAME for a subdomain, an alias record or your DNS provider's CNAME flattening for an apex.
      If the domain already serves a live site, create only the TXT record now and leave its CNAME or A record alone:
      repoint it only after the new site is verified.
+     If you cannot create the TXT record before the first apply, turn the binding off first:
+     1. Set `custom_hostname_binding_enabled = false` and apply. No host name is bound.
+     2. Read the `custom_domain_verification_id` output and publish it as the TXT record.
+     3. When the record resolves, set `custom_hostname_binding_enabled` back to `true` and apply. This apply creates
+        the binding.
    - A `custom_domain` ending in `.azurewebsites.net` needs no DNS.
    - `direct` with your own domain also needs a certificate. The module binds the host name without one, so HTTPS on
      the custom domain fails certificate validation until you bind an App Service managed or imported certificate
