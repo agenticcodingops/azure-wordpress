@@ -442,3 +442,14 @@ variable "database_password_app_setting_enabled" {
   default     = true
   nullable    = false
 }
+
+variable "name_discriminator" {
+  description = "Optional 1 to 4 lowercase letters or digits placed directly before the environment suffix in the web app name, and so in the staging slot's own URL, so that a second copy of a site gets its own globally unique name. The plan, autoscale and backup names do not change. Null (the default) keeps the name every earlier release built. For new copies only: setting or changing it on an existing app replaces the app and its slot, and the files on /home are lost."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.name_discriminator == null || can(regex("^[a-z0-9]{1,4}$", var.name_discriminator))
+    error_message = "name_discriminator must be 1 to 4 lowercase letters or digits, with no hyphen, or null for none."
+  }
+}

@@ -245,3 +245,14 @@ variable "require_secure_transport" {
   default     = false
   nullable    = false
 }
+
+variable "name_discriminator" {
+  description = "Optional 1 to 4 lowercase letters or digits placed directly before the environment suffix in the MySQL server name, so that a second copy of a site gets its own globally unique name. Null (the default) keeps the name every earlier release built. For new copies only: setting or changing it on an existing server replaces the server, and its data is lost."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.name_discriminator == null || can(regex("^[a-z0-9]{1,4}$", var.name_discriminator))
+    error_message = "name_discriminator must be 1 to 4 lowercase letters or digits, with no hyphen, or null for none."
+  }
+}

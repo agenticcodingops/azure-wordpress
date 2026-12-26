@@ -7,8 +7,8 @@ locals {
   env_suffix = var.environment == "nonprod" ? "np" : "prod"
 
   # Storage account names: 3-24 chars, lowercase alphanumeric only
-  # Pattern: st{project}{site}{env} (heavily abbreviated)
-  storage_name = "sttr${substr(replace(var.site_name, "-", ""), 0, 12)}${local.env_suffix}"
+  # Pattern: sttr{site, cut to 12}{discriminator, if set}{env}: 24 characters at the most
+  storage_name = "sttr${substr(replace(var.site_name, "-", ""), 0, 12)}${var.name_discriminator == null ? "" : var.name_discriminator}${local.env_suffix}"
 }
 
 # Storage Account for the site: private uploads container, backup target
@@ -79,6 +79,13 @@ resource "azurerm_storage_account" "main" {
 
   lifecycle {
     prevent_destroy = false # Set to true in production
+
+    # Cannot fire while the site name is cut to 12 characters and the discriminator holds
+    # at most 4. It keeps the limit in force if either is ever widened.
+    precondition {
+      condition     = var.name_discriminator == null || length(local.storage_name) <= 24
+      error_message = "The storage account name ${local.storage_name} has ${length(local.storage_name)} characters, ${length(local.storage_name) - 24} over Azure's limit of 24. Use a shorter name_discriminator."
+    }
   }
 }
 

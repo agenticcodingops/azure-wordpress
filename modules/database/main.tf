@@ -6,8 +6,8 @@ locals {
   # Short environment suffix for naming
   env_suffix = var.environment == "nonprod" ? "np" : "prod"
 
-  # Resource naming following convention
-  name_prefix = "${var.project_name}-${var.site_name}-${local.env_suffix}"
+  # Resource naming following convention: only the server name uses this
+  name_prefix = "${var.project_name}-${var.site_name}-${var.name_discriminator == null ? "" : "${var.name_discriminator}-"}${local.env_suffix}"
 
   # Validate D-series for production
   is_burstable  = can(regex("^B_", var.sku_name))
@@ -95,6 +95,12 @@ resource "azurerm_mysql_flexible_server" "main" {
     precondition {
       condition     = !var.entra_admin_enabled || (var.entra_server_identity != null && var.entra_admin != null)
       error_message = "entra_admin_enabled is true, so entra_server_identity and entra_admin must both be set."
+    }
+
+    # Only with a discriminator, so a caller that sets none sees no new failure.
+    precondition {
+      condition     = var.name_discriminator == null || length("mysql-${local.name_prefix}") <= 63
+      error_message = "The MySQL server name mysql-${local.name_prefix} has ${length("mysql-${local.name_prefix}")} characters, ${length("mysql-${local.name_prefix}") - 63} over Azure's limit of 63. Shorten project_name, site_name or name_discriminator."
     }
 
     # Ignore changes to password (managed externally)

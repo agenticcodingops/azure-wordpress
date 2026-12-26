@@ -233,6 +233,8 @@ The module enforces these validations at plan time:
 | Variable | Rule | Error Message |
 |----------|------|---------------|
 | `site_name` | `^[a-z0-9-]+$` | Site name must contain only lowercase letters, numbers, and hyphens |
+| `name_discriminator` | null, or `^[a-z0-9]{1,4}$` | name_discriminator must be 1 to 4 lowercase letters or digits, with no hyphen, or null for none |
+| web app name, when `name_discriminator` is set | at most 60 characters, or 40 when the staging slot is created (precondition on the web app) | The web app name has N characters, M over Azure's limit of 60, or of 40 for an app with a staging slot |
 | `environment` | `nonprod` or `production` | Environment must be 'nonprod' or 'production' |
 | `sku_name` | `^(B\|S\|P)[0-9]v?[0-9]?$` | SKU must be a valid App Service Plan SKU (e.g., B1, S1, P1v3) |
 | `worker_count` | 1-30 | Worker count must be between 1 and 30 |
@@ -305,6 +307,7 @@ No modules.
 | <a name="input_mysql_managed_identity_client_id"></a> [mysql\_managed\_identity\_client\_id](#input\_mysql\_managed\_identity\_client\_id) | Client ID of the identity the app uses for the database login (ENTRA\_CLIENT\_ID). Used only while mysql\_managed\_identity\_enabled is true. | `string` | `null` | no |
 | <a name="input_mysql_managed_identity_database_user"></a> [mysql\_managed\_identity\_database\_user](#input\_mysql\_managed\_identity\_database\_user) | MySQL user the app logs in as (DATABASE\_USERNAME), at most 32 characters. Used only while mysql\_managed\_identity\_enabled is true. | `string` | `null` | no |
 | <a name="input_mysql_managed_identity_enabled"></a> [mysql\_managed\_identity\_enabled](#input\_mysql\_managed\_identity\_enabled) | Stage 2: set ENABLE\_MYSQL\_MANAGED\_IDENTITY=true, ENTRA\_CLIENT\_ID and DATABASE\_USERNAME on the production app, so the image logs in to MySQL with a token. Needs mysql\_managed\_identity\_client\_id and mysql\_managed\_identity\_database\_user, and an identity from user\_assigned\_identity\_ids. The staging slot keeps its password settings, and with a slot these names, and DATABASE\_PASSWORD, become sticky. Off by default. | `bool` | `false` | no |
+| <a name="input_name_discriminator"></a> [name\_discriminator](#input\_name\_discriminator) | Optional 1 to 4 lowercase letters or digits placed directly before the environment suffix in the web app name, and so in the staging slot's own URL, so that a second copy of a site gets its own globally unique name. The plan, autoscale and backup names do not change. Null (the default) keeps the name every earlier release built. For new copies only: setting or changing it on an existing app replaces the app and its slot, and the files on /home are lost. | `string` | `null` | no |
 | <a name="input_plan_id"></a> [plan\_id](#input\_plan\_id) | ID of existing App Service Plan. If null, a new plan is created. | `string` | `null` | no |
 | <a name="input_project_name"></a> [project\_name](#input\_project\_name) | Project name used in resource naming (lowercase, 2-24 chars) | `string` | n/a | yes |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Name of the resource group | `string` | n/a | yes |

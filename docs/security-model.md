@@ -7,9 +7,9 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md). For the components
 flows and the network layout, see [Architecture](architecture.md). To deploy, start with
 [Getting started](getting-started.md) and the [Deployment guide](deployment-guide.md).
 
-> **Version.** This page describes v5.0.0. Every `file:line` reference points to commit
-> [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2).
-> Line numbers can move in later releases. Where this page could not confirm a fact
+> **Version.** This page describes v5.0.0. Every `file:line` reference is to the same revision of this repository as
+> this page. All were read at commit [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2);
+> a change that moves a cited line updates it here. Where this page could not confirm a fact
 > from the code or from vendor documentation, it says **UNKNOWN**.
 
 ## Contents
@@ -120,10 +120,10 @@ unmatched-rule action is `Allow`, so anyone can reach the app
 **With `cdn_provider = "cloudflare"`**, the app and its staging slot each get:
 
 - an allow rule for the Azure health probe address `168.63.129.16/32` at priority 10
-  (`modules/app-service/main.tf:261-266`, slot `:509-514`);
+  (`modules/app-service/main.tf:261-266`, slot `:515-520`);
 - an allow rule for every Cloudflare IPv4 range (`modules/app-service/main.tf:269-284`, slot
-  `:516-531`) and every IPv6 range (`:287-302`, slot `:533-548`);
-- `Deny` for everything else (`modules/app-service/main.tf:319`, slot `:564`).
+  `:522-537`) and every IPv6 range (`:287-302`, slot `:539-554`);
+- `Deny` for everything else (`modules/app-service/main.tf:319`, slot `:570`).
 
 The ranges are read on every run from Cloudflare's published list
 (`modules/wordpress-site/main.tf:54-56` and `:657-658`). A built-in list is the fallback
@@ -142,12 +142,12 @@ rules and existing plans.
 
 - The app and staging slot each own an allow rule for `AzureFrontDoor.Backend` that requires the selected
   profile's GUID in the `X-Azure-FDID` header, followed by a default deny
-  (`modules/app-service/main.tf:304-319`, slot `:550-564`). The health-probe rule remains in both lists.
+  (`modules/app-service/main.tf:304-319`, slot `:556-570`). The health-probe rule remains in both lists.
 - The composition passes the profile's `resource_guid` to the App Service module, so both resources are bound to
   that profile; no second resource patches either restriction list (`modules/wordpress-site/main.tf:186-188`,
   `:645-650`).
 - `front_door.enabled = false` with Front Door CDN mode fails a precondition instead of leaving an origin open to
-  every Front Door profile (`modules/app-service/main.tf:404-407`, slot `:600-603`); the empty ID comes from
+  every Front Door profile (`modules/app-service/main.tf:404-407`, slot `:606-609`); the empty ID comes from
   `modules/wordpress-site/main.tf:187` and `:650`.
 
 This ownership model arrived in v4.3.5 (#167). It replaces the earlier arrangement, in which an
@@ -187,18 +187,18 @@ collection that you can configure"
 What the module sets:
 
 - **FTP is off at the transport layer.** `ftps_state = "Disabled"` on the app and the slot
-  (`modules/app-service/main.tf:236`, `:499`).
+  (`modules/app-service/main.tf:236`, `:505`).
 - **The SCM rule list is yours to set, and it is empty by default.**
   `app_service_scm_ip_restrictions` defaults to `[]` and
   `app_service_scm_ip_restriction_default_action` to `"Allow"`
   (`modules/wordpress-site/variables.tf:319-355`). Both apply to the app and the slot
-  (`modules/app-service/main.tf:331-344`, slot `:569-582`). With the defaults, Kudu is
+  (`modules/app-service/main.tf:331-344`, slot `:575-588`). With the defaults, Kudu is
   reachable from the internet and protected only by authentication.
 - **Basic-auth publishing credentials are on by default.**
   `app_service_ftp_publish_basic_authentication_enabled` and
   `app_service_webdeploy_publish_basic_authentication_enabled` both default to `true`
   (`modules/wordpress-site/variables.tf:357-367`). Both apply to the app and the slot
-  (`modules/app-service/main.tf:211-212`, `:477-478`).
+  (`modules/app-service/main.tf:211-212`, `:483-484`).
 - **SCM never inherits the main site's rules.** The module leaves
   `scm_use_main_ip_restriction` at its provider default, `false`
   (`modules/app-service/main.tf:324-327`). With a CDN set, inheriting would lock operators
@@ -246,7 +246,7 @@ what breaks when you turn basic auth off.
   (`modules/wordpress-site/main.tf:489-492`).
 - Anonymous public access to blobs is off for the whole account:
   `allow_nested_items_to_be_public = false` (`modules/storage/main.tf:28`). The uploads container is private
-  (`modules/storage/main.tf:91`).
+  (`modules/storage/main.tf:98`).
 - Shared-key access stays on (`modules/storage/main.tf:29`), because the module-generated SAS of the
   scheduled App Service backup and the optional `MICROSOFT_AZURE_ACCOUNT_KEY` app
   setting both use the account key. `storage_key_secret_enabled = false` stops
@@ -265,7 +265,7 @@ module installs no plugin, and the backup uses the VNet path, so `Deny` is viabl
 offload plugin you install points media URLs at the blob endpoint, and then the firewall is one of
 two gates on media that browsers fetch from it. `Deny` refuses those browsers, so that design needs `Allow`. `Allow` is not enough on its
 own: the account disallows anonymous blob access (`modules/storage/main.tf:28`) and the
-uploads container is private (`modules/storage/main.tf:91`). Microsoft states that once
+uploads container is private (`modules/storage/main.tf:98`). Microsoft states that once
 anonymous access is disallowed for the account, "any future anonymous requests to that
 account fail"
 ([anonymous read access](https://learn.microsoft.com/en-us/azure/storage/blobs/anonymous-read-access-configure#allow-or-disallow-anonymous-read-access-for-a-storage-account)).
@@ -316,12 +316,12 @@ These are defaults, not guarantees. `app_service.extra_app_settings`
 (`modules/wordpress-site/variables.tf:414`) is merged after the module's own settings, so
 an entry with the same name replaces a reference (`modules/app-service/main.tf:348`). On the
 staging slot, `app_service.staging_app_settings_override` is merged last of all
-(`modules/app-service/main.tf:586-590`). A literal secret passed through either input sits
+(`modules/app-service/main.tf:592-596`). A literal secret passed through either input sits
 in the app's configuration and in Terraform state. Use `extra_secrets` with
 `extra_secret_app_settings` instead.
 
 The app and the slot each have a system-assigned managed identity
-(`modules/app-service/main.tf:226-229`, `:490-492`). Each identity gets `Get` and `List` on
+(`modules/app-service/main.tf:226-229`, `:496-498`). Each identity gets `Get` and `List` on
 secrets, and nothing else (`modules/wordpress-site/main.tf:691-705`, `:708-747`). The
 deploying principal gets `Get`, `List`, `Set`, `Delete`, `Purge` and `Recover` on secrets
 (`modules/key-vault/main.tf:87-101`).
@@ -384,16 +384,16 @@ resolves its references after the grant is **UNKNOWN**; see [Unknowns](#unknowns
 
 | Where | Setting | Code |
 | --- | --- | --- |
-| App Service, app and slot | HTTPS only | `modules/app-service/main.tf:204`, `:473` |
-| App Service, app and slot | Minimum TLS 1.2 | `modules/app-service/main.tf:234`, `:497` |
-| App Service, app and slot | FTP disabled | `modules/app-service/main.tf:236`, `:499` |
+| App Service, app and slot | HTTPS only | `modules/app-service/main.tf:204`, `:479` |
+| App Service, app and slot | Minimum TLS 1.2 | `modules/app-service/main.tf:234`, `:503` |
+| App Service, app and slot | FTP disabled | `modules/app-service/main.tf:236`, `:505` |
 | Storage account | Minimum TLS 1.2, HTTPS only | `modules/storage/main.tf:26-27` |
 | Front Door custom domain | Managed certificate, minimum TLS 1.2 | `modules/front-door/main.tf:78-81` |
 | Front Door route | HTTPS to the origin, HTTP redirected to HTTPS | `modules/front-door/main.tf:93`, `:95` |
 | Front Door origin | Certificate name check on | `modules/front-door/main.tf:69` |
 | Cloudflare zone | `ssl = strict`, minimum TLS 1.2, Always Use HTTPS, **only when `cloudflare.enable_zone_setting_overrides = true`** | `modules/cloudflare/main.tf:134-158`; defaults `modules/cloudflare/variables.tf:62-66`, `:73-76`; off by default `modules/wordpress-site/variables.tf:554` |
 | Cloudflare page rules | `ssl = strict` on `/wp-admin/*`, `/wp-login.php*` and `/wp-content/*`, **on by default** whenever `cdn_provider = "cloudflare"` and `cloudflare.enabled = true` (`cloudflare.enable_page_rules` defaults to `true`) | `modules/cloudflare/page-rules.tf:17-86`; default `modules/wordpress-site/variables.tf:552`; module gate `modules/wordpress-site/main.tf:199`, `:1020` |
-| MySQL | TLS **not** required by default: `require_secure_transport = OFF` unless `mysql_require_secure_transport = true` | `modules/database/main.tf:112-117` |
+| MySQL | TLS **not** required by default: `require_secure_transport = OFF` unless `mysql_require_secure_transport = true` | `modules/database/main.tf:118-123` |
 | App Service custom domain | Host name bound **without a certificate** | `modules/wordpress-site/main.tf:1082-1109` |
 
 The module binds the custom host name on App Service but no certificate
@@ -562,9 +562,9 @@ is reachable from the internet and guarded by authentication alone.
 ### MySQL connections do not require TLS
 
 The module sets `require_secure_transport = OFF` unless `mysql_require_secure_transport = true`,
-which sets `ON` (`modules/database/main.tf:112-117`). The code comment gives two reasons for the
+which sets `ON` (`modules/database/main.tf:118-123`). The code comment gives two reasons for the
 default: the traffic is "already confined to the VNet with a delegated subnet", and the Microsoft
-WordPress container does not verify the server certificate (`modules/database/main.tf:107-111`).
+WordPress container does not verify the server certificate (`modules/database/main.tf:113-117`).
 The site module README adds that PHP connects with TLS by default (`DB_SSL_CONNECTION` defaults to
 true) but does not verify the certificate, so `ON` closes the plain-text path without adding
 verification, and that with `OFF` the server also accepts a token login without TLS
@@ -684,7 +684,7 @@ principles:
 
 > **Do not rotate the database password by replacing `random_password.db`.** The server
 > ignores password changes (`ignore_changes = [administrator_password]`,
-> `modules/database/main.tf:100-103`). A new `random_password` result updates the
+> `modules/database/main.tf:106-109`). A new `random_password` result updates the
 > `db-password` Key Vault secret, which the app reads, but not the server. WordPress would
 > fail to connect as soon as the app refetches the secret. A tested rotation procedure is
 > **UNKNOWN**: none exists yet.
@@ -694,7 +694,7 @@ principles:
 These could not be confirmed from the code or from vendor documentation:
 
 1. Whether traffic between the app and MySQL is encrypted at the network layer. The v4.1.1 code
-   comment said so; the current comment (`modules/database/main.tf:107-111`, unchanged since v4.3.0) says only that it is
+   comment said so; the current comment (`modules/database/main.tf:113-117`, unchanged since v4.3.0) says only that it is
    confined to the VNet.
 2. Whether the WordPress container keeps its MySQL connection with
    `mysql_require_secure_transport = true`. The site module README says PHP connects with TLS by
@@ -709,7 +709,7 @@ These could not be confirmed from the code or from vendor documentation:
 5. A tested procedure for rotating the database password, the storage key or the
    Application Insights connection string.
 6. Whether any Blob offload plugin, should you install one, serves SAS-signed media URLs. The account disallows anonymous
-   blob access and the uploads container is private (`modules/storage/main.tf:28`, `:91`), so
+   blob access and the uploads container is private (`modules/storage/main.tf:28`, `:98`), so
    unsigned URLs, which the Microsoft Azure Storage for WordPress plugin 4.5.2 writes, fail.
 
 ## References

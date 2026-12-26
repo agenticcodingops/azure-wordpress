@@ -14,9 +14,9 @@ The guide also covers what the module needs from its caller: the deployer-ID inp
 module call, resource locks, staging slots, shared plans, adding and removing sites, and the v4.3.0 opt-ins
 (step 13).
 
-Code references are `file:line` at commit
+Code references are `file:line` in the same revision of this repository as this page. All were read at commit
 [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2),
-which is release v5.0.0. Every name, ID and host name below is a placeholder.
+which is release v5.0.0; a change that moves a cited line updates it here. Every name, ID and host name below is a placeholder.
 
 If an existing caller sets `plan_density_limit`, remove it before moving to v5.0.0. Direct callers of `modules/cloudflare` must also remove `cloudflare_account_id`; a legacy `cloudflare.account_id` attribute in a `wordpress-site` object is accepted but ignored. See the [v4.3 to v5.0 upgrade guide](upgrading/v4.3-to-v5.0.md).
 
@@ -614,7 +614,7 @@ whether it does.
 
 | Plan tier | Staging slot | Notes |
 |---|---|---|
-| Basic (`B1`-`B3`) | No | On a dedicated plan the module still creates an autoscale setting (`modules/app-service/main.tf:608-609`). Microsoft documents autoscale for Standard and up. Whether Azure accepts it on Basic is **UNKNOWN**. Use Basic through a shared plan (step 11). |
+| Basic (`B1`-`B3`) | No | On a dedicated plan the module still creates an autoscale setting (`modules/app-service/main.tf:614-615`). Microsoft documents autoscale for Standard and up. Whether Azure accepts it on Basic is **UNKNOWN**. Use Basic through a shared plan (step 11). |
 | Standard (`S1`-`S3`) | Yes | The cheapest tier with slots and autoscale. |
 | Premium v2 and v3 (`P1v2`, `P1v3`, …) | Yes | `P1v3` is the default for a dedicated plan (`modules/wordpress-site/variables.tf:410`). |
 
@@ -625,10 +625,10 @@ defaults to `P1v3` (`modules/wordpress-site/main.tf:162`).
 
 When a slot exists:
 
-- it is named `staging` and has its own system-assigned identity (`modules/app-service/main.tf:466-494`);
+- it is named `staging` and has its own system-assigned identity (`modules/app-service/main.tf:472-500`);
 - that identity gets `Get` and `List` on the site's Key Vault secrets (`modules/wordpress-site/main.tf:708-728`);
 - `WP_HOME` and `WP_SITEURL` point at `https://app-<project>-<site>-<np|prod>-staging.azurewebsites.net`, and
-  `WP_DEBUG` is `true` (`modules/app-service/main.tf:7`, `:586-590`);
+  `WP_DEBUG` is `true` (`modules/app-service/main.tf:7`, `:592-596`);
 - `always_on` is off on the slot unless you set `app_service.staging_always_on` (`modules/wordpress-site/variables.tf:418`).
 
 Slots cost nothing extra. They exist on Standard, Premium and Isolated plans only
@@ -690,19 +690,19 @@ flowchart TD
     B -- No --> A
     B -- Yes --> C{"cdn_provider"}
     C -- "cloudflare, with cloudflare.enabled = true. Page rules off unless this site owns the zone's" --> E["Operator: add the site to the nonprod map and open a pull request"]
-    C -- "any other, with a custom domain" --> D["STOP: DNS change. Operator: create the asuid TXT record, and with direct the CNAME. A live domain keeps its records until the site is verified"]
+    C -- "any other, with a custom domain" --> D["STOP: DNS change. Operator: create the asuid TXT record, or defer the binding if you have no verification ID yet, and with direct the CNAME. A live domain keeps its records until the site is verified"]
     C -- "direct, on *.azurewebsites.net" --> E
     D --> E
     E --> F["CI: plan nonprod"]
     F --> G{"STOP: only the new site is added, and no existing access policy changes?"}
     G -- No --> H["Operator: fix the configuration. Check for depends_on on the module call"]
     H --> E
-    G -- Yes --> I["Operator: merge. CI: apply nonprod. With Front Door, then create the dnsauth TXT record and the endpoint CNAME"]
+    G -- Yes --> I["Operator: merge. CI: apply nonprod. With a deferred binding, then create the asuid TXT record and turn the binding on. With Front Door, then create the dnsauth TXT record and the endpoint CNAME"]
     I --> J{"STOP: nonprod site verified?"}
     J -- No --> H
     J -- Yes --> K["Operator: add the site to the production map, then open and merge a pull request"]
     K --> L["Reviewer: approve the production job"]
-    L --> M["CI: plan and apply production. With Front Door, then create the dnsauth TXT record and the endpoint CNAME"]
+    L --> M["CI: plan and apply production. With a deferred binding, then create the asuid TXT record and turn the binding on. With Front Door, then create the dnsauth TXT record and the endpoint CNAME"]
     M --> N{"STOP, after the apply: production plan added only the new site, and the site works?"}
     N -- No --> O["Operator: hold further changes and investigate"]
     N -- Yes --> P["Done"]
@@ -733,16 +733,18 @@ flowchart TD
    - In every other case with a custom domain that does not end in `.azurewebsites.net`, the module creates no DNS
      records. That covers `azure_front_door`, `direct`, and `cloudflare` with `cloudflare.enabled` left at its
      default, `false` (`modules/wordpress-site/variables.tf:547`, `modules/wordpress-site/main.tf:199`). It still
-     creates the App Service hostname binding, in the same apply (`modules/wordpress-site/main.tf:1082-1084`).
+     creates the App Service hostname binding, in the same apply (`modules/wordpress-site/main.tf:1082-1084`),
+     unless you set `custom_hostname_binding_enabled = false` (an input that needs a module release after v5.0.0).
      - Create the TXT record `asuid.<subdomain>` = the app's domain verification ID in every case, for each
-       environment's domain, before the first apply. It alone passes the binding check
-       ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/app-service-web-tutorial-custom-domain)).
+       environment's domain, before the first apply, unless you have no verification ID yet (below). It alone passes
+       the binding check ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/app-service-web-tutorial-custom-domain)).
        **STOP** if the domain already serves a live site: do not repoint its CNAME or A record until the new site
        is verified.
      - App Service also accepts a CNAME to the app, but only when the name resolves publicly to the app. That is
        never the case with Front Door, and not with a proxied Cloudflare record, which answers with Cloudflare's
-       anycast addresses. With `direct`, also create CNAME `<subdomain>` -> the app's default host name (an A record
-       for an apex domain). That record is the site's mapping.
+       anycast addresses. With `direct`, or with Cloudflare records you manage yourself (proxied), also create CNAME
+       `<subdomain>` -> the app's default host name. For an apex domain with `direct`, create an A record with the
+       app's IP address instead, after the first apply. That record is the site's mapping.
    - The TXT value is the app's domain verification ID. `az webapp show` returns it for an app that exists:
 
      ```bash
@@ -760,12 +762,16 @@ flowchart TD
      the site's group. For either layout, `az webapp show --ids <the module's app_service_id output> --query
      customDomainVerificationId -o tsv` also works.
 
-     If you cannot create the record before the first apply, that apply fails at the binding. Create the record,
-     then run the pipeline again. In production, the re-run waits for a reviewer again.
+     **If you have no verification ID yet,** because the site's app does not exist, create the record after the first
+     apply:
+     - With a module release after v5.0.0, defer the binding: set `custom_hostname_binding_enabled = false` on the
+       site when you add it in item 3. Item 5 creates the record and turns the binding on.
+     - With v5.0.0, which does not have that input, the first apply in item 5 creates the app and fails at the
+       binding. Create the record, then run the pipeline again. In production, each run waits for a reviewer.
    - With Front Door, whether a first deploy applies cleanly has not been tested; see
      [Request flow: Azure Front Door](architecture.md#request-flow-azure-front-door). Do not point `<subdomain>` at
      the app. With `azure_front_door` the app answers HTTP 403 to everything except Front Door (only your own profile; `front_door.enabled = false` is rejected in this mode), and the
-     name must later hold the Front Door CNAME. Before the first apply, create only the `asuid` TXT record.
+     name must later hold the Front Door CNAME. Before the first apply, create at most the `asuid` TXT record.
      After the apply has created the Front Door custom domain, create TXT `_dnsauth.<subdomain>` = the
      `custom_domain_validation_token` output, then CNAME `<subdomain>` = the `front_door_endpoint_hostname` output
      (`modules/wordpress-site/outputs.tf:168-171`, `:183-186`, `modules/front-door/README.md:87-97`). An apex domain
@@ -773,12 +779,19 @@ flowchart TD
      environment's domain.
    - With `direct` and a custom domain ending in `.azurewebsites.net`, as in
      [getting started](getting-started.md), there is no binding and no DNS to prepare.
-3. **Add one map entry** in `infra/nonprod/main.tf` and open a pull request.
+3. **Add one map entry** in `infra/nonprod/main.tf` and open a pull request. To defer the binding, set
+   `custom_hostname_binding_enabled = false` in that entry.
 4. **Read the plan.** It must add only the new site's resources. It must not update or replace
    `azurerm_key_vault_access_policy.terraform` on any existing site. If it does, look for a `depends_on` on the
    module call (step 7) or a change of planning identity (step 6).
-5. **Merge,** let CI apply nonprod, and check the site. **STOP:** yes, a merge and an Azure change.
-6. **Repeat in `infra/production/`** in a second pull request. Its plan job plans nonprod, which shows no
+5. **Merge** and let CI apply nonprod. If you deferred the binding, finish it: read the new app's verification ID with
+   the command in item 2, create the `asuid` TXT record, wait until it resolves, then remove
+   `custom_hostname_binding_enabled = false` in a second pull request. Its plan must add only the hostname binding.
+   The module's `custom_domain_verification_id` output has the same value, but the root configuration needs its own
+   `output` block with `sensitive = true` to show it; see the example in
+   [Running a second copy of a site](../modules/wordpress-site/README.md#running-a-second-copy-of-a-site). Then check
+   the site. **STOP:** yes, a merge, an Azure change and a DNS change.
+6. **Repeat items 1 to 5 in `infra/production/`** in its own pull request. Its plan job plans nonprod, which shows no
    changes. After you merge, the production job waits for a reviewer, then plans and applies.
    **STOP:** yes, a merge and a production deployment, which the reviewer must approve.
 7. **Read the production job's plan** in its log. It must meet the same test as item 4. If it does not, hold
@@ -845,7 +858,7 @@ module "wordpress_sites" {
 - **No autoscale setting by default.** `shared-infrastructure` creates one only with `enable_autoscale = true`
   (`modules/shared-infrastructure/variables.tf:50-53`). Keep it off on Basic.
 - **PHP memory.** The module sets `PHP_MEMORY_LIMIT = 256M` on every site and its staging slot, on a dedicated
-  plan as well as a shared one (`modules/app-service/main.tf:91-98`, `:348`, `:586`). The container's default and
+  plan as well as a shared one (`modules/app-service/main.tf:91-98`, `:348`, `:592`). The container's default and
   maximum is 512M
   ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/reference-app-settings#wordpress)). To
   raise it, add `PHP_MEMORY_LIMIT = "512M"` to `app_service.extra_app_settings`, which reaches the slot too.
@@ -1218,7 +1231,7 @@ v4.3.0 adds four opt-ins, all off by default, so a pin bump alone plans no resou
      - Continue only when the plan creates nothing that already exists and destroys or replaces nothing you did not
        intend.
      - The plan must also not create `random_password.db`. A new value would reach Key Vault, while MySQL keeps the
-       old password (`modules/database/main.tf:101-102`).
+       old password (`modules/database/main.tf:107-108`).
   6. **Re-enable the workflow** (`gh workflow enable <workflow>`) and remove the temporary role.
 - **A deleted state container (STOP):** restore it within 30 days. Find its version with
   `az storage container list --account-name sttfstateexample --include-deleted --auth-mode login`. Then run

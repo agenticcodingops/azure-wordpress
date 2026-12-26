@@ -6,9 +6,9 @@ locals {
   # Short environment suffix for naming
   env_suffix = var.environment == "nonprod" ? "np" : "prod"
 
-  # Resource naming following convention
+  # Resource naming following convention. Only the app name carries the discriminator.
   name_prefix = "${var.project_name}-${var.site_name}-${local.env_suffix}"
-
+  app_name    = "app-${var.project_name}-${var.site_name}-${var.name_discriminator == null ? "" : "${var.name_discriminator}-"}${local.env_suffix}"
   # Use provided plan or create new
   # IMPORTANT: use_shared_plan must be explicitly set when using a shared plan
   # to avoid "count depends on unknown value" errors during initial deployment
@@ -195,7 +195,7 @@ resource "azurerm_linux_web_app" "main" {
   # always_on defaults to true at every layer; Checkov cannot resolve the optional()
   # attribute of the site module's app_service object that supplies it.
   #checkov:skip=CKV_AZURE_214:always_on defaults to true through an optional() attribute Checkov cannot resolve
-  name                = "app-${local.name_prefix}"
+  name                = local.app_name
   location            = var.location
   resource_group_name = var.resource_group_name
   service_plan_id     = local.plan_id
@@ -453,6 +453,12 @@ resource "azurerm_linux_web_app" "main" {
       error_message = "database_password_app_setting_enabled = false requires mysql_managed_identity_enabled = true: without the token login the app would have no database credentials."
     }
 
+    # Only with a discriminator, so a caller that sets none sees no new failure. A slot's URL lowers the limit to 40.
+    precondition {
+      condition     = var.name_discriminator == null || length(local.app_name) <= (local.create_staging_slot ? 40 : 60)
+      error_message = "The web app name ${local.app_name} has ${length(local.app_name)} characters, ${length(local.app_name) - (local.create_staging_slot ? 40 : 60)} over Azure's limit of ${local.create_staging_slot ? "40 for an app with a staging slot. Set staging_slot_enabled = false, or shorten" : "60. Shorten"} project_name, site_name or name_discriminator."
+    }
+
     ignore_changes = [
       # Ignore changes made by WordPress admin
       app_settings["WORDPRESS_CONFIG_EXTRA"]
@@ -584,8 +590,8 @@ resource "azurerm_linux_web_app_slot" "staging" {
 
   # Staging-specific settings (WP_HOME/WP_SITEURL are sticky)
   app_settings = merge(local.app_settings, var.extra_app_settings, {
-    "WP_HOME"    = "https://app-${local.name_prefix}-staging.azurewebsites.net"
-    "WP_SITEURL" = "https://app-${local.name_prefix}-staging.azurewebsites.net"
+    "WP_HOME"    = "https://${local.app_name}-staging.azurewebsites.net"
+    "WP_SITEURL" = "https://${local.app_name}-staging.azurewebsites.net"
     "WP_DEBUG"   = "true" # Always debug in staging
   }, var.staging_app_settings_override)
 
