@@ -10,7 +10,7 @@ pull request.
 2. Add the canonical repository as the `upstream` remote.
 3. Install the required tools:
    - Terraform 1.17.2 (the version CI formats and validates with). CI also validates every module on 1.9.8,
-     the version the consumer's CI runs, so a change must validate on both
+     the version the consumer's CI runs, and on 1.6.6, the modules' floor, so a change must validate on all three
    - terraform-docs 0.20.0
    - Checkov 3.4.15
    - Trivy
@@ -46,10 +46,11 @@ done
 
 CI runs the `init` and `validate` loop a second time on the version the consumer's CI runs
 (`TERRAFORM_VERSION_CONSUMER` in the same workflow). Repeat the loop with a binary of that
-version: a change must validate on both. The consumer job also runs `terraform test -test-directory=test-suites`
-for every module after initialization and validation; Cloudflare uses the local fixture
-runner described below. A missing suite fails the job.
-The Terraform 1.17.2 job runs initialization and validation only.
+version: a change must validate on both. Both jobs then run every module's suite with
+`bash scripts/tests/run_module_suite.sh modules/<name>` (set `TERRAFORM` to choose the binary), which uses the
+local fixture runner described below for Cloudflare. A missing suite fails the job.
+A third job runs the same loop on the modules' floor (`TERRAFORM_VERSION_FLOOR`). It runs no suite, because mock
+providers need Terraform 1.7 or newer. Repeat the loop with a binary of that version too.
 
 CI starts without module lock files. If local initialization created `.terraform/`
 directories or module lock files, remove them before checking generated documentation.
@@ -167,14 +168,9 @@ Then run:
 # Use the consumer-version binary, after terraform init -backend=false.
 terraform -chdir=modules/wordpress-site test -test-directory=test-suites -verbose
 
-# Run every committed module suite, as the consumer CI matrix does.
+# Run every committed module suite, as CI does. Repeat with TERRAFORM set to each CI version from 1.7 up.
 for module in modules/*/; do
-  compgen -G "${module}test-suites/*.tftest.hcl" > /dev/null || exit 1
-  if [ "${module%/}" = modules/cloudflare ]; then
-    python3 scripts/tests/run_cloudflare_suite.py || exit 1
-  else
-    terraform -chdir="$module" test -test-directory=test-suites || exit 1
-  fi
+  bash scripts/tests/run_module_suite.sh "${module%/}" || exit 1
 done
 ```
 

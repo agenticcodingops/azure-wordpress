@@ -9,8 +9,8 @@ Part of the project guidance. Section names mentioned here are in [CLAUDE.md](..
 
 Committed plan-only suites live in each module's `test-suites/` directory. Run them with
 Terraform 1.9.8 after `terraform init -backend=false`, for example
-`terraform -chdir=modules/wordpress-site test -test-directory=test-suites`. CI runs these in the consumer-version
-matrix. Except for the Cloudflare suite described below, every provider used by a suite must be mocked, including `azapi` even though
+`terraform -chdir=modules/wordpress-site test -test-directory=test-suites`. CI runs these in both the
+`Validate` and the consumer-version matrices, through `scripts/tests/run_module_suite.sh`. Except for the Cloudflare suite described below, every provider used by a suite must be mocked, including `azapi` even though
 it remains only as a provider requirement. Mocks require Terraform 1.7 or newer; the
 modules' supported CLI floor is unchanged. Keeping fixtures outside the default
 `tests/` directory lets Terraform 1.6 initialize modules without parsing mock syntax. Test execution needs no credentials or

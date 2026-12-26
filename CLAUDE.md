@@ -44,8 +44,9 @@ Reusable Terraform/OpenTofu modules for deploying WordPress on Azure. A consumer
 terraform fmt -recursive -check -diff
 terraform fmt -recursive
 
-# Validate a module (must init first, no backend needed). CI validates on 1.17.2 and on the
-# consumer's 1.9.8 (`TERRAFORM_VERSION_CONSUMER`); a module should pass on both
+# Validate a module (must init first, no backend needed). CI validates on 1.17.2, on the consumer's
+# 1.9.8 (`TERRAFORM_VERSION_CONSUMER`) and on the floor 1.6.6 (`TERRAFORM_VERSION_FLOOR`); a module
+# should pass on all three
 cd modules/<module> && terraform init -backend=false && terraform validate
 
 # Security scan
@@ -72,21 +73,20 @@ set -euo pipefail   # stop at the first failed check
 terraform version | grep -q '^Terraform v1.17.2$' || { echo 'CI formats with Terraform 1.17.2; install that binary'; exit 1; }
 terraform fmt -recursive -check -diff
 
-# validate.yml "Validate" (Terraform 1.17.2) and "Validate on consumer Terraform" (the consumer's
-# version, TERRAFORM_VERSION_CONSUMER in validate.yml): init and validate each module with both.
-# TF_CONSUMER is the path of the second binary. A module must pass on both.
+# validate.yml "Validate" (Terraform 1.17.2), "Validate on consumer Terraform" (the consumer's
+# version, TERRAFORM_VERSION_CONSUMER in validate.yml) and "Validate on floor Terraform"
+# (TERRAFORM_VERSION_FLOOR): init and validate each module with all three, and run the suites with
+# the first two. TF_CONSUMER and TF_FLOOR are the paths of the other two binaries.
 TF_CONSUMER_VERSION=1.9.8
+TF_FLOOR_VERSION=1.6.6
 "${TF_CONSUMER:?set TF_CONSUMER to the path of the consumer-version terraform binary}" version | grep -Fqx "Terraform v${TF_CONSUMER_VERSION}" || { echo "TF_CONSUMER must be Terraform ${TF_CONSUMER_VERSION}"; exit 1; }
-for tf in terraform "$TF_CONSUMER"; do
+"${TF_FLOOR:?set TF_FLOOR to the path of the floor-version terraform binary}" version | grep -Fqx "Terraform v${TF_FLOOR_VERSION}" || { echo "TF_FLOOR must be Terraform ${TF_FLOOR_VERSION}"; exit 1; }
+for tf in terraform "$TF_CONSUMER" "$TF_FLOOR"; do
   for m in modules/wordpress-site modules/shared-infrastructure modules/app-service modules/database modules/storage modules/key-vault modules/networking modules/dns-zones modules/cloudflare modules/front-door modules/monitoring; do
     "$tf" -chdir="$m" init -backend=false && "$tf" -chdir="$m" validate || exit 1
-    if [ "$tf" = "$TF_CONSUMER" ]; then
-      compgen -G "$m/test-suites/*.tftest.hcl" > /dev/null || exit 1
-      if [ "$m" = modules/cloudflare ]; then
-        python3 scripts/tests/run_cloudflare_suite.py --terraform "$tf" || exit 1
-      else
-        "$tf" -chdir="$m" test -test-directory=test-suites || exit 1
-      fi
+    # mock_provider needs Terraform 1.7 or later, so the floor binary runs no suite
+    if [ "$tf" != "$TF_FLOOR" ]; then
+      TERRAFORM="$tf" bash scripts/tests/run_module_suite.sh "$m" || exit 1
     fi
   done
   # leave nothing behind: lock files make terraform-docs resolve providers differently from CI
@@ -236,7 +236,7 @@ Copied word for word from the files in the index above, so they are always loade
 
 ### CI
 
-- Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
+- Keep the three module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
 - Required guards is a required check, so a red Review guard, Scan configuration or Commit Hygiene run blocks the merge button.
 - Keep `if: always()` on the Required guards job: without it a failed need skips the job, and GitHub counts a skipped job as passing.
 - Do not remove the event policy that allows `pull_request_target` while Required guards or `Commit Metadata (pull_request_target)` is a required check, because every merge would be blocked.

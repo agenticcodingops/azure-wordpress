@@ -71,6 +71,25 @@
       "precondition": "The consumer's pinned version, which the second Validate job runs. Move it when the consumer moves, not when a new release appears"
     },
     {
+      "id": "terraform-cli-floor",
+      "locations": [
+        {
+          "file": ".github/workflows/validate.yml",
+          "pattern": "TERRAFORM_VERSION_FLOOR:\\s*[\\\"\\x27]?(?P<value>\\d+\\.\\d+\\.\\d+)"
+        },
+        {
+          "file": "CLAUDE.md",
+          "pattern": "TF_FLOOR_VERSION=(?P<value>\\d+\\.\\d+\\.\\d+)"
+        }
+      ],
+      "source": {
+        "type": "github_releases",
+        "repo": "hashicorp/terraform"
+      },
+      "policy": "minimum",
+      "precondition": "A patch of the lowest line that required_version admits, which the floor Validate job runs. Move it with required_version, not when a new release appears"
+    },
+    {
       "id": "terraform-docs",
       "locations": [
         {
