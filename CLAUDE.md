@@ -237,9 +237,9 @@ Copied word for word from the files in the index above, so they are always loade
 ### CI
 
 - Keep the two module lists in the workflow identical. Move `TERRAFORM_VERSION_CONSUMER` when the consumer moves, not when a new release appears.
-- Required guards is not a required check yet, so a red Review guard, Scan configuration or Required guards does not block the merge button: fix it before merging all the same.
+- Required guards is a required check, so a red Review guard, Scan configuration or Commit Hygiene run blocks the merge button.
 - Keep `if: always()` on the Required guards job: without it a failed need skips the job, and GitHub counts a skipped job as passing.
-- Do not make Required guards a required check before the event policy allows `pull_request_target`, because every merge would be blocked.
+- Do not remove the event policy that allows `pull_request_target` while Required guards or `Commit Metadata (pull_request_target)` is a required check, because every merge would be blocked.
 - Move the `uses:` pin and `scanning-repo-ref` together at v3.1.7: the setup job copies a helper from `scanning-repo-ref`, so a `uses:`-only bump fails it.
 - Do not add a third skip-list source, and keep `skip_check` in the format "Checkov skip_check Format" requires: the job strips spaces and drops duplicates before it passes the list on, but the Checkov action's own handling of a folded block is what has misled before.
 - `validate.yml` triggers **only on pushes and PRs targeting `main`**. A stacked PR (base = another feature branch) runs none of Format/Validate/Checkov/Documentation — only Semgrep and the reusable scan. Verify stacked work locally (below) and retarget to `main` before relying on CI.
@@ -291,10 +291,12 @@ Copied word for word from the files in the index above, so they are always loade
   (only the advisory push run). Never add a step to that workflow that checks out or executes the
   PR head — under `pull_request_target` that is the classic privileged-checkout hole.
 - **The PR check needs an Actions policy.** Since 2026-12-02 GitHub blocks `pull_request_target` in public
-  repositories by default. Until an Actions event policy allows it for this repository, the PR check ends in
-  `startup_failure` with no jobs and posts no check, so nothing in the check list names it. The `Required
-  guards` job in `validate.yml` turns red instead. Do not switch the trigger to `pull_request` to get it
-  running: that would judge a PR with the PR's own copy of the guard.
+  repositories by default. An Actions event policy in this repository, limited to
+  `.github/workflows/commit-hygiene.yml`, allows it (since 2026-12-26). The policy is an allowlist, so it
+  names `push` too: that workflow runs on both events. Without the policy the PR check ends in
+  `startup_failure` with no jobs and posts no check, and the `Required guards` job in `validate.yml` turns
+  red. Do not switch the trigger to `pull_request` to get it running: that would judge a PR with the PR's
+  own copy of the guard.
 - **Each event has its own check name.** The PR check is `Commit Metadata (pull_request_target)` and the
   push run is `Commit Metadata (push)`. Never require the push name: that run judges a branch with the
   branch's own copy. Never add a job-level `if:` either: a skipped job would post the PR check's name as
