@@ -225,3 +225,63 @@ jobs:
         run: |
           STRICT=1 python scripts/validate-scan-config.py scan-config.yaml
           bash hooks/dispatcher.sh validate-scan-config
+
+  # One fail-closed answer for the guards. It is red unless Review guard, Scan configuration and the newest
+  # Commit Hygiene run for this commit all ran and succeeded. `if: always()` matters: without it a failed need
+  # would skip this job, and GitHub counts a skipped job as passing. Like every job here it runs the pull
+  # request's own copy, so a change to this job or to scripts/required_guards.py needs a careful review.
+  # Details: .claude/rules/ci-pipeline.md.
+  required-guards:
+    name: Required guards
+    if: always()
+    needs: [review-guard, scan-config]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the judge
+        run: python3 -m unittest discover -s scripts/tests -p 'test_required_guards.py' -v
+
+      - name: Put each known bug back and require the test to catch it
+        run: python3 -B scripts/tests/mutate_required_guards.py
+
+      - name: Judge the guards
+        shell: bash
+        env:
+          # Event text reaches the script only through env, never via an expression inside run:.
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+          # A pull request is judged by the pull_request_target run, which uses main's copy of the guard.
+          RUN_EVENT: ${{ github.event_name == 'pull_request' && 'pull_request_target' || 'push' }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # On a push, a tag on the same commit has a push run too.
+          RUN_BRANCH: ${{ github.event_name == 'push' && github.ref_name || '' }}
+          POLL_SECONDS: "15"
+          DEADLINE_SECONDS: "900"
+        run: |
+          runs="$RUNNER_TEMP/commit-hygiene-runs.json"
+          rm -f -- "$runs"
+          find_run=(--runs "$runs" --event "$RUN_EVENT" --sha "$HEAD_SHA" --branch "$RUN_BRANCH")
+          url="repos/$REPO/actions/workflows/commit-hygiene.yml/runs?event=$RUN_EVENT&head_sha=$HEAD_SHA&per_page=100"
+          state=absent
+          SECONDS=0
+          while true; do
+            if gh api "$url" > "$runs.new"; then
+              mv -- "$runs.new" "$runs"
+              state=$(python3 scripts/required_guards.py state "${find_run[@]}")
+            else
+              echo "::warning::Could not list the Commit Hygiene runs; trying again until the deadline."
+            fi
+            echo "Commit Hygiene $RUN_EVENT run: $state after ${SECONDS}s"
+            if [ "$state" = completed ] || [ "$SECONDS" -ge "$DEADLINE_SECONDS" ]; then break; fi
+            sleep "$POLL_SECONDS"
+          done
+          python3 scripts/required_guards.py judge "${find_run[@]}" --needs "$NEEDS"
