@@ -242,9 +242,11 @@ copy goes in a subscription of its own, because its resource group name does not
   change the vault name.
 - The host name binding needs a DNS record that proves you own the domain. To create the copy before that record
   exists, set `custom_hostname_binding_enabled = false`, apply, publish the `asuid` TXT record with the value of the
-  `custom_domain_verification_id` output, then set the input back to `true` and apply again.
+  module's `custom_domain_verification_id` output, then set the input back to `true` and apply again. To read the
+  value, your root configuration needs its own `output` block with `sensitive = true`.
 - A tool that reads the site name out of the app name reads a longer name (`shop-b` for site `shop` with
-  discriminator `b`). Site `foo` with discriminator `b` also builds the same names as a site called `foo-b`.
+  discriminator `b`). Site `foo` with discriminator `b` also builds the same names as a site called `foo-b`, and the
+  same storage account name as a site called `foob`.
 
 The full procedure and the length limits are in
 [Running a second copy of a site](../modules/wordpress-site/README.md#running-a-second-copy-of-a-site).

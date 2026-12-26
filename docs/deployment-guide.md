@@ -762,8 +762,10 @@ flowchart TD
      customDomainVerificationId -o tsv` also works.
 
      If you cannot create the record before the first apply, set `custom_hostname_binding_enabled = false` for that
-     apply. Then read the `custom_domain_verification_id` output, create the record, remove the setting and apply
-     again. Without the setting, the first apply fails at the binding: create the record, then run the pipeline
+     apply. Then read the module's `custom_domain_verification_id` output, create the record, remove the setting and
+     apply again. The root configuration needs its own `output` block with `sensitive = true` for that value; see the
+     example in [Running a second copy of a site](../modules/wordpress-site/README.md#running-a-second-copy-of-a-site).
+     Without the setting, the first apply fails at the binding: create the record, then run the pipeline
      again. In production, each run waits for a reviewer.
    - With Front Door, whether a first deploy applies cleanly has not been tested; see
      [Request flow: Azure Front Door](architecture.md#request-flow-azure-front-door). Do not point `<subdomain>` at

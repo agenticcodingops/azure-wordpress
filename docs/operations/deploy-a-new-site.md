@@ -39,7 +39,7 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
    - **Never set or change the discriminator on an existing site.** That **replaces** its web app, MySQL server and
      storage account, and their data is lost.
    - Tools that read the site name out of the app name read a longer name, and site `foo` with discriminator `b`
-     builds the same names as a site called `foo-b`.
+     builds the same names as a site called `foo-b`, and the same storage account name as a site called `foob`.
 
    See [Running a second copy of a site](../../modules/wordpress-site/README.md#running-a-second-copy-of-a-site).
 
@@ -68,7 +68,9 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
      repoint it only after the new site is verified.
      If you cannot create the TXT record before the first apply, turn the binding off first:
      1. Set `custom_hostname_binding_enabled = false` and apply. No host name is bound.
-     2. Read the `custom_domain_verification_id` output and publish it as the TXT record.
+     2. Read the module's `custom_domain_verification_id` output and publish it as the TXT record. The root
+        configuration needs its own `output` block with `sensitive = true`; see the example in
+        [Running a second copy of a site](../../modules/wordpress-site/README.md#running-a-second-copy-of-a-site).
      3. When the record resolves, set `custom_hostname_binding_enabled` back to `true` and apply. This apply creates
         the binding.
    - A `custom_domain` ending in `.azurewebsites.net` needs no DNS.
