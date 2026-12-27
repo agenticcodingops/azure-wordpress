@@ -42,7 +42,7 @@ data "azurerm_client_config" "current" {}
 # Deploy WordPress site
 module "wordpress" {
   # Pin to a specific version tag for stability
-  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
 
   project_name  = var.project_name
   site_name     = var.site_name
@@ -153,25 +153,4 @@ module "wordpress" {
   tags = {
     Owner = "DevOps"
   }
-}
-
-# Outputs
-output "app_service_url" {
-  description = "App Service default hostname"
-  value       = "https://${module.wordpress.app_service_default_hostname}"
-}
-
-output "wordpress_url" {
-  description = "WordPress site URL"
-  value       = module.wordpress.wordpress_url
-}
-
-output "wordpress_admin_url" {
-  description = "WordPress admin URL"
-  value       = module.wordpress.wordpress_admin_url
-}
-
-output "resource_group_name" {
-  description = "Resource group containing site resources"
-  value       = module.wordpress.resource_group_name
 }

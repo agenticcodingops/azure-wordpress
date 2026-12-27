@@ -337,7 +337,7 @@ terraform {
 
 module "wordpress_sites" {
   # A release tag. For an immutable reference, use the tag's commit SHA instead.
-  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
   # ...
 }
 ```
@@ -738,7 +738,7 @@ flowchart TD
      records. That covers `azure_front_door`, `direct`, and `cloudflare` with `cloudflare.enabled` left at its
      default, `false` (`modules/wordpress-site/variables.tf:547`, `modules/wordpress-site/main.tf:199`). It still
      creates the App Service hostname binding, in the same apply (`modules/wordpress-site/main.tf:1093-1095`),
-     unless you set `custom_hostname_binding_enabled = false` (an input that needs a module release after v5.0.0).
+     unless you set `custom_hostname_binding_enabled = false` (an input that needs v5.1.0 or later).
      - Create the TXT record `asuid.<subdomain>` = the app's domain verification ID in every case, for each
        environment's domain, before the first apply, unless you have no verification ID yet (below). It alone passes
        the binding check ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/app-service-web-tutorial-custom-domain)).
@@ -768,9 +768,9 @@ flowchart TD
 
      **If you have no verification ID yet,** because the site's app does not exist, create the record after the first
      apply:
-     - With a module release after v5.0.0, defer the binding: set `custom_hostname_binding_enabled = false` on the
+     - With v5.1.0 or later, defer the binding: set `custom_hostname_binding_enabled = false` on the
        site when you add it in item 3. Item 5 creates the record and turns the binding on.
-     - With v5.0.0, which does not have that input, the first apply in item 5 creates the app and fails at the
+     - With v5.0.0 or earlier, which does not have that input, the first apply in item 5 creates the app and fails at the
        binding. Create the record, then run the pipeline again. In production, each run waits for a reviewer.
    - With Front Door, whether a first deploy applies cleanly has not been tested; see
      [Request flow: Azure Front Door](architecture.md#request-flow-azure-front-door). Do not point `<subdomain>` at
@@ -812,7 +812,7 @@ storage account and network.
 
 ```hcl
 module "shared" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/shared-infrastructure?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/shared-infrastructure?ref=v5.1.0"
 
   project_name    = "example"
   environment     = "nonprod"
@@ -822,7 +822,7 @@ module "shared" {
 
 module "wordpress_sites" {
   for_each = local.sites
-  source   = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.0.0"
+  source   = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
   # ...
 
   app_service = {

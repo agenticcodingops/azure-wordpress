@@ -61,7 +61,7 @@ production value below 90 set there is honoured as given.
 ## App Service audit logs
 
 `app_service_audit_logs_enabled = true` adds `AppServiceAuditLogs` to the App Service diagnostic setting. Off by default;
-the input needs a module release after v5.0.0.
+the input needs v5.1.0 or later.
 
 - **Records:** logins to the publishing endpoints. Microsoft describes the category as "Login activity via FTP and Kudu"
   and lists it as supported for Linux containers ([App Service](https://learn.microsoft.com/azure/app-service/monitor-app-service-reference#resource-logs)). Each row has the user, the client IP address
@@ -91,7 +91,7 @@ only telemetry authenticated with Microsoft Entra ID, and data access with API k
 - **Browser telemetry stops.** The Application Insights JavaScript SDK does not support Entra authentication
   ([unsupported scenarios](https://learn.microsoft.com/azure/azure-monitor/app/azure-ad-authentication#unsupported-scenarios)).
 
-The default, `true`, is the provider's own. The input needs a module release after v5.0.0.
+The default, `true`, is the provider's own. The input needs v5.1.0 or later.
 
 ## Alert Rules
 
@@ -104,7 +104,7 @@ Default alert thresholds:
 
 ```hcl
 module "monitoring" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/monitoring?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/monitoring?ref=v5.1.0"
 
   project_name        = "example"
   site_name           = "examplewp01"

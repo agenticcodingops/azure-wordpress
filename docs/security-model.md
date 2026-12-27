@@ -7,7 +7,7 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md). For the components
 flows and the network layout, see [Architecture](architecture.md). To deploy, start with
 [Getting started](getting-started.md) and the [Deployment guide](deployment-guide.md).
 
-> **Version.** This page describes v5.0.0. Every `file:line` reference is to the same revision of this repository as
+> **Version.** This page describes v5.0.0, plus the audit-log inputs (`app_service_audit_logs_enabled`, `mysql_audit_log_enabled`) and `application_insights_local_authentication_enabled`, which need v5.1.0 or later. Every `file:line` reference is to the same revision of this repository as
 > this page. All were read at commit [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2);
 > a change that moves a cited line updates it here. Where this page could not confirm a fact
 > from the code or from vendor documentation, it says **UNKNOWN**.

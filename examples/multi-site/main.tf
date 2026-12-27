@@ -46,7 +46,7 @@ data "azurerm_client_config" "current" {}
 
 module "shared" {
   # Pin to a specific version tag for stability
-  source = "github.com/agenticcodingops/azure-wordpress//modules/shared-infrastructure?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/shared-infrastructure?ref=v5.1.0"
 
   project_name    = var.project_name
   environment     = var.environment
@@ -64,7 +64,7 @@ module "shared" {
 module "wordpress_sites" {
   for_each = var.sites
   # Pin to a specific version tag for stability
-  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
 
   project_name  = var.project_name
   site_name     = each.key
@@ -132,30 +132,4 @@ module "wordpress_sites" {
   }
 
   tags = var.tags
-}
-
-# ============================================================================
-# OUTPUTS
-# ============================================================================
-
-output "shared_resource_group" {
-  description = "Shared resource group name"
-  value       = module.shared.resource_group_name
-}
-
-output "shared_app_service_plan" {
-  description = "Shared App Service Plan ID"
-  value       = module.shared.app_service_plan_id
-}
-
-output "sites" {
-  description = "Deployed WordPress sites"
-  value = {
-    for site_name, site in module.wordpress_sites : site_name => {
-      wordpress_url  = site.wordpress_url
-      admin_url      = site.wordpress_admin_url
-      resource_group = site.resource_group_name
-      app_service    = site.app_service_default_hostname
-    }
-  }
 }
