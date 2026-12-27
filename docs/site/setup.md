@@ -9,7 +9,7 @@ The repository does not pin versions of Git, Azure CLI, GitHub CLI, or a package
 3. **[PERSON APPROVES]** Sign in to Azure as an administrator and create the remote state account, protected containers, lock, and separate CI identities by running the exact commands in deployment steps 1 and 2 ([state commands](../deployment-guide.md#step-1-create-the-state-store), [identity commands](../deployment-guide.md#step-2-create-the-ci-identities)).
 4. **[PERSON DECIDES]** Register the listed Azure resource providers when the provider is configured with `resource_provider_registrations = "none"`; add `Microsoft.Cdn` when using Front Door ([deployment prerequisites](../deployment-guide.md#prerequisites)).
 5. Lay out `infra/nonprod`, write the pipeline's nonprod plan and apply jobs, and create the `nonprod` GitHub environment by following deployment steps 4 and 5. The pipeline must plan on pull requests and apply from `main` ([root layout](../deployment-guide.md#step-4-lay-out-one-root-configuration-per-environment), [pipeline](../deployment-guide.md#step-5-write-the-pipeline), [getting started step 2](../getting-started.md#step-2-prepare-state-the-ci-identity-and-the-pipeline)).
-6. Create `infra/nonprod/main.tf` and `infra/nonprod/backend.hcl` from the v5.0.0 example, replacing every placeholder and using no real secret in either file ([getting-started configuration](../getting-started.md#the-configuration)).
+6. Create `infra/nonprod/main.tf` and `infra/nonprod/backend.hcl` from the v5.1.0 example, replacing every placeholder and using no real secret in either file ([getting-started configuration](../getting-started.md#the-configuration)).
 7. From that directory, initialize without a backend and create the provider lock file for the four documented platforms ([getting started step 4](../getting-started.md#step-4-lock-the-provider-versions)).
 
    ```bash
@@ -34,4 +34,4 @@ The repository does not pin versions of Git, Azure CLI, GitHub CLI, or a package
    ```
 
 10. **[PERSON DECIDES]** Run every verification in the guide and stop both apps if either host exposes the WordPress installer ([getting started step 8](../getting-started.md#step-8-sign-in-and-check-the-installer-is-closed), [verification commands](../getting-started.md#verify)).
-11. Azure acceptance of this clean-machine sequence is **UNVERIFIED** by the recorded mock test because that test never called Azure and was not rerun at v5.0.0 ([test record](../getting-started.md#how-this-configuration-was-tested)).
+11. Azure acceptance of this clean-machine sequence is **UNVERIFIED** by the recorded mock test because that test never called Azure and was not rerun at v5.0.0 or v5.1.0 ([test record](../getting-started.md#how-this-configuration-was-tested)).

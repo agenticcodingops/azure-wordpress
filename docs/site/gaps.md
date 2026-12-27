@@ -1,6 +1,6 @@
 # Questions the repository cannot answer
 
-- Has the documented v5.0.0 getting-started deployment completed successfully against live Azure, rather than only a mocked provider ([test record](../getting-started.md#how-this-configuration-was-tested))?
+- Has the documented v5.1.0 getting-started deployment completed successfully against live Azure, rather than only a mocked provider ([test record](../getting-started.md#how-this-configuration-was-tested))?
 - Which Azure CLI, GitHub CLI, Git, OpenTofu, and operating-system versions are supported on a clean operator machine ([getting started prerequisites](../getting-started.md#prerequisites))?
 - What are the production uptime, request latency, error rate, recovery time, recovery point, traffic volume, and resource-utilization measurements for deployed sites ([operations alerting](../operations/alerting.md), [backup runbook](../operations/backup-and-restore.md))?
 - How many real production sites or organizations use the modules, and what configurations do they run ([repository README](../../README.md))?

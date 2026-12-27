@@ -52,7 +52,7 @@ Instead, we use:
 
 ```hcl
 module "storage" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/storage?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/storage?ref=v5.1.0"
 
   project_name        = "example"
   site_name           = "examplewp01"

@@ -269,7 +269,7 @@ module "wordpress" {
 ## Audit logs
 
 Two optional logs help to answer who signed in to the server, who connected to the database and who changed a database
-account. Both are off by default, and both need a module release after v5.0.0.
+account. Both are off by default, and both need v5.1.0 or later.
 
 ```hcl
 module "wordpress" {
@@ -337,7 +337,7 @@ only telemetry authenticated with Microsoft Entra ID, and data access with API k
 - **Not verified:** whether the results of `availability_tests` still arrive. Microsoft's page does not mention them.
   Check on a nonprod site first if you alert on them.
 
-The input needs a module release after v5.0.0.
+The input needs v5.1.0 or later.
 
 ## Passwordless database access (managed identity)
 
@@ -723,7 +723,7 @@ module "wordpress" {
 ## Running a second copy of a site
 
 Two optional inputs let you create a second copy of a site next to the first one, for example to rebuild it in
-another subscription and switch traffic later. They need a module release after v5.0.0. If you set neither, planned resources and existing outputs do not
+another subscription and switch traffic later. They need v5.1.0 or later. If you set neither, planned resources and existing outputs do not
 change.
 
 The new output `custom_domain_verification_id` is sensitive. A root output that passes the whole module object

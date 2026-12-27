@@ -93,7 +93,7 @@ resource "random_password" "wp_admin" {
 }
 
 module "wordpress" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
 
   project_name = local.project_name
   site_name    = local.site_name
@@ -248,8 +248,8 @@ is therefore likely to be taken. Choose a distinctive one.
 Leave `name_discriminator` unset on a first deployment. It is for a second copy of a site that already runs. The
 copy goes in a subscription of its own, because its resource group name does not change.
 
-- **It needs a module release after v5.0.0.** The configuration above pins `?ref=v5.0.0`, which has neither
-  `name_discriminator` nor the other input and the output named below.
+- **It needs v5.1.0 or later.** The configuration above pins `?ref=v5.1.0`, which has `name_discriminator`, and
+  the other input and the output named below.
 - With the configuration above, `custom_domain` is the app's own host name, so put the discriminator in it too:
   `app-<project_name>-<site_name>-<name_discriminator>-np.azurewebsites.net`. Otherwise it names the first copy.
 - **Never set or change it on an existing site.** Terraform then **replaces** the web app, the MySQL server and the
@@ -342,7 +342,7 @@ The job sets `ARM_USE_OIDC`, `ARM_USE_AZUREAD`, `ARM_CLIENT_ID`, `ARM_TENANT_ID`
 
 1. The summary reads `Plan: 34 to add, 0 to change, 0 to destroy.` That is the count for this configuration at
    v4.1.1; v4.3.0 adds no resource to a configuration that sets none of its new inputs, and the releases from
-   v4.3.1 to v5.0.0 add none to a `direct` configuration (see
+   v4.3.1 to v5.1.0 add none to a `direct` configuration (see
    [How this configuration was tested](#how-this-configuration-was-tested)).
 2. `module.wordpress.module.key_vault.azurerm_key_vault.main` shows `default_action = "Allow"` under
    `network_acls`.
@@ -452,7 +452,7 @@ planned as `Allow` and the storage rule as `Deny`. Without the Key Vault input b
 input keeps the default, so it does not change the plan. A mocked plan proves that the configuration is valid and shows what it creates. It
 does not prove that Azure accepts it: it never calls Azure. It has not been re-run at v4.3.0; that release's four
 opt-ins are off by default and add no resource until you turn one on
-([4.1.1 to 4.3.0](upgrading/v4.1.1-to-v4.3.0.md)), so the count is expected to stay 34. Nor has it been re-run at v5.0.0;
+([4.1.1 to 4.3.0](upgrading/v4.1.1-to-v4.3.0.md)), so the count is expected to stay 34. Nor has it been re-run at v5.0.0 or v5.1.0;
 the releases since v4.3.0 add no resource to a `direct` configuration ([upgrade index](upgrading/README.md)).
 
 ## Rollback

@@ -10,7 +10,7 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
 ## Prerequisites
 
 - A working root configuration per environment, with the pipeline from deployment guide steps 1 to 5, and the module
-  source pinned with `?ref=v5.0.0` (or the release you run).
+  source pinned with `?ref=v5.1.0` (or the release you run).
 - No `depends_on` on the `wordpress-site` module call, and `deployer_object_id`/`deployer_tenant_id` set if plan
   and apply run as different identities ([deployment guide steps 6 and 7](../deployment-guide.md#step-6-decide-whether-to-set-the-deployer-id-inputs)).
   Both are read from `modules/wordpress-site/main.tf`.
@@ -30,8 +30,8 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
    | Key Vault | `kv-<site_name, hyphens removed, cut to 14 characters>-<np\|prod><key_vault_name_suffix>` |
    | Storage account | `sttr<site_name, hyphens removed, cut to 12 characters>[<name_discriminator>]<np\|prod>` |
 
-   The part in square brackets is there only when you set `name_discriminator`, which needs a module release after
-   v5.0.0. Leave it unset for a new site. It is for a second copy of a site that already runs. The copy goes in a subscription of its own, because its resource
+   The part in square brackets is there only when you set `name_discriminator`, which needs v5.1.0 or
+   later. Leave it unset for a new site. It is for a second copy of a site that already runs. The copy goes in a subscription of its own, because its resource
    group name does not change.
 
    - A second copy of the same site must also set its own `key_vault_name_suffix`, because the discriminator does
@@ -69,10 +69,10 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
      If the domain already serves a live site, create only the TXT record now and leave its CNAME or A record alone:
      repoint it only after the new site is verified.
    - **No verification ID yet.** Create no `asuid` record now, and choose one of these:
-     - Defer the binding. This needs a module release after v5.0.0, which does not have the input. Set
+     - Defer the binding. This needs v5.1.0 or later. Set
        `custom_hostname_binding_enabled = false` on the site when you add it in step 4. Step 6 creates the record and
        turns the binding on.
-     - With v5.0.0, let the first apply in step 6 create the app and fail at the binding. Then create the record and
+     - With v5.0.0 or earlier, let the first apply in step 6 create the app and fail at the binding. Then create the record and
        run the pipeline again.
    - A `custom_domain` ending in `.azurewebsites.net` needs no DNS.
    - `direct` with your own domain also needs a certificate. The module binds the host name without one, so HTTPS on

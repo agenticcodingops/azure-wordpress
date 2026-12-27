@@ -32,7 +32,7 @@ This module configures Cloudflare as the DNS provider and optionally as the CDN/
 
 ```hcl
 module "cloudflare" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/cloudflare?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/cloudflare?ref=v5.1.0"
 
   domain       = "example.com"
   cdn_provider = "cloudflare"

@@ -64,7 +64,7 @@ Burstable SKUs use CPU credits that deplete under sustained WordPress load:
 
 ```hcl
 module "database" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/database?ref=v5.0.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/database?ref=v5.1.0"
 
   project_name        = "example"
   site_name           = "examplewp01"
@@ -134,8 +134,8 @@ not restart, but a new `long_query_time` applies to new connections only.
 ## Audit log
 
 Off by default. `audit_log_enabled = true` manages two server parameters: `audit_log_events` (from the input of the
-same name) and `audit_log_enabled = ON`. The events are set before the log is turned on. The input needs a module
-release after v5.0.0.
+same name) and `audit_log_enabled = ON`. The events are set before the log is turned on. The input needs v5.1.0 or
+later.
 
 | Event | What it records ([Microsoft](https://learn.microsoft.com/azure/mysql/flexible-server/concepts-audit-logs)) | Statement text |
 |---|---|---|

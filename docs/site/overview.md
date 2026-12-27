@@ -2,21 +2,21 @@
 
 ## Status
 
-Release 5.0.0 is the version in [`.release-please-manifest.json`](../../.release-please-manifest.json). A consumer calls `modules/wordpress-site` once per site. With the variable defaults, that call creates a Linux WordPress web app on a P1v3 plan, a staging slot, a MySQL Flexible Server on a delegated subnet, a storage account, Key Vault, a virtual network and private DNS zone, Application Insights, a Log Analytics workspace, and diagnostic settings for the web app and MySQL. It does not create a CDN, an alert rule, or an availability test.
+Release 5.1.0 is the version in [`.release-please-manifest.json`](../../.release-please-manifest.json). A consumer calls `modules/wordpress-site` once per site. With the variable defaults, that call creates a Linux WordPress web app on a P1v3 plan, a staging slot, a MySQL Flexible Server on a delegated subnet, a storage account, Key Vault, a virtual network and private DNS zone, Application Insights, a Log Analytics workspace, and diagnostic settings for the web app and MySQL. It does not create a CDN, an alert rule, or an availability test.
 
 ## Install
 
 There is no single installer. Getting started documents the module source a newcomer pins, and the first command they run from `infra/nonprod` after writing that configuration ([the configuration](../getting-started.md#the-configuration), [step 4](../getting-started.md#step-4-lock-the-provider-versions)):
 
 ```hcl
-source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.0.0"
+source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
 ```
 
 ```bash
 terraform init -backend=false
 ```
 
-The `5.0.0` pin matches [`.release-please-manifest.json`](../../.release-please-manifest.json).
+The `5.1.0` pin matches [`.release-please-manifest.json`](../../.release-please-manifest.json).
 
 ## Lifecycle coverage
 
