@@ -128,7 +128,7 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
       ```
 
       The module's `custom_domain_verification_id` output has the same value. To read it there, the root
-      configuration needs its own `output` block with `sensitive = true`; see the example in
+      configuration needs its own `output` block; see the example in
       [Running a second copy of a site](../../modules/wordpress-site/README.md#running-a-second-copy-of-a-site).
    2. Publish it as the `asuid` TXT record from step 2, and wait until the record resolves.
    3. Remove `custom_hostname_binding_enabled = false` in a second pull request. Its plan must add only the hostname

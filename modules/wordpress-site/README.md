@@ -726,9 +726,9 @@ Two optional inputs let you create a second copy of a site next to the first one
 another subscription and switch traffic later. They need v5.1.0 or later. If you set neither, planned resources and existing outputs do not
 change.
 
-The new output `custom_domain_verification_id` is sensitive. A root output that passes the whole module object
-through (`value = module.wordpress`) therefore fails the plan with "Output refers to sensitive values", also when you
-set neither input. Set `sensitive = true` on that output, or list the outputs you want instead.
+The new output `custom_domain_verification_id` is not sensitive, because its value is published in a public DNS TXT
+record. A root output that passes the whole module object through (`value = module.wordpress`) still plans, and
+it now shows the value in that root's plan output.
 
 | Input | Default | Effect |
 |---|---|---|
@@ -750,8 +750,7 @@ module "wordpress_copy" {
 }
 
 output "asuid_txt_value" {
-  value     = module.wordpress_copy.custom_domain_verification_id
-  sensitive = true
+  value = module.wordpress_copy.custom_domain_verification_id
 }
 ```
 
@@ -795,8 +794,7 @@ hyphens, so it also matches the one of a site called `foob`. Do not use such nam
    `custom_domain`, which is still the first copy. A `url` with the copy's default host name does not solve this.
    WordPress redirects it to `custom_domain` and the test follows, and with Cloudflare or Front Door the app refuses
    direct requests.
-2. Read the verification ID: `terraform output -raw asuid_txt_value`. The output is sensitive, so Terraform hides it
-   in a plan. Without the output, `az webapp show --ids <app_service_id output> --query customDomainVerificationId
+2. Read the verification ID: `terraform output -raw asuid_txt_value`. Without the output, `az webapp show --ids <app_service_id output> --query customDomainVerificationId
    -o tsv` prints the same value.
 3. Publish it as the TXT record `asuid.<subdomain>` (`asuid` for an apex domain). Leave the CNAME or A record alone:
    it still sends visitors to the first copy. If the first copy already has an `asuid` record with another value,

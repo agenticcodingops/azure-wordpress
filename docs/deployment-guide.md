@@ -792,7 +792,7 @@ flowchart TD
    the command in item 2, create the `asuid` TXT record, wait until it resolves, then remove
    `custom_hostname_binding_enabled = false` in a second pull request. Its plan must add only the hostname binding.
    The module's `custom_domain_verification_id` output has the same value, but the root configuration needs its own
-   `output` block with `sensitive = true` to show it; see the example in
+   `output` block to show it; see the example in
    [Running a second copy of a site](../modules/wordpress-site/README.md#running-a-second-copy-of-a-site). Then check
    the site. **STOP:** yes, a merge, an Azure change and a DNS change.
 6. **Repeat items 1 to 5 in `infra/production/`** in its own pull request. Its plan job plans nonprod, which shows no

@@ -260,7 +260,7 @@ copy goes in a subscription of its own, because its resource group name does not
   configuration above needs none. To create the copy before that record exists, set
   `custom_hostname_binding_enabled = false`, apply, publish the `asuid` TXT record with the value of the module's
   `custom_domain_verification_id` output, then set the input back to `true` and apply again. To read the value, your
-  root configuration needs its own `output` block with `sensitive = true`.
+  root configuration needs its own `output` block.
 - A tool that reads the site name out of the app name reads a longer name (`shop-b` for site `shop` with
   discriminator `b`). Site `foo` with discriminator `b` also builds the same names as a site called `foo-b`, and the
   same storage account name as a site called `foob`.
