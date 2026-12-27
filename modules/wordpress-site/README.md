@@ -567,8 +567,9 @@ The module automatically handles these -- do NOT duplicate them in `extra_app_se
 | `MICROSOFT_AZURE_ACCOUNT_KEY` | Key Vault reference | Same as production | No |
 
 From stage 2 of the opt-in passwordless database path, the production app logs in with a token while the slot keeps
-its password login, so `DATABASE_USERNAME` and `DATABASE_PASSWORD` become sticky. See
-[Passwordless database access](#passwordless-database-access-managed-identity).
+its password login, so `DATABASE_USERNAME` and `DATABASE_PASSWORD` become sticky. Stage 3 removes
+`DATABASE_PASSWORD` from the production app only: the slot keeps it, and the `db-password` secret stays in Key Vault.
+See [Passwordless database access](#passwordless-database-access-managed-identity).
 
 The `MICROSOFT_AZURE_*` settings exist only while `app_service_storage_plugin_app_settings_enabled` is `true` (the
 default). `staging_app_settings_override` is merged last, so an entry in it replaces the staging value shown here.
@@ -580,7 +581,10 @@ access automatically, so `@Microsoft.KeyVault(SecretUri=...)` references resolve
 
 To grant the site access to resources this module does **not** own (your own Key Vault,
 a storage account, a Service Bus namespace), use the exported principal IDs directly
-rather than re-reading the app with a `data "azurerm_linux_web_app"` block:
+rather than re-reading the app with a `data "azurerm_linux_web_app"` block.
+
+The two Key Vault examples below work on a vault that uses access policies; on a vault that uses Azure role-based
+access control (RBAC), assign each identity the **Key Vault Secrets User** role on the vault instead.
 
 ```hcl
 resource "azurerm_key_vault_access_policy" "shared" {

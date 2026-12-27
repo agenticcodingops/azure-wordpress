@@ -63,7 +63,8 @@ module "wordpress" {
   tenant_id    = data.azurerm_client_config.current.tenant_id
 
   # No CDN and no domain of your own: the site uses the address that Azure gives the web app.
-  # For evaluation only.
+  # For evaluation only. The address must match the name the module gives the web app, which
+  # ends in "np" for nonprod and "prod" for production.
   cdn_provider  = "direct"
   custom_domain = "app-${local.project_name}-${local.site_name}-np.azurewebsites.net"
 
