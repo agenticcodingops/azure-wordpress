@@ -528,6 +528,91 @@ identity, so the slot's principal ID changes.
 The `staging_slot_enabled` output says, at plan time, whether the slot exists. `staging_slot_hostname` and
 `staging_slot_principal_id` are `null` when it does not; do not drive a `count` from either of them.
 
+### Configuring the staging slot
+
+```hcl
+app_service = {
+  sku_name = "P1v3"  # Must be Standard or Premium for slot support
+
+  # Add custom app settings (merged with built-in WordPress settings)
+  extra_app_settings = {
+    "WP_ENVIRONMENT_TYPE" = "production"
+  }
+
+  # Mark settings as sticky (slot-specific, not swapped)
+  extra_sticky_app_setting_names = ["WP_ENVIRONMENT_TYPE"]
+
+  # Override settings on the staging slot
+  staging_app_settings_override = {
+    "WP_ENVIRONMENT_TYPE" = "staging"
+  }
+
+  # Do not keep the slot always loaded (the default)
+  staging_always_on = false
+}
+```
+
+### Settings the module gives the slot
+
+The module automatically handles these -- do NOT duplicate them in `extra_app_settings`:
+
+| Setting | Production Value | Staging Value | Sticky? |
+|---------|-----------------|---------------|---------|
+| `WP_HOME` | `https://{custom_domain}` | `https://app-{name}-staging.azurewebsites.net` | Yes |
+| `WP_SITEURL` | `https://{custom_domain}` | `https://app-{name}-staging.azurewebsites.net` | Yes |
+| `WP_DEBUG` | `true` in nonprod, `false` in production | `true` | Yes |
+| `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USERNAME` | Plain values | Same as production | No |
+| `DATABASE_PASSWORD` | Key Vault reference | Same as production | No |
+| `MICROSOFT_AZURE_ACCOUNT_NAME`, `MICROSOFT_AZURE_CONTAINER` | Plain values | Same as production | No |
+| `MICROSOFT_AZURE_ACCOUNT_KEY` | Key Vault reference | Same as production | No |
+
+From stage 2 of the opt-in passwordless database path, the production app logs in with a token while the slot keeps
+its password login, so `DATABASE_USERNAME` and `DATABASE_PASSWORD` become sticky. Stage 3 removes
+`DATABASE_PASSWORD` from the production app only: the slot keeps it, and the `db-password` secret stays in Key Vault.
+See [Passwordless database access](#passwordless-database-access-managed-identity).
+
+The `MICROSOFT_AZURE_*` settings exist only while `app_service_storage_plugin_app_settings_enabled` is `true` (the
+default). `staging_app_settings_override` is merged last, so an entry in it replaces the staging value shown here.
+
+### Giving the site access to your own resources
+
+Both production and staging slot managed identities are granted Key Vault `Get`/`List`
+access automatically, so `@Microsoft.KeyVault(SecretUri=...)` references resolve on both slots.
+
+To grant the site access to resources this module does **not** own (your own Key Vault,
+a storage account, a Service Bus namespace), use the exported principal IDs directly
+rather than re-reading the app with a `data "azurerm_linux_web_app"` block.
+
+The two Key Vault examples below work on a vault that uses access policies; on a vault that uses Azure role-based
+access control (RBAC), assign each identity the **Key Vault Secrets User** role on the vault instead.
+
+```hcl
+resource "azurerm_key_vault_access_policy" "shared" {
+  key_vault_id       = azurerm_key_vault.shared.id
+  tenant_id          = data.azurerm_client_config.current.tenant_id
+  object_id          = module.wordpress.app_service_principal_id
+  secret_permissions = ["Get", "List"]
+}
+```
+
+`staging_slot_principal_id` is exported the same way, but do **not** drive `count` from it.
+It is `null` when the site has no slot, yet when the site has one it is *unknown* until the
+slot is created, and Terraform rejects any plan whose `count` is unknown. Use the
+`staging_slot_enabled` output instead. It is known at plan time, and it accounts for the SKU
+(`shared_plan_sku` on a shared plan) and for `app_service.staging_slot_enabled = false`:
+
+```hcl
+resource "azurerm_key_vault_access_policy" "shared_staging" {
+  # Known at plan time, and true only when the module creates the slot.
+  count = module.wordpress.staging_slot_enabled ? 1 : 0
+
+  key_vault_id       = azurerm_key_vault.shared.id
+  tenant_id          = data.azurerm_client_config.current.tenant_id
+  object_id          = module.wordpress.staging_slot_principal_id
+  secret_permissions = ["Get", "List"]
+}
+```
+
 ## Backup & Recovery
 
 Three mechanisms cover a site, and only the first covers the database:
