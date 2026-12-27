@@ -5,196 +5,197 @@
 [![Semgrep](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/semgrep.yml/badge.svg?branch=main)](https://github.com/agenticcodingops/azure-wordpress/actions/workflows/semgrep.yml?query=branch%3Amain)
 [![Latest release](https://img.shields.io/github/v/release/agenticcodingops/azure-wordpress?sort=semver)](https://github.com/agenticcodingops/azure-wordpress/releases/latest)
 
-Deploy production-ready WordPress sites on Azure, behind Cloudflare or Azure Front Door, using Terraform/OpenTofu.
+Terraform modules (reusable infrastructure code) that run WordPress on Microsoft Azure. You write one block of settings
+per site, called a module call, and Terraform creates the web app, a MySQL database with no public address, a vault for
+the secrets, storage, networking and monitoring.
 
-> **Secure configuration for production.** Several defaults favour a working first deploy over a locked-down one.
-> Each is documented, and none is changed for you. Before a site goes live, review at least:
->
-> - **Origin access.** `cdn_provider` defaults to `"direct"`, which admits every address. Set it to `"cloudflare"`
->   or `"azure_front_door"`. Cloudflare's address ranges are shared by every Cloudflare account; to bind the origin
->   to your zone, add a Cloudflare request-header transform rule and set `app_service.cdn_origin_header_name` and
->   `cdn_origin_header_values`
->   ([The default `cdn_provider` admits everyone](docs/security-model.md#the-default-cdn_provider-admits-everyone),
->   [Binding the origin to one CDN account](docs/security-model.md#binding-the-origin-to-one-cdn-account)).
-> - **SCM (Kudu).** The app's and the slot's SCM endpoints admit all addresses by default. Add your addresses to
->   `app_service_scm_ip_restrictions` and set `app_service_scm_ip_restriction_default_action = "Deny"`
->   ([SCM is open by default](docs/security-model.md#scm-is-open-by-default)).
-> - **Publishing credentials.** FTP and Web Deploy basic authentication are on by default; turn them off if your
->   deployment does not need them ([SCM plane](docs/security-model.md#scm-plane)).
-> - **MySQL transport.** `require_secure_transport` is `OFF` unless you set `mysql_require_secure_transport = true`
->   ([MySQL connections do not require TLS](docs/security-model.md#mysql-connections-do-not-require-tls)).
-> - **Custom-domain certificate.** With `cdn_provider = "direct"` and a custom domain of your own, the module binds
->   the host name without a certificate; bind one yourself
->   ([A certificate for the custom domain](docs/security-model.md#a-certificate-for-the-custom-domain)).
-> - **Terraform state.** State holds the generated secrets in plain text; protect it as you would the secrets
->   ([Terraform state holds generated secrets](docs/security-model.md#terraform-state-holds-generated-secrets)).
->
-> The [security model](docs/security-model.md#at-a-glance) lists every control, its default and whether you must act.
+<img src="docs/assets/how-it-works.svg" width="520" alt="You write one module call in main.tf. Terraform then creates these in Azure: a web app that runs WordPress in a Linux container, on its own App Service plan; a staging slot, a second app for testing that shares the database; a MySQL database on a private subnet with no public address; a Key Vault that holds the database password and other secrets; a storage account with one container, closed to public access; monitoring with Application Insights and Log Analytics; and a virtual network, through which the web app reaches the database. By default visitors reach the web app directly, with no CDN, and it is open to every address. You can add Cloudflare or Azure Front Door. The module's alerts and availability tests are off by default.">
 
-## Documentation
-
-The [`docs/`](docs/README.md) directory is the documentation home:
-
-- [Getting started](docs/getting-started.md)
-- [Deployment guide](docs/deployment-guide.md)
-- [Cost guide](docs/cost.md)
-- [Architecture](docs/architecture.md)
-- [Security model](docs/security-model.md)
-- [Upgrading](docs/upgrading/README.md)
-- [Operations](docs/operations/README.md)
-- [Patterns](docs/patterns/)
-- [Architecture decision records](docs/adr/README.md)
-- [Site facts](docs/site/facts.md)
-
-## Features
-
-- **Azure App Service** (Linux) with managed WordPress container
-- **Staging Deployment Slots** with configurable app settings and always-on control
-- **Azure MySQL Flexible Server** on a delegated subnet with private DNS (no public endpoint)
-- **Backup & Recovery** -- configurable PITR retention (1-35 days), geo-redundant backup, storage auto-grow
-- **Storage account** with a private uploads container, also the target for the optional scheduled App Service backup.
-  Media stays on the app's `/home` storage by default (no Azure Files latency)
-- **Blob Protection** -- versioning, soft-delete retention, additional containers (e.g., wp-backups)
-- **Storage Lifecycle Management** -- auto-tier to Cool, version/snapshot cleanup on schedule
-- **Cloudflare CDN** with DNS management and SSL (cost-optimized)
-- **Azure Front Door** alternative with WAF (enterprise option)
-- **Key Vault** for secrets management with managed identity (production + staging slots)
-- **Application Insights** for monitoring and alerting
-- **Shared App Service Plans** for multi-site cost optimization
-
-## Architecture
-
-One call to `modules/wordpress-site` deploys one site:
-
-- **Edge.** `cdn_provider` chooses Cloudflare (`cloudflare`), Azure Front Door (`azure_front_door`) or no CDN
-  (`direct`, the default). Only one is created. Cloudflare records and rules also need `cloudflare.enabled = true`.
-  With a CDN, the main site denies traffic that matches no rule. With Cloudflare it allows Cloudflare's address
-  ranges, which every Cloudflare account shares, so they admit Cloudflare and not only your zone, and Azure's
-  `168.63.129.16` address. Optionally set `app_service.cdn_origin_header_name` and the sensitive top-level
-  `cdn_origin_header_values` to require a zone-specific header on every Cloudflare address rule for both the app
-  and its staging slot. With Front Door, the composition creates the profile first and passes its
-  `resource_guid` (the Front Door ID) to the App Service module. The web app and its staging slot each own their
-  complete restriction list from creation: allow `168.63.129.16`, allow the `AzureFrontDoor.Backend` service tag only
-  when the `X-Azure-FDID` header carries your profile's ID, and deny everything else. No second resource patches
-  either list. `front_door.enabled = false` with `cdn_provider = "azure_front_door"` fails a precondition rather
-  than admitting every Front Door profile. See
-  [Request flow: Azure Front Door](docs/architecture.md#request-flow-azure-front-door) and the
-  [security model](docs/security-model.md#origin-restricted-to-the-cdn); a deployment upgrading from v4.3.4 or
-  earlier should read the [Front Door origin restriction migration](docs/upgrading/front-door-origin-restrictions.md).
-  With `cloudflare` or `direct`, the slot has the main site's rules. The SCM (Kudu) endpoints of the web app and the slot have
-  their own rules and allow all addresses by default; see [Network](docs/architecture.md#network).
-- **Web tier.** A Linux web app runs the Microsoft WordPress container, with a staging slot on S\* and P\* SKUs.
-  Several sites can share one App Service plan.
-- **Database.** MySQL Flexible Server runs on a delegated subnet and is found through a private DNS zone. It has
-  no public endpoint. No module in this repository creates a private endpoint.
-- **Secrets.** Key Vault holds the database password, the storage key and the Application Insights connection
-  string. The web app reads them through Key Vault references, as its managed identity.
-- **Media.** By default WordPress writes uploads to the web app's persistent `/home` storage, not to Blob Storage.
-  They move to Blob Storage only after you install a Blob offload plugin (such as Microsoft Azure Storage for
-  WordPress) yourself and make it the default upload target; the module installs none. If you do, the plugin
-  points media URLs at the blob endpoint, so browsers fetch media from Azure directly, not through the CDN.
-  The storage firewall defaults to `Deny` (which also suits the optional scheduled backup, since the app subnet is
-  allow-listed), and setting `Allow` is not enough on its own: the account also
-  disallows anonymous blob access and the uploads container is private, so an unsigned media URL
-  still fails. See [Media](docs/architecture.md#media).
-- **Monitoring.** The site module creates Log Analytics, Application Insights, diagnostic settings and alerts
-  itself. It does not use the standalone `monitoring` module.
-
-**[docs/architecture.md](docs/architecture.md)** has the diagrams and the code references for each of these:
-
-- [Container view](docs/architecture.md#container-view)
-- [Deployment order](docs/architecture.md#deployment-order), and why Application Insights is created before App Service
-- Request flows for [Cloudflare](docs/architecture.md#request-flow-cloudflare) and
-  [Azure Front Door](docs/architecture.md#request-flow-azure-front-door)
-- [Media](docs/architecture.md#media), [Secrets](docs/architecture.md#secrets),
-  [Network](docs/architecture.md#network) and [Monitoring](docs/architecture.md#monitoring)
-
-The [architecture decision record index](docs/adr/README.md) explains the design choices behind the module.
+> [!WARNING]
+> **The defaults are not ready for production.** They favour a first deployment that works over a locked-down one. By
+> default the web app and its deployment endpoint (called SCM or Kudu) accept traffic from every address, and no CDN (a
+> network that sits between visitors and the site) is in front. Work through
+> [Before you go live](#before-you-go-live) before you use a site for real.
 
 ## Quick Start
 
+Check a complete configuration on your own machine. You need no Azure account for this, and it creates nothing in Azure.
+
 ### Prerequisites
 
-- [Terraform](https://www.terraform.io/downloads.html) >= 1.6.0 or [OpenTofu](https://opentofu.org/)
-- Azure CLI with active subscription
-- Cloudflare account with domain
+- Git
+- [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.6.0
 
-### Basic Usage
+To deploy, you also need Azure subscriptions, remote state (a shared, protected place for Terraform's records) and a
+pipeline (an automated job that runs Terraform). [Getting started](docs/getting-started.md#prerequisites) lists them.
+You need a Cloudflare account only if you choose Cloudflare.
+
+### 1. Copy this into `main.tf` in an empty folder
+
+Change `site_name` to a name of your own. Keep the three `WORDPRESS_ADMIN_*` settings: without them, WordPress shows its
+installer to the public, and whoever completes it first becomes the administrator.
 
 ```hcl
-module "wordpress_site" {
-  # Pin to a release version for stability - see Releases page for latest
+provider "azurerm" {
+  resource_provider_registrations = "legacy"
+  features {}
+}
+
+data "azurerm_client_config" "current" {}
+
+locals {
+  project_name = "example"
+  site_name    = "examplewp01" # change me: Azure needs some names built from it to be unique
+}
+
+resource "random_password" "wp_admin" {
+  length  = 40
+  special = false
+}
+
+module "wordpress" {
   source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
 
-  project_name  = "myproject"
-  site_name     = "examplewp01" # change me: Key Vault and storage names derive from this and must be globally unique
-  environment   = "nonprod"
-  location      = "eastus"
-  tenant_id     = data.azurerm_client_config.current.tenant_id
-  custom_domain = "blog.example.com"
+  project_name = local.project_name
+  site_name    = local.site_name
+  environment  = "nonprod"
+  location     = "eastus"
+  tenant_id    = data.azurerm_client_config.current.tenant_id
 
-  cdn_provider = "cloudflare"
-  cloudflare = {
-    enabled   = true
-    domain    = "example.com"
-    subdomain = "blog"
-  }
+  # No CDN and no domain of your own: the site uses the address that Azure gives the web app.
+  # For evaluation only.
+  cdn_provider  = "direct"
+  custom_domain = "app-${local.project_name}-${local.site_name}-np.azurewebsites.net"
 
-  # Key Vault and Storage deny public data-plane access by default.
-  # Terraform writes the vault's secrets itself and is not a trusted Azure service,
-  # so from a hosted CI runner the first apply fails with a Key Vault 403 unless
-  # the vault is reachable. On a runner with a fixed egress IP, use
-  # key_vault_network_acls_ip_rules = ["<runner IP>"] instead.
+  # Opens the vault's firewall to every network, so that a pipeline on a hosted runner can
+  # write the secrets. See "Before you go live" for the tighter option.
   key_vault_public_network_access_enabled = true
-  # The storage firewall defaults to "Deny", which suits the default setup: uploads stay
-  # on the app's /home storage, and a scheduled backup, if you turn it on, uses the app
-  # subnet. Only if you install a Blob offload plugin that points media URLs at the blob
-  # endpoint do visitors' browsers meet the firewall and get 403, and "Allow" removes
-  # that gate. It is not enough on its own: the account disallows anonymous blob access
-  # and the uploads container is private, so an unsigned media URL still fails
-  # (docs/architecture.md#media). Test an uploaded file in a signed-out browser before
-  # you rely on it.
-  # storage_network_rules_default_action = "Allow"
 
-  # Backup container for UpdraftPlus (v1.1.0+)
-  storage = {
-    additional_containers = {
-      "wp-backups" = { access_type = "private" }
-    }
-  }
+  # For a new server only: see the MySQL note below.
+  database = { mysql_version = "8.4" }
 
-  # Staging slot settings (v1.1.0+)
   app_service = {
-    extra_app_settings             = { "WP_ENVIRONMENT_TYPE" = "production" }
-    extra_sticky_app_setting_names = ["WP_ENVIRONMENT_TYPE"]
-    staging_app_settings_override  = { "WP_ENVIRONMENT_TYPE" = "staging" }
-  }
+    sku_name = "S1"
 
-  # MySQL 8.4 for a new server: 8.0 leaves standard support on 2027-01-31. On an existing
-  # 8.0 server this plans an in-place upgrade that cannot be undone:
-  # docs/operations/mysql-major-version-upgrade.md
-  database = {
-    mysql_version = "8.4"
+    # Keep these three: they stop a stranger from completing the WordPress installer.
+    extra_app_settings = {
+      WORDPRESS_ADMIN_USER     = "wpadmin"
+      WORDPRESS_ADMIN_EMAIL    = "admin@example.com"
+      WORDPRESS_ADMIN_PASSWORD = random_password.wp_admin.result
+    }
   }
 }
 ```
 
 > **MySQL version:** `mysql_version = "8.4"` is for a **new** server. On an existing 8.0 server it plans an
-> in-place upgrade that cannot be undone. Read the [MySQL major-version upgrade runbook](docs/operations/mysql-major-version-upgrade.md) first.
+> in-place upgrade that cannot be undone. Read the
+> [MySQL major-version upgrade runbook](docs/operations/mysql-major-version-upgrade.md) first.
 
-> **Version pinning:** Always use `?ref=v<VERSION>` to pin to a specific release. Check the [Releases](https://github.com/agenticcodingops/azure-wordpress/releases) page for the latest version. See [Versioning](#versioning) for upgrade guidance.
+### 2. Check it
 
-See [examples/](examples/) for complete configurations.
+```bash
+terraform init
+terraform validate
+```
 
-- **First deployment:** [docs/getting-started.md](docs/getting-started.md) is the smallest configuration that
-  applies from CI, with no CDN and no DNS, and explains the two network inputs above.
-- **Production pattern:** [docs/deployment-guide.md](docs/deployment-guide.md) covers remote state, OIDC from CI,
-  provider pins, locks, staging slots, shared plans, and adding and removing sites.
-- **Cost:** [docs/cost.md](docs/cost.md) has the dated price table.
-- **Azure Verified Modules:** [docs/avm-adoption-assessment.md](docs/avm-adoption-assessment.md) assesses, module by
-  module, what adopting one would take; its claims are sourced in an evidence ledger.
-- **Operations:** [docs/operations/](docs/operations/README.md) has the runbooks: deploy a site, upgrade the module, rotate
-  secrets, back up and restore, choose an image tag, alerting, a MySQL major-version upgrade, and troubleshooting.
+Expect `Success! The configuration is valid`. You may also see a warning about a relative DNS record name. It comes from
+the Cloudflare module, which this configuration does not use.
+
+### 3. Deploy it
+
+Do not run `terraform apply` in this folder. Terraform would keep its state, a record of everything it created, in a
+local file with the site's passwords in plain text. Follow [getting started](docs/getting-started.md) instead. It adds
+remote state, a plan that you review, and a check that the WordPress installer is closed. Azure charges for what a
+deployment creates: see the [cost guide](docs/cost.md).
+
+## Features
+
+One call creates:
+
+| Part | What you get |
+| --- | --- |
+| Web app | Azure App Service on Linux, running Microsoft's WordPress container |
+| App Service plan | The servers that the web app runs on: size `P1v3` unless you choose another, scaling between 1 and 5 instances |
+| Staging slot | A second app with its own address, for testing changes. It shares the site's database. It needs a Standard or Premium plan, as the default is ([details](modules/wordpress-site/README.md#staging-deployment-slots)) |
+| Database | Azure Database for MySQL Flexible Server on a private subnet. You can restore its data to an earlier time |
+| Secrets | A Key Vault. The web app reads its secrets with a managed identity (a sign-in that Azure manages) |
+| Storage | A storage account with a private container. Uploads stay on the web app's own `/home` storage by default |
+| Networking | A virtual network and a private DNS zone, so that only the web app's subnet can reach the database |
+| Monitoring | Application Insights, a Log Analytics workspace, logs and metrics from the web app, and metrics from MySQL. MySQL's slow-query and audit logs are off by default |
+
+These are off until you set them:
+
+- [Cloudflare or Azure Front Door](#cdn-options) in front of the site
+- the module's [alerts](modules/wordpress-site/README.md#alerting) and
+  [availability tests](modules/wordpress-site/README.md#availability-tests)
+- [scheduled backups of the web app](modules/wordpress-site/README.md#backup--recovery)
+- [database login without a password](modules/wordpress-site/README.md#passwordless-database-access-managed-identity)
+
+Several sites can also [share one App Service plan](docs/deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
+
+## Limits
+
+- **It builds infrastructure, not a finished website.** You bring the remote state, the pipeline, the theme, the plugins
+  and the content.
+- **It cannot send email as deployed.** Password resets and notifications fail until you set up a
+  [mail relay](#outbound-email-smtp-relay).
+- **Not proven on live Azure.** This repository has no record of anyone applying the v5.1.0 getting-started
+  configuration to Azure. That configuration was planned at an earlier release with a stand-in that never contacts
+  Azure ([test record](docs/getting-started.md#how-this-configuration-was-tested)).
+- **Tested with Terraform only.** CI, the automatic checks on each change, runs Terraform 1.17.2, 1.9.8 and 1.6.6. It
+  does not run OpenTofu, and it does not deploy a site.
+
+See [Limits](docs/site/limits.md) for the longer list, and [open questions](docs/site/gaps.md) for what is not known.
+
+## Before you go live
+
+Several defaults favour a working first deployment over a locked-down one. Each is documented, and none is changed for
+you. Review at least:
+
+- **WordPress installer.** Set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` before the
+  first apply. Without them, whoever completes the public installer first becomes the administrator
+  ([The administrator account](docs/getting-started.md#the-administrator-account)).
+- **Origin access.** `cdn_provider` defaults to `"direct"`, which admits every address. Set it to `"cloudflare"` or
+  `"azure_front_door"`, and the web app (the origin) admits only that CDN. Cloudflare's address ranges are shared by
+  every Cloudflare account, so other accounts can still reach it. To accept only your own Cloudflare zone, add a
+  Cloudflare request-header transform rule and set `app_service.cdn_origin_header_name` and `cdn_origin_header_values`
+  ([The default `cdn_provider` admits everyone](docs/security-model.md#the-default-cdn_provider-admits-everyone),
+  [Binding the origin to one CDN account](docs/security-model.md#binding-the-origin-to-one-cdn-account)).
+- **SCM (Kudu).** The app's and the slot's SCM endpoints admit all addresses by default. Add your addresses to
+  `app_service_scm_ip_restrictions` and set `app_service_scm_ip_restriction_default_action = "Deny"`
+  ([SCM is open by default](docs/security-model.md#scm-is-open-by-default)).
+- **Key Vault firewall.** The module closes it by default, but the Quick Start opens it to every network. If your
+  pipeline runs from a fixed address, remove that line and set `key_vault_network_acls_ip_rules` instead
+  ([The two network inputs](docs/getting-started.md#the-two-network-inputs)).
+- **Publishing credentials.** FTP and Web Deploy basic authentication are on by default; turn them off if your
+  deployment does not need them ([SCM plane](docs/security-model.md#scm-plane)).
+- **MySQL transport.** `require_secure_transport` is `OFF` unless you set `mysql_require_secure_transport = true`
+  ([MySQL connections do not require TLS](docs/security-model.md#mysql-connections-do-not-require-tls)).
+- **Custom-domain certificate.** With `cdn_provider = "direct"` and a custom domain of your own, the module binds
+  the host name without a certificate; bind one yourself
+  ([A certificate for the custom domain](docs/security-model.md#a-certificate-for-the-custom-domain)).
+- **Terraform state.** State holds the generated secrets in plain text; protect it as you would the secrets
+  ([Terraform state holds generated secrets](docs/security-model.md#terraform-state-holds-generated-secrets)).
+
+The [security model](docs/security-model.md#at-a-glance) lists every control, its default and whether you must act.
+
+## Where to go next
+
+| You want to | Read |
+| --- | --- |
+| Deploy a first, non-production site | [Getting started](docs/getting-started.md) |
+| Run production from a pipeline, with an approval step | [Deployment guide](docs/deployment-guide.md) |
+| Start from a Cloudflare or a multi-site configuration | [Examples](examples/) |
+| Estimate the cost | [Cost guide](docs/cost.md) |
+| See how the parts connect | [Architecture](docs/architecture.md) and the [decision records](docs/adr/README.md) |
+| Check what is open and what is closed | [Security model](docs/security-model.md) |
+| Back up, restore, rotate secrets or fix a site | [Operations runbooks](docs/operations/README.md) |
+| Protect the WordPress admin pages | [Patterns](docs/patterns/) |
+| Move to a newer release | [Upgrade guide](docs/upgrading/README.md) |
+| Look up a setting | [`wordpress-site` inputs](modules/wordpress-site/README.md#inputs) |
+| Compare with Azure Verified Modules (Microsoft's own) | [Assessment, module by module](docs/avm-adoption-assessment.md) |
+
+The [documentation index](docs/README.md) lists every guide. The rest of this page is reference.
 
 ## Modules
 
@@ -226,80 +227,15 @@ The order, and the reason for it, is in [Deployment order](docs/architecture.md#
 
 ## CDN Options
 
-| Provider | Cost | WAF | SSL | Best For |
-|----------|------|-----|-----|----------|
-| `cloudflare` | Free tier available (see the [cost guide](docs/cost.md), note 3) | Cloudflare's free managed rules; the module's `enable_waf` rulesets need Business or higher and, until the rate-limit rules add `cf.colo.id`, cannot be relied on ([details](docs/security-model.md#waf-rules-beyond-what-the-cdn-plan-provides)) | Universal SSL | Cost-optimized deployments |
-| `azure_front_door` | Premium monthly base fee: the module's WAF policy needs Premium (see [cost guide](docs/cost.md)) | Included (Premium) | Managed certs | Enterprise, compliance |
-| `direct` | None | None | Platform `*.azurewebsites.net` cert on the default host name only; a custom domain gets no certificate, so bind your own ([TLS settings](docs/security-model.md#tls-settings)) | Dev/testing |
+A CDN sits between visitors and your site. `cdn_provider` chooses one, and only one is created.
 
-## Cost Optimization
+| `cdn_provider` | Web application firewall (WAF) | Certificate for visitors |
+| --- | --- | --- |
+| `direct` (default) | None | Azure's own, on the `*.azurewebsites.net` name only. For a custom domain, bind your own ([TLS settings](docs/security-model.md#tls-settings)) |
+| `cloudflare`, with `cloudflare.enabled = true` | What your Cloudflare plan provides. Do not rely on the module's `enable_waf` rules yet ([details](docs/security-model.md#waf-rules-beyond-what-the-cdn-plan-provides)) | Cloudflare's |
+| `azure_front_door` | Included. It runs in blocking mode in production and in detection mode, which only logs, in nonprod, unless you set `front_door.waf_mode`. It needs the Premium tier, which is the default | A managed certificate |
 
-### Shared App Service Plans
-
-Deploy multiple WordPress sites on a single App Service Plan:
-
-```hcl
-module "shared" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/shared-infrastructure?ref=v5.1.0"
-
-  project_name       = "myproject"
-  environment        = "nonprod"
-  location           = "eastus"
-  app_service_sku    = "B1"  # Start small, scale up as needed
-}
-
-module "site1" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
-
-  project_name = "myproject"
-  site_name    = "site1"
-  # ... other config ...
-
-  app_service = {
-    plan_id        = module.shared.app_service_plan_id
-    use_shared_plan = true
-  }
-  shared_resource_group_name = module.shared.resource_group_name
-  shared_plan_sku            = "B1"
-}
-```
-
-For an existing site, switching to `use_shared_plan = true` replaces the web app and is expected to fail;
-migrate instead. See
-[step 11 of the deployment guide](docs/deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
-
-**Cost savings:** the plan is paid once instead of once per site. Each site still pays for its own MySQL server.
-See the [cost guide](docs/cost.md#2-estimate-a-shared-plan) for a worked comparison.
-
-### SKU Recommendations
-
-| Environment | App Service | MySQL |
-|-------------|-------------|-------|
-| Dev/Test | B1 (shared) | B_Standard_B2s |
-| Production | P1v3 (shared) | GP_Standard_D2ds_v4 |
-
-Prices for each SKU, with their date and region, are in the [cost guide](docs/cost.md).
-
-## Security
-
-- **VNet Integration**: App Service reaches MySQL over the virtual network. The server sits on a delegated subnet
-  with private DNS and has no public endpoint.
-- **Managed Identity**: No credentials stored in code
-- **Key Vault References**: Secrets loaded at runtime
-- **Firewalls**: Key Vault and Storage deny public data-plane access by default; the App Service subnet is allowed
-  through service endpoints
-- **IP Restrictions**: With `cloudflare`, the main site accepts Cloudflare's address ranges, which every Cloudflare
-  account shares, and Azure's `168.63.129.16` address. The optional CDN origin header binds those shared address
-  rules to requests carrying your bearer secret. With `azure_front_door`, the main site and the staging slot each
-  accept `168.63.129.16` and the `AzureFrontDoor.Backend` service tag only with your profile's ID in the
-  `X-Azure-FDID` header, and deny everything else. The App Service module owns both lists; nothing patches them
-  afterwards. `front_door.enabled = false` with `azure_front_door` fails a precondition instead of admitting every
-  Front Door profile. See [Origin restricted to the CDN](docs/security-model.md#origin-restricted-to-the-cdn).
-  The SCM (Kudu) endpoint has its own rules and allows all addresses by default
-- **TLS 1.2**: Minimum version on the web app, the storage account and the Front Door custom domain. MySQL does
-  not require TLS unless you set `mysql_require_secure_transport = true`
-
-See [Network](docs/architecture.md#network) for the detail.
+The [cost guide](docs/cost.md) compares what they cost.
 
 ## Custom Secrets
 
@@ -400,30 +336,7 @@ Notes:
   outbound IPs change when the plan scales.
 - Add SPF/DKIM records for the relay to your DNS or mail will land in spam.
 
-## Backup & Recovery
-
-### MySQL Point-in-Time Recovery (PITR)
-
-Configure via the `database` variable:
-
-```hcl
-database = {
-  backup_retention_days     = 14                  # 1-35 days (default: 30 for production, 7 for nonprod)
-  geo_redundant_backup      = true                # Cross-region backup (default: true for production)
-  storage_auto_grow_enabled = true                # Auto-grow storage when capacity is low (default: true)
-}
-```
-
-The composition module applies environment-aware defaults: production gets 30-day retention
-with geo-redundant backup enabled automatically.
-
-> **Changed in v2.0.0.** These defaults were dead code through v1.3.2 — the object
-> attributes carried non-null `optional()` defaults, so the environment branch never ran
-> and every environment got 7-day retention with geo-redundancy off. They now work as
-> documented. **If you rely on backups staying in one region, set
-> `geo_redundant_backup = false` explicitly**, because production now enables it.
-
-### Environment-aware Defaults
+## Environment-aware Defaults
 
 Set any of these explicitly and your value is used; leave it unset and the value below applies.
 
@@ -459,128 +372,13 @@ Set any of these explicitly and your value is used; leave it unset and the value
 > `true`/`90` to keep the old behaviour. See
 > [v2 to v3](docs/upgrading/v2-to-v3.md).
 
-### App Service Custom Backups
+Production copies database backups to another Azure region. If backups must stay in one region, set
+`database.geo_redundant_backup = false` before the first apply.
 
-`app_service_backup_enabled` (default `false`) schedules a custom App Service backup of the production app
-(never the staging slot) to a private container in the site's storage account, with a module-generated,
-rotated SAS that is never an output. Custom backups are capped at 10 GB, include no database (MySQL keeps
-point-in-time restore above), and restore to a new app or slot. The container must be declared in
-`storage.additional_containers`; the schedule, retention and SAS lifetimes are in `app_service_backup`. See
-the composition module's [Backup & Recovery](modules/wordpress-site/README.md#backup--recovery) section.
-
-### Blob Storage Protection
-
-Configure via the `storage` variable:
-
-```hcl
-storage = {
-  versioning_enabled              = true          # Keep previous versions of blobs (default: true)
-  blob_delete_retention_days      = 30            # Soft-delete for blobs (default: 30)
-  container_delete_retention_days = 30            # Soft-delete for containers (default: 30)
-
-  # Additional containers (e.g., for UpdraftPlus backup plugin)
-  additional_containers = {
-    "wp-backups" = { access_type = "private" }
-  }
-}
-```
-
-### Storage Lifecycle Management
-
-Automatically tier and clean up old data to reduce costs:
-
-```hcl
-storage = {
-  lifecycle_policy_enabled       = true           # Enable lifecycle rules (default: true)
-  lifecycle_cool_tier_days       = 30             # Move to Cool tier after N days (default: 30)
-  lifecycle_version_delete_days  = 90             # Delete old versions after N days (default: 90)
-  lifecycle_snapshot_delete_days = 90             # Delete old snapshots after N days (default: 90)
-  lifecycle_prefix_match         = ["uploads/"]   # Scope to specific prefixes (default: ["uploads/"])
-}
-```
-
-## Staging Deployment Slots
-
-The App Service module creates a staging deployment slot automatically on Standard (S\*)
-and Premium (P\*) SKUs. Basic tier (B\*) does not support slots.
-
-### Configuring Staging
-
-```hcl
-app_service = {
-  sku_name = "P1v3"  # Must be Standard or Premium for slot support
-
-  # Add custom app settings (merged with built-in WordPress settings)
-  extra_app_settings = {
-    "WP_ENVIRONMENT_TYPE" = "production"
-  }
-
-  # Mark settings as sticky (slot-specific, not swapped)
-  extra_sticky_app_setting_names = ["WP_ENVIRONMENT_TYPE"]
-
-  # Override settings on the staging slot
-  staging_app_settings_override = {
-    "WP_ENVIRONMENT_TYPE" = "staging"
-  }
-
-  # Save cost by not keeping staging always loaded
-  staging_always_on = false
-}
-```
-
-### Built-in Slot Behavior
-
-The module automatically handles these -- do NOT duplicate them in `extra_app_settings`:
-
-| Setting | Production Value | Staging Value | Sticky? |
-|---------|-----------------|---------------|---------|
-| `WP_HOME` | `https://{custom_domain}` | `https://app-{name}-staging.azurewebsites.net` | Yes |
-| `WP_SITEURL` | `https://{custom_domain}` | `https://app-{name}-staging.azurewebsites.net` | Yes |
-| `WP_DEBUG` | `true` in nonprod, `false` in production | `true` | Yes |
-| `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USERNAME` | Plain values | Same as production | No |
-| `DATABASE_PASSWORD` | Key Vault reference | Same as production | No |
-| `MICROSOFT_AZURE_ACCOUNT_NAME`, `MICROSOFT_AZURE_CONTAINER` | Plain values | Same as production | No |
-| `MICROSOFT_AZURE_ACCOUNT_KEY` | Key Vault reference | Same as production | No |
-
-From stage 2 of the opt-in passwordless database path, the production app logs in with a token while the slot keeps
-its password login, so `DATABASE_USERNAME` and `DATABASE_PASSWORD` become sticky. See
-[Passwordless database access](modules/wordpress-site/README.md#passwordless-database-access-managed-identity).
-
-### Key Vault Access
-
-Both production and staging slot managed identities are granted Key Vault `Get`/`List`
-access automatically, so `@Microsoft.KeyVault(SecretUri=...)` references resolve on both slots.
-
-To grant the site access to resources this module does **not** own (your own Key Vault,
-a storage account, a Service Bus namespace), use the exported principal IDs directly
-rather than re-reading the app with a `data "azurerm_linux_web_app"` block:
-
-```hcl
-resource "azurerm_key_vault_access_policy" "shared" {
-  key_vault_id       = azurerm_key_vault.shared.id
-  tenant_id          = data.azurerm_client_config.current.tenant_id
-  object_id          = module.wordpress_site.app_service_principal_id
-  secret_permissions = ["Get", "List"]
-}
-```
-
-`staging_slot_principal_id` is exported the same way, but do **not** drive `count` from it.
-It is `null` when the site has no slot, yet when the site has one it is *unknown* until the
-slot is created, and Terraform rejects any plan whose `count` is unknown. Use the
-`staging_slot_enabled` output instead. It is known at plan time, and it accounts for the SKU
-(`shared_plan_sku` on a shared plan) and for `app_service.staging_slot_enabled = false`:
-
-```hcl
-resource "azurerm_key_vault_access_policy" "shared_staging" {
-  # Known at plan time, and true only when the module creates the slot.
-  count = module.wordpress_site.staging_slot_enabled ? 1 : 0
-
-  key_vault_id       = azurerm_key_vault.shared.id
-  tenant_id          = data.azurerm_client_config.current.tenant_id
-  object_id          = module.wordpress_site.staging_slot_principal_id
-  secret_permissions = ["Get", "List"]
-}
-```
+Backups of the web app's files are separate and off by default: see
+[Backup & Recovery](modules/wordpress-site/README.md#backup--recovery). The `storage` input holds the settings for
+blob versioning, soft delete and lifecycle rules; its defaults are in the
+[`wordpress-site` inputs](modules/wordpress-site/README.md#inputs).
 
 ## Requirements
 

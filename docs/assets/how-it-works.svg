@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1092" viewBox="0 0 760 1092" role="img" aria-labelledby="title desc">
+  <title id="title">What one call to the wordpress-site module creates by default</title>
+  <desc id="desc">You write one module call in main.tf. Terraform then creates these in Azure: a web app that runs WordPress in a Linux container, on its own App Service plan; a staging slot, which is a second app for testing that shares the database; a MySQL database on a private subnet with no public address; a Key Vault that holds the database password and other secrets; a storage account with one private container; monitoring with Application Insights and Log Analytics; and a virtual network, through which the web app reaches the database. By default visitors reach the web app directly: there is no CDN in front and it is open to every address. You can add Cloudflare or Azure Front Door. The module's alerts and availability tests are off by default.</desc>
+  <style>
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #E6E6E6; }
+    .head { font-size: 26px; font-weight: 600; }
+    .name { font-size: 24px; font-weight: 600; fill: #2BC2A9; }
+    .body { font-size: 22px; }
+    .sec { font-size: 22px; fill: #B4B4B4; }
+    .you { font-size: 24px; fill: #E0A84B; }
+    .code { font-family: ui-monospace, Consolas, monospace; font-size: 22px; white-space: pre; }
+    .dim { fill: #B4B4B4; }
+  </style>
+  <rect width="760" height="1092" fill="#1F1F1F"/>
+
+  <circle cx="32" cy="34" r="8" fill="#E0A84B"/>
+  <text x="52" y="42" class="you">You write one module call in main.tf</text>
+  <rect x="23.5" y="60.5" width="713" height="176" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="44" y="96" class="code">module "wordpress" {</text>
+  <text x="70" y="127" class="code">source    = ".../modules/wordpress-site"</text>
+  <text x="70" y="158" class="code">site_name = "examplewp01"</text>
+  <text x="70" y="189" class="code dim"># and a few more settings</text>
+  <text x="44" y="220" class="code">}</text>
+
+  <path d="M380 242V264M371 255L380 264L389 255" fill="none" stroke="#B4B4B4" stroke-width="2"/>
+
+  <rect x="23.5" y="270.5" width="713" height="544" rx="6" fill="none" stroke="#2BC2A9"/>
+  <text x="40" y="308" class="head">Terraform then creates these in Azure</text>
+
+  <rect x="40.5" y="328.5" width="331" height="112" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="58" y="362" class="name">Web app</text>
+  <text x="58" y="394" class="body">WordPress in a Linux</text>
+  <text x="58" y="422" class="body">container, on its own plan</text>
+
+  <rect x="388.5" y="328.5" width="331" height="112" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="406" y="362" class="name">Staging slot</text>
+  <text x="406" y="394" class="body">A second app for testing,</text>
+  <text x="406" y="422" class="body">shares the database</text>
+
+  <rect x="40.5" y="456.5" width="331" height="112" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="58" y="490" class="name">MySQL database</text>
+  <text x="58" y="522" class="body">On a private subnet,</text>
+  <text x="58" y="550" class="body">no public address</text>
+
+  <rect x="388.5" y="456.5" width="331" height="112" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="406" y="490" class="name">Key Vault</text>
+  <text x="406" y="522" class="body">Holds the database</text>
+  <text x="406" y="550" class="body">password and other secrets</text>
+
+  <rect x="40.5" y="584.5" width="331" height="112" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="58" y="618" class="name">Storage account</text>
+  <text x="58" y="650" class="body">One container, closed to</text>
+  <text x="58" y="678" class="body">public access</text>
+
+  <rect x="388.5" y="584.5" width="331" height="112" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="406" y="618" class="name">Monitoring</text>
+  <text x="406" y="650" class="body">Application Insights and</text>
+  <text x="406" y="678" class="body">Log Analytics</text>
+
+  <rect x="40.5" y="712.5" width="679" height="84" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="58" y="746" class="name">Virtual network</text>
+  <text x="58" y="778" class="body">The web app reaches the database through it</text>
+
+  <rect x="23.5" y="838.5" width="713" height="206" rx="6" fill="none" stroke="#3C3C3C"/>
+  <text x="40" y="876" class="head">How visitors reach it by default</text>
+  <rect x="40.5" y="894.5" width="160" height="52" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="120" y="928" class="body" text-anchor="middle">Visitor</text>
+  <path d="M212 920H548M539 911L548 920L539 929" fill="none" stroke="#B4B4B4" stroke-width="2"/>
+  <text x="378" y="908" class="sec" text-anchor="middle">directly, with no CDN</text>
+  <rect x="559.5" y="894.5" width="160" height="52" rx="6" fill="#262626" stroke="#3C3C3C"/>
+  <text x="640" y="929" class="name" text-anchor="middle">Web app</text>
+  <text x="40" y="984" class="body">The web app is open to every address.</text>
+  <circle cx="48" cy="1014" r="8" fill="#E0A84B"/>
+  <text x="68" y="1022" class="you">You can add Cloudflare or Azure Front Door</text>
+
+  <text x="24" y="1076" class="sec">The module's alerts and availability tests are off by default.</text>
+</svg>
