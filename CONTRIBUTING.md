@@ -48,7 +48,10 @@ CI runs the `init` and `validate` loop a second time on the version the consumer
 (`TERRAFORM_VERSION_CONSUMER` in the same workflow). Repeat the loop with a binary of that
 version: a change must validate on both. Both jobs then run every module's suite with
 `bash scripts/tests/run_module_suite.sh modules/<name>` (set `TERRAFORM` to choose the binary), which uses the
-local fixture runner described below for Cloudflare. A missing suite fails the job.
+local fixture runner described below for Cloudflare. A missing suite fails the job. The script also format-checks
+and plans the consumer roots in a module's `.test-roots/`, each with its own `test-suites/`, for what a suite inside the
+module cannot show. The folder is hidden because Checkov skips hidden folders: a visible local caller would make it report
+the module a second time. A root without a suite fails the job, and so does `modules/wordpress-site` without a root.
 A third job runs the same loop on the modules' floor (`TERRAFORM_VERSION_FLOOR`). It runs no suite, because mock
 providers need Terraform 1.7 or newer. Repeat the loop with a binary of that version too.
 
