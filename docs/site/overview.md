@@ -44,7 +44,7 @@ The diagrams are in [How it works](how-it-works.md).
 
 The repository README lists the parts one call creates (web app, staging slot, database, secrets, storage, networking and monitoring) and, separately, what is off until it is set: a CDN, alerts, availability tests, scheduled web app backups and passwordless database login ([repository README](../../README.md#features)). The code behind that list is under [What one call deploys](#what-one-call-deploys).
 
-This repository is for operators who deploy one or more WordPress sites with Terraform or OpenTofu on Azure ([architecture](../architecture.md#at-a-glance)).
+This repository is for operators who deploy one or more WordPress sites with Terraform on Azure ([architecture](../architecture.md#at-a-glance)). CI tests Terraform only and does not run OpenTofu ([repository README](../../README.md#limits)).
 Its smallest documented deployment is for an evaluation or non-production site, while its production guide is for teams using remote state, CI and approval-controlled production deployment ([getting started](../getting-started.md#when-to-use), [deployment guide](../deployment-guide.md#purpose)).
 
 The `wordpress-site` composition module creates one site and calls modules for networking, private DNS, MySQL, storage, Key Vault and App Service. A CDN module runs only for the provider switch described above. Monitoring resources that the default call creates are Application Insights, the Log Analytics workspace, and the web app and MySQL diagnostic settings ([architecture](../architecture.md#deployment-order)).
