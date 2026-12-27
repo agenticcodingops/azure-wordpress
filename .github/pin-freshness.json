@@ -486,7 +486,7 @@
           "pattern": "required_version\\s*=\\s*\">= (?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
-          "file": "modules/wordpress-site/test-roots/whole-module-output/main.tf",
+          "file": "modules/wordpress-site/.test-roots/whole-module-output/main.tf",
           "pattern": "required_version\\s*=\\s*\">= (?P<value>\\d+\\.\\d+\\.\\d+)"
         },
         {
