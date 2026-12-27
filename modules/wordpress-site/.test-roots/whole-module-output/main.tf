@@ -22,6 +22,15 @@ terraform {
   }
 }
 
+# A consumer root configures its providers; the suite replaces them with mocks.
+provider "azurerm" {
+  features {}
+}
+
+provider "azapi" {}
+
+provider "cloudflare" {}
+
 module "wordpress" {
   source = "../.."
 
@@ -32,8 +41,4 @@ module "wordpress" {
   tenant_id     = "00000000-0000-0000-0000-000000000001"
   custom_domain = "outputcheck.example.com"
   cdn_provider  = "direct"
-}
-
-output "wordpress" {
-  value = module.wordpress
 }
