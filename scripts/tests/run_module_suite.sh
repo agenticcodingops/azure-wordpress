@@ -22,3 +22,11 @@ if [ "${module%/}" = modules/cloudflare ]; then
 else
   "$terraform" test -test-directory=test-suites
 fi
+
+# Consumer roots that call the module, for what a suite inside the module cannot show (for example
+# that a root may output the whole module object). Each has its own test-suites/ and is planned with mocks.
+for dir in test-roots/*/; do
+  [ -d "$dir" ] || continue
+  "$terraform" -chdir="$dir" init -backend=false -input=false
+  "$terraform" -chdir="$dir" test -test-directory=test-suites
+done

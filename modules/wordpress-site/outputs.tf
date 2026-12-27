@@ -225,6 +225,9 @@ output "wordpress_admin_url" {
 
 output "custom_domain_verification_id" {
   description = "Value of the asuid TXT record that proves ownership of custom_domain to App Service (asuid.<subdomain>, or asuid for an apex domain). Publish it before the hostname binding is created whenever this module does not manage the Cloudflare records. Not the Front Door token, which is custom_domain_validation_token."
-  value       = module.app_service.custom_domain_verification_id
-  sensitive   = true
+  # Not sensitive, on purpose: the value is published in a public DNS TXT record, and one sensitive
+  # output would stop a root that outputs the whole module object from planning, which worked in
+  # v5.0.0 (test-roots/whole-module-output). The app-service output is declared sensitive, so the
+  # value always carries the mark nonsensitive() removes; Terraform 1.6 rejects the call otherwise.
+  value = nonsensitive(module.app_service.custom_domain_verification_id)
 }
