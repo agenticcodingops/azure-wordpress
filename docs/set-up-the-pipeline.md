@@ -22,7 +22,8 @@ You need:
   with their own OIDC issuer and subject.
 - **The Azure CLI (`az`) and the GitHub CLI (`gh`)**, both signed in.
 - **A Bash shell.** On Windows, use WSL or Git Bash. In Git Bash, run `export MSYS_NO_PATHCONV=1` first. Without it, Git
-  Bash rewrites values that start with `/subscriptions/`.
+  Bash rewrites values that start with `/subscriptions/`. On a Mac, run `bash` first, because the normal shell there reads
+  some of the commands differently.
 
 Every name in the commands is an example. Replace `sttfstateexample` (a storage account name must be unique in all of
 Azure), `ORG/REPO` and each value in angle brackets. You can keep the other names.
@@ -175,7 +176,7 @@ A GitHub administrator does this step. **It changes the settings of the reposito
 
 1. In the repository, open **Settings**, then **Environments**. Create an environment named `nonprod`. It needs no rules
    for a test site.
-2. Read the identity's client ID:
+2. Read the identity's client ID, in the shell that you used for step 2:
 
    ```bash
    az identity show --subscription "$mgmt" --name id-wordpress-nonprod \

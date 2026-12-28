@@ -187,7 +187,8 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=
 git add .terraform.lock.hcl
 ```
 
-Commit `main.tf` and `.terraform.lock.hcl` together.
+Commit `main.tf` and `.terraform.lock.hcl` together. Do not commit the folder `.terraform`, which `terraform init` creates. Add
+`.terraform/` to the `.gitignore` file of your repository.
 
 ## Step 4: Open a pull request
 
@@ -352,7 +353,8 @@ title of the site starts as "WordPress on Azure".
   [autoscale](https://learn.microsoft.com/en-us/azure/app-service/manage-automatic-scaling) for Standard and higher. It has not
   been tested whether Azure accepts the setting on Basic. To use a Basic plan, [share one plan between
   sites](operations/share-a-plan.md), which creates no autoscale setting by default.
-- S1 also gives the site a staging slot. Set `app_service.staging_slot_enabled = false` if you do not want one.
+- S1 also gives the site a staging slot. Set `app_service.staging_slot_enabled = false` if you do not want one. The plan then has
+  fewer than 34 resources, and step 7 has only one address to check.
 - `environment = "nonprod"` chooses smaller defaults: a `B_Standard_B2s` MySQL server, 7 days of database backups that stay
   in one region, and `WP_DEBUG` on. Purge protection of the vault is off and its deleted data is kept for 7 days, so you can
   use the name of a removed vault again at once.

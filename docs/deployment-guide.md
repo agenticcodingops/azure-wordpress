@@ -14,7 +14,8 @@ Do these first:
 You also need:
 
 - **A third Azure subscription**, for production only, and an Azure administrator for it: Owner, or Contributor plus User
-  Access Administrator.
+  Access Administrator. Do not use the nonprod subscription for production. The code of a pull request runs with the nonprod
+  identity, which can change everything in that subscription.
 - **A GitHub plan with environment protection rules.** On GitHub's personal plans and on GitHub Team, required reviewers work
   only in public repositories. Rules for deployment branches work in public repositories, and in private ones on Pro and Team
   ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). Without these
@@ -150,8 +151,8 @@ module "wordpress_sites" {
 }
 ```
 
-Keep the line `backend "azurerm" {}` from the first guide in the same `terraform` block. Then write the lock file and commit it. It records the versions of all six providers, also of those that only the modules
-declare:
+Keep the line `backend "azurerm" {}` from the first guide in the same `terraform` block. Then write the lock file and commit it.
+It records the versions of all six providers, also of those that only the modules declare:
 
 ```bash
 terraform init -backend=false
@@ -208,10 +209,12 @@ plan shows the access policy being replaced. Set both inputs in that case, or if
 call:
 
 - Set both, or neither. The plan fails with only one.
-- Use the object ID of the identity that applies, in lower case. Upper case is rejected.
+- Use the object ID of the identity that applies, in lower case. Upper case is rejected. Terraform must know both values when it
+  plans.
 - Give the planning identity the permissions `Get` and `List` on the secrets of each vault, outside the module. Otherwise its
   plan fails.
-- On an existing site, a different object ID replaces the access policy. Do that only as a planned change of identity.
+- On an existing site, a different object ID replaces the access policy, and the old identity loses its access. Do that only as a
+  planned change of identity, and give the new identity access first.
 
 ```bash
 az identity show --subscription <management-subscription-id> --name id-wordpress-production \
@@ -293,7 +296,8 @@ Add two more repository variables: `PRODUCTION_CLIENT_ID`, the client ID of the 
 ### Create the folder and the job
 
 Create `infra/production` with a `backend.hcl` that names the container `tfstate-production`, and with a `main.tf` that has
-the `terraform` and `provider` blocks but no site yet. Write its lock file as in step 4. Then add this job to `.github/workflows/infrastructure.yml`:
+the `terraform` and `provider` blocks but no site yet. Write its lock file as in step 4. Then add this job to
+`.github/workflows/infrastructure.yml`:
 
 ```yaml
   apply-production:
@@ -337,37 +341,66 @@ make a new plan, and let it fail unless the resources and actions are the same a
 
 ### Add a weekly check
 
-A plan that changes nothing proves that Azure still matches your configuration. The production job always applies, so add a job
-that only plans:
+A plan that changes nothing proves that Azure still matches your configuration. The production job always applies, so add a
+second workflow that only plans. Create `.github/workflows/weekly-check.yml`:
 
-- Add `workflow_dispatch:` and a weekly `schedule:` to `on:`, for example `cron: "0 6 * * 1"`.
-- Give the new job `environment: production` and a concurrency group of its own. In the group `production` it could replace an
-  apply that waits.
-- Set `terraform_wrapper: false` on `hashicorp/setup-terraform`. With the wrapper, exit code 2 counts as success.
-- Run only these two commands:
+```yaml
+name: weekly-check
 
-  ```bash
-  terraform init -input=false -backend-config=backend.hcl
-  terraform plan -input=false -lock-timeout=10m -detailed-exitcode
-  ```
+on:
+  workflow_dispatch: # lets you start it by hand
+  schedule:
+    - cron: "0 6 * * 1" # Monday, 06:00 UTC
 
-The other jobs of the workflow do not run on these two events. Exit code 0 means no changes. Exit code 2 means changes, and the job fails. Send the failure to a person who reads the plan and
-corrects it in a pull request. The job waits for the production reviewers, like every production job.
+permissions:
+  contents: read
+  id-token: write
 
-If you want the same check for nonprod, that job must name `environment: nonprod`. Without an environment, Azure refuses the
-sign-in.
+env:
+  ARM_USE_OIDC: "true"
+  ARM_USE_AZUREAD: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+
+jobs:
+  check-production:
+    runs-on: ubuntu-latest
+    environment: production # waits for a required reviewer
+    concurrency: production-check # in the group "production" it could replace an apply that waits
+    env:
+      ARM_CLIENT_ID: ${{ vars.PRODUCTION_CLIENT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.PRODUCTION_SUBSCRIPTION_ID }}
+    defaults:
+      run:
+        working-directory: infra/production
+    steps:
+      - uses: actions/checkout@<commit-sha>
+      - uses: hashicorp/setup-terraform@<commit-sha>
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false # with the wrapper, exit code 2 counts as success
+      - run: terraform init -input=false -backend-config=backend.hcl
+      - run: terraform plan -input=false -lock-timeout=10m -detailed-exitcode
+```
+
+Exit code 0 means no changes. Exit code 2 means changes, and the job fails. Send the failure to a person who reads the plan and
+corrects it in a pull request. The job waits for the production reviewers, like every production job. Approving it is part of the
+check.
+
+If you want the same check for nonprod, add a second job with `environment: nonprod`, the nonprod variables, the folder
+`infra/nonprod` and a concurrency group of its own. Without an environment, Azure refuses the sign-in.
 
 ### Add the Cloudflare tokens
 
 Skip this unless `cdn_provider = "cloudflare"` and `cloudflare.enabled = true`. **This changes Cloudflare.** The module reads
-your zone in every plan, so plans need a token too.
+your zone in every plan, so plans need a token too. Limit each token to the zone of its environment.
 
 | Token | Permissions on the zone | Where you store it |
 | --- | --- | --- |
 | One for each environment, for the apply | Zone Read, DNS Edit, and Page Rules Edit while `enable_page_rules` is on, which is the default | As the **environment** secret `CLOUDFLARE_API_TOKEN` of `nonprod` and of `production` |
 | One for plans on pull requests | Zone Read, DNS Read, and Page Rules Read while `enable_page_rules` is on | As the **repository** secret `CLOUDFLARE_API_TOKEN_READ` |
 
-Add a permission for each other feature that you turn on. The apply token needs Edit and the plan token needs Read:
+Add a permission for each other feature that you turn on. The apply token needs Edit and the plan token needs Read. Without it,
+the plan fails:
 
 - `enable_cache_rules`: Cache Rules. Cloudflare's page also asks for Account Rulesets Edit and Account Filter Lists Edit, see
   [the module](../modules/cloudflare/README.md).
@@ -379,7 +412,7 @@ Then pass the tokens in the `env` block of the jobs:
 ```yaml
       # in plan-nonprod
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_READ }}
-      # in apply-nonprod and in apply-production
+      # in apply-nonprod, in apply-production and in the weekly check
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 ```
 
@@ -457,9 +490,14 @@ domain at the web app. The web app answers 403 to everything except your Front D
 ## Step 7: Add the site to nonprod and read the plan
 
 1. Add one entry to the map in `infra/nonprod/main.tf`. Choose the name as in
-   [Choose the names](getting-started.md#step-1-choose-the-names). [Add another site](operations/deploy-a-new-site.md) shows an
-   entry in full.
-2. Open a pull request.
+   [Choose the names](getting-started.md#step-1-choose-the-names). The [example with several sites](../examples/multi-site/)
+   shows a map with its entries. Check two things in the module call:
+   - The three `WORDPRESS_ADMIN_*` settings are there. Without them, the WordPress installer is open to the public
+     ([The administrator account](getting-started.md#the-administrator-account)).
+   - The vault lets your runner in. Otherwise the first apply fails with a 403
+     ([The two network inputs](getting-started.md#the-two-network-inputs)).
+2. If this is the first call to the module in the folder, write the lock file again, as in
+   [Pin the versions](#pin-the-versions). Open a pull request.
 3. Read the plan. **Do not merge until both are true:**
    - It adds only the resources of the new site.
    - It does not change or replace `azurerm_key_vault_access_policy.terraform` on any other site. If it does, look for a
@@ -474,12 +512,16 @@ domain at the web app. The web app answers 403 to everything except your Front D
    record and wait until it resolves. Then remove the setting in a second pull request. Its plan must add only the binding of the
    host name.
 3. With `direct`, or with Cloudflare records that you manage yourself, create a CNAME from `<subdomain>` to the web app's default
-   host name. For an apex domain with `direct`, create an A record with the IP address of the web app.
+   host name. In Cloudflare, turn the proxy on for that record, because the web app refuses visitors who do not come through
+   Cloudflare. For an apex domain with `direct`, create an A record with the IP address of the web app.
 4. With Front Door, create a TXT record `_dnsauth.<subdomain>` with the value of the output `custom_domain_validation_token`.
    Then create a CNAME from `<subdomain>` to the value of the output `front_door_endpoint_hostname`. An apex domain cannot hold a
    CNAME. Use an alias record in Azure DNS, or your provider's CNAME flattening.
 5. Check the site as in [the first guide](getting-started.md#step-7-check-the-installer-then-sign-in): the installer is closed,
-   you can sign in, and you are the only administrator. Use your own domain in place of the `azurewebsites.net` address.
+   you can sign in, and you are the only administrator. Use your own domain in place of the `azurewebsites.net` address. Behind a
+   CDN, the `azurewebsites.net` addresses of the site and its slot answer 403, which is correct. With `direct`, first
+   bind a certificate for your domain ([TLS settings](security-model.md#tls-settings)). WordPress sends every visitor to your
+   domain, and a browser refuses it without one.
 
 `terraform output` shows only the outputs of your own configuration. To see an output of the module, add an `output` block for
 it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-of-a-site) does.
@@ -489,8 +531,9 @@ it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-
 **This is a production deployment.**
 
 1. Prepare DNS for the production domain as in step 6.
-2. Add the same entry to `infra/production/main.tf`, with the production values. Open a pull request. Its plan is a nonprod plan,
-   so expect `No changes.`
+2. Add the module call and the same entry to `infra/production/main.tf`, with `environment = "production"` and the production
+   values. Write the lock file again, as in [Pin the versions](#pin-the-versions), because the module needs more providers. Open a
+   pull request. Its plan is a nonprod plan, so expect `No changes.`
 3. Merge. The production job waits for a reviewer.
 4. The reviewer checks that the nonprod site works, then approves. The job plans and applies.
 5. Read the plan in the log at once. It must pass the same two checks as in step 7. If it does not, stop all other changes and

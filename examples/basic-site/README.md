@@ -61,7 +61,8 @@ an existing deployment, because they force a vault replacement.
    [Set up the pipeline](../../docs/set-up-the-pipeline.md), then put this configuration in its `infra/nonprod` folder. Add
    the `backend "azurerm" {}` line to its `terraform` block. Set the values of `terraform.tfvars` there too, but not the
    Cloudflare token. Write `provider "cloudflare" {}` without arguments, delete the variable `cloudflare_api_token`, and give
-   the token to the jobs as [Add the Cloudflare tokens](../../docs/deployment-guide.md#add-the-cloudflare-tokens) shows.
+   the token to the jobs as [Add the Cloudflare tokens](../../docs/deployment-guide.md#add-the-cloudflare-tokens) shows. Then
+   [lock the provider versions](../../docs/getting-started.md#step-3-lock-the-provider-versions) and open a pull request.
 
 ## Cost
 
@@ -74,8 +75,8 @@ same zone, set `enable_page_rules = false` in its `cloudflare` block. The
 
 ## SKU Note
 
-With a dedicated plan, the app-service module also creates an autoscale setting on the plan. Microsoft documents autoscale for Standard tier and up, and whether
-Azure accepts it on a B1 plan has not been tested. If the apply fails on that setting, use `S1`, or a shared
+With a dedicated plan, the app-service module also creates an autoscale setting on the plan. Microsoft documents
+autoscale for Standard tier and up, and whether Azure accepts it on a B1 plan has not been tested. If the apply fails on that setting, use `S1`, or a shared
 plan as in [`examples/multi-site`](../multi-site/). See
 [The other choices](../../docs/getting-started.md#the-other-choices).
 

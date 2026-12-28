@@ -13,15 +13,15 @@ You need:
   state, and it keeps a deleted container for 30 days;
 - an Azure administrator who can assign roles on the state store;
 - write access to the workflows of the repository;
-- a separate workflow that you start by hand and that only plans, as in
-  [Add a weekly check](../deployment-guide.md#add-a-weekly-check). Add it before you need it. The normal nonprod job applies on every
-  push.
+- the separate workflow that only plans, from [Add a weekly check](../deployment-guide.md#add-a-weekly-check), with a job for the
+  environment that you repair. Add it before you need it. The normal nonprod job applies on every push.
 
 If the whole container is gone, go to [Restore a deleted container](#restore-a-deleted-container).
 
 ## Step 1: Stop the pipeline
 
-1. Stop new runs:
+1. Stop new runs of the workflow that applies. If you followed the pipeline guide, `<workflow>` is `infrastructure.yml`. Do not
+   disable the weekly check, because step 5 needs it:
 
    ```bash
    gh workflow disable <workflow>
@@ -69,7 +69,7 @@ Go on only when all of this is true:
 - the plan creates nothing that already exists;
 - it destroys and replaces nothing that you did not intend;
 - it does not create `random_password.db`. A new password would go to the vault, but MySQL would keep the old one, and the site would
-  lose its database.
+  lose access to its database.
 
 ## Step 6: Start the pipeline again
 

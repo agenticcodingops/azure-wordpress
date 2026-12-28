@@ -227,3 +227,7 @@ not protect against deleting the storage account itself.
 `virtual_network_backup_restore_enabled`), `modules/wordpress-site/variables.tf` (`app_service_backup`),
 `modules/database/main.tf`, [README, Backup & Recovery](../../modules/wordpress-site/README.md#backup--recovery),
 [Prepare for production](../deployment-guide.md).
+
+## Next step
+
+Go back to [the guides for running your sites](README.md).

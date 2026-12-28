@@ -752,3 +752,7 @@ This repository:
 - [storage module](../modules/storage/README.md)
 - [networking module](../modules/networking/README.md)
 - [wordpress-site module](../modules/wordpress-site/README.md)
+
+## Next step
+
+[Prepare for production](deployment-guide.md).

@@ -89,7 +89,8 @@ each one needs its `key_vault_name_suffix` bumped, or both inputs pinned to `tru
    [Set up the pipeline](../../docs/set-up-the-pipeline.md), then put this configuration in its `infra/nonprod` folder. Add
    the `backend "azurerm" {}` line to its `terraform` block. Keep the Cloudflare token out of `terraform.tfvars`:
    write `provider "cloudflare" {}` without arguments, delete the variable `cloudflare_api_token`, and give the token to the
-   jobs as [Add the Cloudflare tokens](../../docs/deployment-guide.md#add-the-cloudflare-tokens) shows.
+   jobs as [Add the Cloudflare tokens](../../docs/deployment-guide.md#add-the-cloudflare-tokens) shows. Then
+   [lock the provider versions](../../docs/getting-started.md#step-3-lock-the-provider-versions) and open a pull request.
 
 ## Scaling
 

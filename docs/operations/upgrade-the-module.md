@@ -111,3 +111,7 @@ version. [What you cannot undo](../deployment-guide.md#what-you-cannot-undo) lis
 
 [Which notes to read](../upgrading/README.md), `CHANGELOG.md`,
 `.github/workflows/validate.yml` (`TERRAFORM_VERSION`, `TERRAFORM_VERSION_CONSUMER`).
+
+## Next step
+
+Go back to [the guides for running your sites](README.md).

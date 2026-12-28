@@ -150,9 +150,8 @@ destroy, then create, which deletes the app and its `/home` content. Neither out
 **STOP** (an Azure change); read the plan for `must be replaced` on the web app and do not apply it.
 
 To move a site onto a shared plan, create a new site under a new `site_name` on the shared plan, copy the database
-and the app's `/home` content, switch DNS, then remove the old site. The full steps, with a warning at each
-one, are in
-[Share one plan between sites](../../docs/operations/share-a-plan.md).
+and the app's `/home` content, switch DNS, then remove the old site. The full steps are in
+[Share one plan between sites](../../docs/operations/share-a-plan.md#move-an-existing-site-to-a-shared-plan).
 This repository ships no workflow that imports or cleans up resources for you.
 
 ## Resource Lock

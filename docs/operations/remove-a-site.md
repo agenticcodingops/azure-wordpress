@@ -73,8 +73,10 @@ plan have no protection. Step 7 turns it on again.
 1. In a pull request, delete the site's entry from the map in `infra/nonprod/main.tf`.
 2. Read the plan. It must destroy only the nonprod resources of this site. If it changes another site, stop. A pull
    request that changes only `infra/production/` shows `No changes` here, which says nothing about production.
-3. Before you merge, delete the DNS records of the nonprod domain, as in step 4.
-4. **This step deletes the site.** Merge the pull request. When the job is finished, check the other nonprod sites.
+3. Before you merge, delete the CNAME or A record of the nonprod domain, as in point 1 of
+   [step 4](#step-4-delete-the-dns-records-in-this-order). Leave the TXT records.
+4. **This step deletes the site.** Merge the pull request. When the job is finished, check the other nonprod sites, then delete
+   the TXT records.
 
 If the job stops at the resource group, see [below](#if-the-removal-stops-at-the-resource-group).
 
@@ -106,9 +108,10 @@ plan first. Change that before you remove a production site:
    [Prepare for production](../deployment-guide.md#if-reviewers-must-read-the-plan-first) shows.
 2. In a pull request, delete the site's entry from `infra/production/main.tf`. Merge it. The `production` environment accepts
    only `main`, so there is no plan before the merge.
-3. Delete the CNAME or A record, as in step 4.
+3. Delete the CNAME or A record of the production domain, as in step 4. Leave the TXT records.
 4. Approve the plan job and read its plan in the log. It must destroy only the resources of this site.
 5. If it does, approve the apply job. If it does not, reject the job and revert the pull request.
+6. When the site is gone, delete the TXT records.
 
 If you do not split the job, keep every other production site locked during the removal. A wrong deletion then fails.
 

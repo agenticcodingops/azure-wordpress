@@ -35,8 +35,8 @@ included, and a backup larger than 10 GB fails. For the database, see [Back up a
 
 ### Renew the access in time
 
-The access is a signed address, called a SAS. It is valid for 365 days. The first plan after 180 days renews it, but only if somebody
-applies that plan. If nobody does before the expiry date, **the backup stops.**
+The access is a signed address, called a SAS. By default it is valid for 365 days (`sas_validity_days`), and the first plan after 180 days
+(`sas_rotation_days`) renews it, but only if somebody applies that plan. If nobody does before the expiry date, **the backup stops.**
 
 Add the two outputs to the [weekly check](../deployment-guide.md#add-a-weekly-check), before its plan. A plan that finds changes fails the
 job, and later commands do not run:

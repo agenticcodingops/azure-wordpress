@@ -58,7 +58,7 @@ root per environment) and want to add one more WordPress site. For a first deplo
 2. **Prepare DNS.** What you create depends on `cdn_provider`:
 
    - `cloudflare` with `cloudflare.enabled = true`: the module creates the records and binds the domain. Give the
-     pipeline a Cloudflare token first (see [Rotate secrets](rotate-secrets.md#cloudflare-api-tokens)). Leave
+     pipeline a Cloudflare token first (see [Replace passwords and keys](rotate-secrets.md#cloudflare-api-tokens)). Leave
      `cloudflare.enable_page_rules` on for exactly one site per zone.
    - `azure_front_door`, `direct`, or `cloudflare` with `cloudflare.enabled = false`: create the TXT record
      `asuid.<subdomain>` holding the app's domain verification ID, before the first apply. The ID can be read only from
@@ -166,8 +166,8 @@ Run these for each environment. `curl` is the only tool needed beyond `az`.
 2. The installer is closed on production and on the staging slot, if there is one
    ([how to check it](../getting-started.md#step-7-check-the-installer-then-sign-in)).
 3. A re-plan reports no changes.
-4. Alerts are routed ([Alerting](alerting.md)) and a backup is scheduled if you use one
-   ([Backup and restore](backup-and-restore.md)).
+4. Alerts are routed ([Set up alerts](alerting.md)) and a backup is scheduled if you use one
+   ([Back up and restore](backup-and-restore.md)).
 
 ## Rollback
 
@@ -184,3 +184,7 @@ Run these for each environment. `curl` is the only tool needed beyond `az`.
 
 `modules/wordpress-site/variables.tf`, `modules/wordpress-site/main.tf`, `examples/basic-site/main.tf`,
 `examples/multi-site/main.tf`.
+
+## Next step
+
+[Set up alerts](alerting.md) for the new site.

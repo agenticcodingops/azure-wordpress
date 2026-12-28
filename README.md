@@ -91,7 +91,7 @@ module "wordpress" {
 ```
 
 > **MySQL version:** `mysql_version = "8.4"` is for a **new** server. On an existing 8.0 server it plans an
-> in-place upgrade that cannot be undone. Read the
+> in-place upgrade that cannot be undone. Read
 > [Upgrade MySQL to 8.4](docs/operations/mysql-major-version-upgrade.md) first.
 
 ### 2. Check it
@@ -288,11 +288,11 @@ The [security model](docs/security-model.md#at-a-glance) lists every control, it
 | Deploy a first, non-production site | [Deploy a first test site](docs/getting-started.md) |
 | Run production, with an approval step | [Prepare for production](docs/deployment-guide.md) |
 | Start from a Cloudflare or a multi-site configuration | [Examples](examples/) |
-| Estimate the cost | [Cost guide](docs/cost.md) |
-| See how the parts connect | [Architecture](docs/architecture.md) and the [decision records](docs/adr/README.md) |
-| Check what is open and what is closed | [Security model](docs/security-model.md) |
+| Estimate the cost | [Understand the Azure cost](docs/cost.md) |
+| See how the parts connect | [How it fits together](docs/architecture.md) and the [decision records](docs/adr/README.md) |
+| Check what is open and what is closed | [Check the security settings](docs/security-model.md) |
 | Back up, restore, rotate secrets or fix a site | [Look after your sites](docs/operations/README.md) |
-| Protect the WordPress admin pages | [Patterns](docs/patterns/) |
+| Protect the WordPress admin pages | [Build a sign-in check for the administration pages](docs/patterns/wp-admin-protection.md) |
 | Move to a newer release | [Which notes to read](docs/upgrading/README.md) |
 | Look up a setting | [`wordpress-site` inputs](modules/wordpress-site/README.md#inputs) |
 | Compare with Azure Verified Modules (Microsoft's own) | [Assessment, module by module](docs/avm-adoption-assessment.md) |

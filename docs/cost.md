@@ -183,3 +183,7 @@ Not applicable. This page changes nothing in Azure.
 - [Azure DNS pricing](https://azure.microsoft.com/en-us/pricing/details/dns/)
 - [Storage IOPS in Azure Database for MySQL Flexible Server](https://learn.microsoft.com/en-us/azure/mysql/flexible-server/concepts-service-tiers-storage)
 - [Set up staging environments in Azure App Service](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots)
+
+## Next step
+
+[Set up the pipeline](set-up-the-pipeline.md).

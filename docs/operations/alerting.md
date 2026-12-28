@@ -145,3 +145,7 @@ Revert the configuration change and apply. Removing an alert needs the resource-
 
 `modules/wordpress-site/main.tf` (baseline alerts, `azurerm_monitor_action_group.main`, routing precondition),
 `modules/wordpress-site/monitoring.tf`, [README, Alerting](../../modules/wordpress-site/README.md#alerting).
+
+## Next step
+
+[Back up and restore](backup-and-restore.md).

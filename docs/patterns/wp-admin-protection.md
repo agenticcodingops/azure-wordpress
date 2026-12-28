@@ -115,6 +115,8 @@ Set them up like this:
 
 Then run the first column of the [test table](#test-table).
 
+From now until step 5, only Cloudflare Access protects these pages, and the ways round it are open. Keep that time short.
+
 ### Why one address stays open
 
 `/wp-admin/admin-ajax.php` has a Bypass because WordPress and its plugins use it for visitors who are not signed in, and some plugins call
@@ -211,7 +213,8 @@ The off switch is a file on the web app, for example `/home/site/access-gate.dis
 the modes `report` and `enforce`, and logs `decision=kill-switch`. It works at once, without a deployment. Create it over SSH with `touch`, and
 delete it with `rm -f`.
 
-- **Use it only while an Access application still covers the host.** Otherwise only the WordPress password is left.
+- **Use it only while an Access application still covers the host,** and no wide Bypass policy opens it. Otherwise only the WordPress
+  password is left.
 - Delete it as soon as you have solved the problem.
 - Do not leave it there in the mode `off`. It does nothing then, but it would silently switch off the next `report` or `enforce`.
 - The file is outside the public folder, so that restoring the site neither removes it nor brings it back.
@@ -315,8 +318,8 @@ Replace the file in one move, compare its checksum, wait until PHP has loaded th
 
 A cache can answer before your check runs.
 
-**The page cache of WordPress.** A cache plugin answers from its own store, before must-use plugins load. In a test with W3 Total Cache in September
-2026, its list of excluded addresses did not recognise `/%77p-login.php`, and stored pages lived for an hour. That is why the check sets
+**The page cache of WordPress.** A cache plugin answers from its own store, before must-use plugins load. In a test with W3 Total Cache 2.8.2 and
+2.10.6 in September 2026, its list of excluded addresses did not recognise `/%77p-login.php`, and stored pages lived for an hour. That is why the check sets
 `DONOTCACHEPAGE` and why you empty the cache twice, in steps 3 and 5. You can also wait until the stored pages have expired. You do not need to
 empty the cache when you use the off switch.
 
@@ -367,11 +370,11 @@ Access cannot cover a slot, because the slot has no host name in your zone. The 
 
 ## What was tested
 
-One check of this design was built, and it runs on a nonprod and a production site. In September and October 2026 these parts were tested there:
+One check was built to this design. These parts were tested with it:
 
-- `off`, `report` and `enforce`, with the test table after each change;
-- the off switch, in the mode `enforce`: refused before, open while the file existed, refused again after;
-- the second sign-in method, and `wp` commands over SSH.
+- in nonprod and in production, `report` and `enforce`, with the test table after each change;
+- in nonprod only, the off switch in the mode `enforce`: refused before, open while the file existed, refused again after;
+- in nonprod only, the second sign-in method, and `wp` commands over SSH.
 
 Two parts were **not** tested: turning the check off with a change of the setting, and removing an Access application past `prevent_destroy`. Treat them
 as a design, and try them in nonprod first.
