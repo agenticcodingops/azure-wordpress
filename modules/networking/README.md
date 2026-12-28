@@ -80,7 +80,12 @@ module "networking" {
   service tag whose `X-Azure-FDID` header matches that ID, and denies the rest.
   The NSG has no outbound rules, so Azure's default outbound rules apply.
 - **Private endpoint subnet:** created, but no module in this repository places a private
-  endpoint in it.
+  endpoint in it. If you add one, this subnet does not filter traffic to it: the subnet has no NSG, and the module
+  sets `private_endpoint_network_policies = "Disabled"`, so Azure would not apply NSG rules or user-defined routes to
+  the private endpoint even if you attached them
+  ([network policies for private endpoints](https://learn.microsoft.com/en-us/azure/private-link/disable-private-endpoint-network-policy)).
+  The module keeps it this way because the subnet is empty, and turning the policies on and adding an NSG would change
+  every consumer's plan.
 
 See [Network](../../docs/architecture.md#network) for the network design, and the
 [security model](../../docs/security-model.md) for how these fit with the other controls.

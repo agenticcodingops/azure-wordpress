@@ -7,7 +7,6 @@
       "Bash(git config *)",
       "Bash(gh auth *)",
       "Bash(pwsh -v)",
-      "Bash(gh workflow run wordpress-ops.yml --repo agenticcodingops/trackroutinely *)",
       "Bash(gh issue close * --repo agenticcodingops/*)"
     ]
   },
