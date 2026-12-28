@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 1030" width="640" height="1030" role="img" aria-labelledby="t d">
+  <title id="t">From an empty folder to a running site</title>
+  <desc id="d">Eight steps from top to bottom. On your computer: 1, check the configuration. This needs no Azure account. Once, by an administrator: 2, create the state store. 3, create the sign-in for GitHub. 4, add the workflow. For each site: 5, open a pull request. 6, read the plan. 7, merge, and GitHub creates the site. 8, sign in and change the password.</desc>
+  <style>
+    :root { --page:#ffffff; --box:#fafafd; --line:#85858a; --text:#202020; --quiet:#606060; --good:#116a5e }
+    @media (prefers-color-scheme: dark) { :root { --page:#1f1f1f; --box:#181818; --line:#6e6e6e; --text:#cccccc; --quiet:#9d9d9d; --good:#24bfa5 } }
+    text { font-family:"Segoe UI", Helvetica, Arial, sans-serif; font-size:22px; fill:var(--text) }
+    .head { font-weight:600 }
+    .quiet { font-size:20px; fill:var(--quiet) }
+    .num { font-weight:600; fill:var(--good) }
+    .group { fill:none; stroke:var(--line); stroke-width:1.5; stroke-dasharray:6 5 }
+    .box { fill:var(--box); stroke:var(--line); stroke-width:1.5 }
+    .arrow { fill:none; stroke:var(--line); stroke-width:2 }
+    .tip { fill:var(--line) }
+  </style>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path class="tip" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect width="640" height="1030" fill="var(--page)"/>
+  <rect class="group" x="10" y="14" width="620" height="144" rx="6"/>
+  <text class="head" x="30" y="48">On your computer</text>
+  <rect class="box" x="30" y="64" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="96">1</text><text class="head" x="84" y="96">Check the configuration</text>
+  <text class="quiet" x="84" y="125">You need no Azure account for this</text>
+  <path class="arrow" d="M320 158 V186" marker-end="url(#a)"/>
+  <rect class="group" x="10" y="188" width="620" height="348" rx="6"/>
+  <text class="head" x="30" y="222">Once, by an administrator</text>
+  <rect class="box" x="30" y="238" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="270">2</text><text class="head" x="84" y="270">Create the state store</text>
+  <text class="quiet" x="84" y="299">Where Terraform keeps its records</text>
+  <path class="arrow" d="M320 314 V338" marker-end="url(#a)"/>
+  <rect class="box" x="30" y="340" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="372">3</text><text class="head" x="84" y="372">Create the sign-in for GitHub</text>
+  <text class="quiet" x="84" y="401">An Azure identity without a password</text>
+  <path class="arrow" d="M320 416 V440" marker-end="url(#a)"/>
+  <rect class="box" x="30" y="442" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="474">4</text><text class="head" x="84" y="474">Add the workflow</text>
+  <text class="quiet" x="84" y="503">The file that runs Terraform in GitHub</text>
+  <path class="arrow" d="M320 536 V564" marker-end="url(#a)"/>
+  <rect class="group" x="10" y="566" width="620" height="450" rx="6"/>
+  <text class="head" x="30" y="600">For each site</text>
+  <rect class="box" x="30" y="616" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="648">5</text><text class="head" x="84" y="648">Open a pull request</text>
+  <text class="quiet" x="84" y="677">GitHub writes the plan and changes nothing</text>
+  <path class="arrow" d="M320 692 V716" marker-end="url(#a)"/>
+  <rect class="box" x="30" y="718" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="750">6</text><text class="head" x="84" y="750">Read the plan</text>
+  <text class="quiet" x="84" y="779">It lists what Terraform will create</text>
+  <path class="arrow" d="M320 794 V818" marker-end="url(#a)"/>
+  <rect class="box" x="30" y="820" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="852">7</text><text class="head" x="84" y="852">Merge</text>
+  <text class="quiet" x="84" y="881">GitHub creates the site in Azure</text>
+  <path class="arrow" d="M320 896 V920" marker-end="url(#a)"/>
+  <rect class="box" x="30" y="922" width="580" height="76" rx="4"/>
+  <text class="num" x="50" y="954">8</text><text class="head" x="84" y="954">Sign in and change the password</text>
+  <text class="quiet" x="84" y="983">Your site runs</text>
+</svg>
