@@ -55,7 +55,7 @@ one apply can set a General Purpose SKU and `8.4` together, and a later apply re
 `mysql_version = "8.4"` afterwards, because removing it plans a downgrade, which Azure does not support.
 
 The procedure (backup, rehearsal on a restored copy, XA and schema checks, the General Purpose and Burstable paths,
-verification and rollback) is in [MySQL major-version upgrade](../../docs/operations/mysql-major-version-upgrade.md).
+verification and rollback) is in [Upgrade MySQL to 8.4](../../docs/operations/mysql-major-version-upgrade.md).
 
 ## Availability tests
 
@@ -554,7 +554,7 @@ app_service = {
 
 ### Settings the module gives the slot
 
-The module automatically handles these -- do NOT duplicate them in `extra_app_settings`:
+The module sets these itself. Do not repeat them in `extra_app_settings`:
 
 | Setting | Production Value | Staging Value | Sticky? |
 |---------|-----------------|---------------|---------|
@@ -853,6 +853,8 @@ With project `example`, site `shop` and environment `production`:
   also when the region is different.
 - A second copy of the same site must also set its own `key_vault_name_suffix`: the vault name is unique across
   Azure too. The vault name holds 24 characters at most, so keep the suffix short.
+- If `custom_domain` is the web app's own `*.azurewebsites.net` name, put the discriminator in it too, for example
+  `app-example-shop-b-prod.azurewebsites.net`. Otherwise it names the first copy.
 
 **Limits.** With a discriminator, a name that is too long fails the plan, and the message gives the name and how far
 over it is. Without one, nothing new is checked.

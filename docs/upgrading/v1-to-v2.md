@@ -1,169 +1,78 @@
-# v1 to v2
+# Version 1 to 2
 
-> **Note added 2026-10-11.** This page keeps its original wording. Where it says the WordPress Blob Storage plugin rewrites media URLs so that `Deny` breaks media for every visitor, read that as conditional: the module installs no plugin, media stays on the web app's `/home` storage by default, and the `MICROSOFT_AZURE_*` app settings are optional, there so you can configure a Blob offload plugin yourself. Only such a plugin points media URLs at the blob endpoint, and only then does the storage firewall (and the plugin's unsigned URLs) matter. See [Media](../architecture.md#media).
+You must act before you apply release 2.0.0. It changes several defaults, and two of them can stop your pipeline or replace your
+production database. You keep the old behaviour with settings. You do not have to change any other code.
 
-This page is the **v2.0.0** break (2026-08-02), the changelog's compare from v1.3.2. Releases from v1.0.0 through v1.3.2 are not restated here.
+## What changes
 
-## Expected plan
+| Setting | Old | New | If you do nothing |
+| --- | --- | --- | --- |
+| `key_vault_public_network_access_enabled` | Public access allowed | Public access refused | Your pipeline gets a 403 when it writes secrets |
+| `storage_network_rules_default_action` | `"Allow"` | `"Deny"` | Nothing changes for most sites. If a plugin makes browsers load media from Blob Storage, those images fail |
+| `database.geo_redundant_backup`, production | `false` | `true` | **Terraform plans to destroy the MySQL server and create an empty one**, or the apply fails |
+| `database.sku_name`, nonprod | `GP_Standard_D2ds_v4` | `B_Standard_B2s` | The server gets a smaller size, with a restart |
+| `backup_retention_days`, production | 7 | 30 | Changes in place |
+| `monitoring.retention_days`, production | 30 | 90 | Changes in place |
+| `app_service.health_check_path` | `/` | `/wp-includes/images/blank.gif` | Changes in place |
 
-Both [`CHANGELOG.md`](../../CHANGELOG.md) and the [v2.0.0 release notes](https://github.com/agenticcodingops/azure-wordpress/releases/tag/v2.0.0) record these breaking changes:
+## Step 1: Let your pipeline reach the vault
 
-- Key Vault and Storage now deny public data-plane access by default.
-- Six object attributes on the site module no longer carry a default, so leaving them unset selects a value by environment instead of the old fixed value.
-
-The changelog upgrade path, copied below, states these plan effects:
-
-- `database.geo_redundant_backup` now resolves `true` in production, and the attribute is `ForceNew`. The changelog says changing it on an existing server plans a **destroy and recreate**, and `modules/database` sets `prevent_destroy = false`.
-- `database.sku_name` resolving `B_Standard_B2s` in nonprod is, in the changelog, "a downgrade-on-upgrade that forces replacement."
-- `backup_retention_days` (production 7 to 30), `monitoring.retention_days` (production 30 to 90), and `app_service.health_check_path` (`/` to `/wp-includes/images/blank.gif`) are, in the changelog, "online and non-destructive."
-- The Key Vault and Storage default of denying public access is described as 403s. The changelog does not say whether that plan replaces or destroys those resources. **UNKNOWN.**
-- Item 2 of the copied upgrade path offers `storage_network_rules_default_action = "Allow"` as the media fix. The moved site-module note qualifies it: `Allow` removes the firewall gate only. The uploads container stays private and the storage plugin writes unsigned URLs, so anonymous browsers still cannot read media. See [Moved from the site module](#moved-from-the-site-module).
-
-The release notes repeat the Key Vault and Storage bullet, list commit `27443d7` on the same bugfix subject as `#19`, and do not include the upgrade-path section. They do not state a further plan diff.
-
-The module note moved below calls the nonprod SKU change "a compute tier change that forces a restart." The changelog calls it replacement. The note is right: the provider documents `sku_name` on `azurerm_mysql_flexible_server` without "forces a new resource" ([azurerm provider docs](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server)), so a tier change is an in-place update with a restart, not a replacement.
-
-## Changelog entry
-
-Copied unchanged from [`CHANGELOG.md`](../../CHANGELOG.md). This change replaced that upgrade-path section, in the changelog, with a link to this page. The copy below is the section as it stood, with one edit: its link to the site-module README pointed at a heading this change moved, so it now points to [Moved from the site module](#moved-from-the-site-module).
-
-## [2.0.0](https://github.com/agenticcodingops/azure-wordpress/compare/v1.3.2...v2.0.0) (2026-08-02)
-
-
-### ⚠ BREAKING CHANGES
-
-* Key Vault and Storage now deny public data-plane access by default.
-* **wordpress-site:** six object attributes no longer carry a default, so consumers that leave them unset now get environment-selected values instead of the old fixed ones.
-
-### 🚑 Upgrade path — read before applying
-
-Four new defaults will take a working site down if adopted blind. All are opt-out; none
-require a code change. Full detail in [`modules/wordpress-site/README.md`](#moved-from-the-site-module).
-
-**1. Key Vault denies public access → your pipeline gets 403.** Terraform is not a trusted
-Azure service, so its data-plane calls that create secrets are refused. GitHub-hosted runners
-have a rotating egress range that cannot practically be allow-listed.
+Terraform writes secrets into the vault, and Azure does not count it as a trusted service. If your pipeline runs on hosted runners, whose
+addresses change, set:
 
 ```hcl
-key_vault_public_network_access_enabled = true   # deploying from hosted CI
-```
-
-**2. Storage denies public access → media 403s for every visitor.** The WordPress Blob
-Storage plugin rewrites media URLs to the storage account's own blob endpoint, so **end
-users** fetch media directly from Azure, from arbitrary IPs that can never be allow-listed.
-This breaks images site-wide, not just deployment.
-
-```hcl
-storage_network_rules_default_action = "Allow"   # unless the blob endpoint is behind a CDN custom domain
-```
-
-**3. `database.geo_redundant_backup` now resolves `true` in production.** Previously always
-`false`. Three ways this bites: some regions have **no geo-backup target at all** (Sweden
-Central reports `supportedGeoBackupRegions: []`) and the apply fails; it is **unsupported on
-the Burstable tier**; and it is **`ForceNew`**, so changing it on an existing server plans a
-**destroy and recreate** with `prevent_destroy = false`.
-
-```hcl
-database = { geo_redundant_backup = false }      # keep pre-v2.0.0 behaviour
-```
-
-**4. `database.sku_name` now resolves `B_Standard_B2s` in nonprod** instead of
-`GP_Standard_D2ds_v4` — a downgrade-on-upgrade that forces replacement. Pin it if you relied
-on the old behaviour.
-
-Also environment-aware, all online and non-destructive: `backup_retention_days` (production
-7 → 30), `monitoring.retention_days` (production 30 → 90), `app_service.health_check_path`
-(`/` → `/wp-includes/images/blank.gif`).
-
-### Features
-
-* **wordpress-site:** activate environment-aware defaults ([#21](https://github.com/agenticcodingops/azure-wordpress/issues/21)) ([ee3615f](https://github.com/agenticcodingops/azure-wordpress/commit/ee3615f8b6549e2adf5f3beb9337cbd34237bba8))
-* **wordpress-site:** add extra_secrets and extra_secret_app_settings pass-through ([6287b5f](https://github.com/agenticcodingops/azure-wordpress/commit/6287b5f2e685d9a18d07b42b09f6930e908a6167))
-
-
-### Bug Fixes
-
-* **app-service:** use an allow-list for deployment-slot tier detection ([9edabcf](https://github.com/agenticcodingops/azure-wordpress/commit/9edabcfef8b3220f355819b21800a98821ef9aba))
-* pin providers and deny public data-plane access by default ([#19](https://github.com/agenticcodingops/azure-wordpress/issues/19)) ([8d81c74](https://github.com/agenticcodingops/azure-wordpress/commit/8d81c74c8aec607fd3e8fac92e4d228b03800561))
-
-## Moved from the site module
-
-The wording below is the former section of `modules/wordpress-site/README.md`. Links that pointed at headings in that file, or at `docs/` from that file, now use a path from this directory.
-
-## ⚠️ Upgrading to v2.0.0 — read before you apply
-
-v2.0.0 changes four defaults in ways that **will take a working site down** if you upgrade
-without setting them. All four are opt-out; none require a code change.
-
-### 1. Key Vault denies public access → Terraform gets 403
-
-`network_acls.default_action` now defaults to `Deny`. Terraform is **not** a trusted Azure
-service, so its data-plane calls that create secrets are refused. GitHub-hosted runners have
-a large, rotating egress range that cannot practically be allow-listed.
-
-```hcl
-# Deploying from hosted CI (GitHub Actions, Azure DevOps hosted agents):
 key_vault_public_network_access_enabled = true
+```
 
-# Or, with a self-hosted runner on a stable IP or inside the VNet:
+If your runner has a fixed address or a subnet of its own, allow only that:
+
+```hcl
 key_vault_network_acls_ip_rules                   = ["203.0.113.10"]
 key_vault_network_acls_virtual_network_subnet_ids = [azurerm_subnet.runner.id]
 ```
 
-The site's own App Service subnet is allow-listed automatically, so `@Microsoft.KeyVault(...)`
-references keep resolving either way. This only affects the deploying principal.
+The web app itself is not affected. The module always allows its subnet.
 
-### 2. Storage denies public access → media 403s for every visitor
+## Step 2: Check how your site serves media
 
-`network_rules.default_action` now defaults to `Deny`. This is the easiest one to under-read:
-the WordPress Blob Storage plugin rewrites media URLs to the storage account's **own** blob
-endpoint, so **end users' browsers fetch media directly from Azure** — from arbitrary
-consumer IPs that can never be allow-listed. With `Deny`, those fetches return 403.
+The module installs no storage plugin, and WordPress keeps uploads on the web app. If you did not install such a plugin yourself, keep
+`"Deny"` and go to step 3.
+
+If you use a plugin that points media at the blob address, browsers load it from the storage account, and `"Deny"` gives a 403. This setting
+removes the firewall:
 
 ```hcl
-# Removes the firewall gate for browsers that fetch from the blob endpoint:
 storage_network_rules_default_action = "Allow"
 ```
 
-`Allow` removes the firewall gate only. The storage module also sets
-`allow_nested_items_to_be_public = false` (`modules/storage/main.tf:28`) and creates the uploads container as
-`private` (`modules/storage/main.tf:98`); neither is an input of this module. Azure then rejects every anonymous
-read, so an anonymous browser still cannot read a blob, and media loads only from a SAS-signed URL. The Microsoft
-Azure Storage for WordPress plugin writes unsigned URLs. See
-[Security model: Key Vault and Storage deny public access by default](../security-model.md#key-vault-and-storage-deny-public-access-by-default)
-and [Architecture: Media](../architecture.md#media).
+**That is only half of the solution.** The account also refuses anonymous reads, and no setting of the module changes that. A browser can then
+read a file only through a signed address, and the plugin Microsoft Azure Storage for WordPress does not write signed addresses. A CDN with a domain
+of its own helps only if the CDN itself signs in to the account. In that case keep `"Deny"` and allow the CDN's addresses in
+`storage_network_rules_ip_rules`. With `cdn_provider = "cloudflare"`, the module adds Cloudflare's IPv4 addresses for you. See
+[Media](../architecture.md#media) and the
+[security model](../security-model.md#key-vault-and-storage-deny-public-access-by-default).
 
-A CDN custom domain in front of the blob endpoint helps only if the CDN itself authenticates to the account;
-otherwise its origin requests are anonymous too. In that design keep `Deny` and allow-list the CDN's egress
-ranges via `storage_network_rules_ip_rules`. When `cdn_provider = "cloudflare"`, Cloudflare's live IPv4 ranges
-are added automatically. They matter only for origin pulls through a Cloudflare custom domain, which this module
-does not create, and not for direct browser fetches.
+## Step 3: Protect the production database
 
-### 3. `database.geo_redundant_backup` now resolves `true` in production
-
-Previously this was always `false` regardless of environment. If you never set it explicitly,
-production now requests geo-redundant backup, and there are three ways that bites:
-
-- **Not all regions have a geo-backup target.** Sweden Central reports
-  `supportedGeoBackupRegions: []`, so the apply fails outright.
-- **Unsupported on the Burstable tier** (`B_*` SKUs) entirely.
-- **It is `ForceNew`.** Azure can only choose geo-redundancy at creation, so changing it on
-  an existing server plans a **destroy and recreate**, and `modules/database` sets
-  `prevent_destroy = false`.
+Azure decides about geo-redundant backup when it creates a server. To change it later, Terraform must destroy the server. Keep the old value on
+every existing production server that never set it:
 
 ```hcl
 database = {
-  geo_redundant_backup = false   # keep pre-v2.0.0 behaviour
+  geo_redundant_backup = false
 }
 ```
 
-Check your region first: `az mysql flexible-server list-skus -l <region> --query "[].supportedGeoBackupRegions"`.
+A new server can fail with `true` too. Some regions have no place for the second copy, for example Sweden Central, and the Burstable sizes (`B_...`)
+do not support it. Check your region:
 
-### 4. `database.sku_name` now resolves `B_Standard_B2s` in nonprod
+```bash
+az mysql flexible-server list-skus -l <region> --query "[].supportedGeoBackupRegions"
+```
 
-Previously every environment got `GP_Standard_D2ds_v4`. Nonprod now gets Burstable — a
-**downgrade on upgrade** for anyone relying on the old accidental behaviour, and a compute
-tier change that forces a restart. Pin it if you were depending on General Purpose:
+## Step 4: Keep the size of the nonprod server, if you need it
+
+Skip this if the smaller size is enough. Otherwise set it:
 
 ```hcl
 database = {
@@ -171,9 +80,22 @@ database = {
 }
 ```
 
-### Everything else
+## Step 5: Read the plan, then apply
 
-`backup_retention_days` (production 7 → 30), `monitoring.retention_days` (production 30 → 90)
-and `app_service.health_check_path` (`/` → `/wp-includes/images/blank.gif`) also become
-environment-aware. All are online, non-destructive changes.
+The plan must not destroy or replace the MySQL server, the storage account, the web app or the vault. If it does, go back to step 3.
 
+## Why the defaults changed
+
+Before this release, the vault and the storage account accepted requests from the whole internet, and production and nonprod got the same values. Now both
+refuse public traffic, and production gets longer backups than nonprod.
+
+## Sources
+
+[Changelog of 2.0.0](../../CHANGELOG.md) and [release notes](https://github.com/agenticcodingops/azure-wordpress/releases/tag/v2.0.0). That the change of
+`sku_name` is an update in place comes from the
+[azurerm documentation](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/mysql_flexible_server). The changelog calls it a
+replacement, which is not correct.
+
+## Next step
+
+[Version 2 to 3](v2-to-v3.md).

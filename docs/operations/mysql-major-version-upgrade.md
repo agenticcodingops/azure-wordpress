@@ -1,4 +1,4 @@
-# MySQL major-version upgrade
+# Upgrade MySQL to 8.4
 
 ## When to use
 
@@ -162,7 +162,7 @@ to Burstable, defaulting to `B2S`. That is a different path from the one above a
   wp db query "SELECT VERSION();" --path=/home/site/wwwroot --allow-root
   ```
 
-  WP-CLI is used the same way in [deployment guide step 12](../deployment-guide.md#step-12-remove-a-site); expect a version
+  WP-CLI is used the same way in [Remove a site](remove-a-site.md#step-1-back-up-and-check-each-copy); expect a version
   that starts with `8.4`.
 - A re-plan reports no changes. The tables the schema check flagged behave as expected in the application.
 - The slow query log and the MySQL alert rules still exist (`alert-mysql-*`) if you use them.

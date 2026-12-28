@@ -1,4 +1,4 @@
-# Image-tag policy
+# Choose the container image
 
 ## When to use
 
@@ -100,14 +100,15 @@ stateDiagram-v2
    ```
 
    Expect `DOCKER|mcr.microsoft.com/appsvc/wordpress-debian-php:<tag>`. For the slot add `--slot staging`.
-5. **Read the image the platform pulled.** In the Log Analytics workspace (portal, Logs), after the restart:
+5. **Read the image the platform pulled.** In the Log Analytics workspace (portal, Logs), after the restart. Make the time longer if the
+   restart was more than two hours ago:
 
    ```kusto
    AppServicePlatformLogs
    | where TimeGenerated > ago(2h)
    | where _ResourceId contains "<app-name>"
    | where Message has_any ("Pulling image", "Creating container with image")
-   | project TimeGenerated, Message
+   | project TimeGenerated, _ResourceId, Host, Message
    | order by TimeGenerated desc
    ```
 
@@ -132,6 +133,10 @@ stateDiagram-v2
    failure above. The `Creating container with image` line is the one that proves a start; a `Pulling image` line alone
    does not, because a pull can succeed without a container being created from it. The query shape comes from the log
    categories the module enables; the exact message text can differ by platform version.
+
+   Each server of the plan starts its own container. Check the newest start of every `Host`, not only the newest line of all: one server can
+   still run the old image. The staging slot has lines of its own, with a `_ResourceId` that ends in `/slots/staging`, only if you set
+   `staging_slot_diagnostic_settings`.
 6. **Check PHP inside the container:**
 
    ```bash

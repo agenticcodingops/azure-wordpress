@@ -2,7 +2,7 @@
 
 - Has the documented v5.1.0 getting-started deployment completed successfully against live Azure, rather than only a mocked provider ([test record](../getting-started.md#how-this-configuration-was-tested))?
 - Has anyone deployed a site with OpenTofu? CI runs only `init` and `validate` with it ([repository README](../../README.md#limits)).
-- Which Azure CLI, GitHub CLI, Git, and operating-system versions are supported on a clean operator machine ([getting started prerequisites](../getting-started.md#prerequisites))?
+- Which Azure CLI, GitHub CLI, Git, and operating-system versions are supported on a clean operator machine ([getting started prerequisites](../getting-started.md#before-you-start))?
 - What are the production uptime, request latency, error rate, recovery time, recovery point, traffic volume, and resource-utilization measurements for deployed sites ([operations alerting](../operations/alerting.md), [backup runbook](../operations/backup-and-restore.md))?
 - How many real production sites or organizations use the modules, and what configurations do they run ([repository README](../../README.md))?
 - What were the start time, end time, run URL, result, and artifacts for each CI validation cited by the repository ([validation workflow](../../.github/workflows/validate.yml))?

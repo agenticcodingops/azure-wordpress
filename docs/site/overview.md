@@ -6,7 +6,7 @@ Release 5.1.0 is the version in [`.release-please-manifest.json`](../../.release
 
 ## Install
 
-There is no single installer. Getting started documents the module source a newcomer pins, and the first command they run from `infra/nonprod` after writing that configuration ([the configuration](../getting-started.md#the-configuration), [step 4](../getting-started.md#step-4-lock-the-provider-versions)):
+There is no single installer. Getting started documents the module source a newcomer pins, and the first command they run from `infra/nonprod` after writing that configuration ([the configuration](../getting-started.md#step-2-write-the-configuration), [step 3](../getting-started.md#step-3-lock-the-provider-versions)):
 
 ```hcl
 source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
@@ -45,7 +45,7 @@ The diagrams are in [How it works](how-it-works.md).
 The repository README lists the parts one call creates (web app, staging slot, database, secrets, storage, networking and monitoring) and, separately, what is off until it is set: a CDN, alerts, availability tests, scheduled web app backups and passwordless database login ([repository README](../../README.md#features)). The code behind that list is under [What one call deploys](#what-one-call-deploys).
 
 This repository is for operators who deploy one or more WordPress sites with Terraform on Azure ([architecture](../architecture.md#at-a-glance)). CI tests Terraform. It also runs `init` and `validate` with OpenTofu, but not the test suites, because most of them do not pass there yet. No deployment with OpenTofu is recorded ([repository README](../../README.md#limits)).
-Its smallest documented deployment is for an evaluation or non-production site, while its production guide is for teams using remote state, CI and approval-controlled production deployment ([getting started](../getting-started.md#when-to-use), [deployment guide](../deployment-guide.md#purpose)).
+Its smallest documented deployment is for an evaluation or non-production site, while its production guide is for teams using remote state, CI and approval-controlled production deployment ([getting started](../getting-started.md), [deployment guide](../deployment-guide.md)).
 
 The `wordpress-site` composition module creates one site and calls modules for networking, private DNS, MySQL, storage, Key Vault and App Service. A CDN module runs only for the provider switch described above. Monitoring resources that the default call creates are Application Insights, the Log Analytics workspace, and the web app and MySQL diagnostic settings ([architecture](../architecture.md#deployment-order)).
 The CDN choice is Cloudflare, Azure Front Door, or direct access, and direct is the default ([architecture](../architecture.md#at-a-glance)).
