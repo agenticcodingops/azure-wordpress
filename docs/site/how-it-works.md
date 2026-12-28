@@ -16,10 +16,11 @@
 What one call creates. The default call follows the "Default call" branch. The "Only when set" branch is empty unless the consumer changes those inputs.
 
 ```mermaid
-flowchart TB
-    call["One call to modules/wordpress-site"]
-    call --> def["Default call"]
-    call --> opt["Only when set"]
+%%{init: {"flowchart": {"wrappingWidth": 460, "padding": 8}}}%%
+flowchart LR
+    onecall["One call to modules/wordpress-site"]
+    onecall --> def["Default call"]
+    onecall --> opt["Only when set"]
     def --> rg["Site resource group"]
     def --> net["Virtual network, three subnets, private DNS zone"]
     def --> db["MySQL Flexible Server on the delegated subnet"]

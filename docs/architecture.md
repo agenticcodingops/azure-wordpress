@@ -23,56 +23,53 @@ code nor Microsoft's documentation settles a question, the text says **UNKNOWN**
 
 ## At a glance
 
-One site, and the way a request reaches WordPress. Dashed lines and boxes marked "optional" are there only when you turn
-them on. The [repository README](../README.md#architecture) shows the same diagram and says what each group is for, so
-change both together. The sections below give the detail.
+One site, and the way a request reaches WordPress. Dashed lines lead to or from parts that work only when you set them
+up. The [repository README](../README.md#architecture) shows the same diagram and explains its groups. Change both
+together: `scripts/check-doc-anchors.py` fails when they differ. The sections below give the detail.
 
 ```mermaid
-%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"nodeSpacing": 16, "rankSpacing": 24, "padding": 10, "subGraphTitleMargin": {"top": 8, "bottom": 18}}}}%%
+%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"nodeSpacing": 16, "rankSpacing": 30, "padding": 10, "wrappingWidth": 300, "subGraphTitleMargin": {"top": 4, "bottom": 10}}}}%%
 flowchart TB
     people(["Visitors and administrators"])
 
-    subgraph edge["cdn_provider: one of these"]
-        direct["No CDN<br/>(default)"]
-        cf["Cloudflare<br/>(optional)"]
-        afd["Front Door<br/>(optional)"]
-    end
+    direct["No CDN (default)<br/>cdn_provider = direct<br/>admits any address"]
+    cf["Cloudflare (optional)<br/>cdn_provider = cloudflare<br/>admits Cloudflare only"]
+    afd["Azure Front Door (optional)<br/>cdn_provider = azure_front_door<br/>admits your profile only"]
 
     subgraph rg["Site resource group"]
-        subgraph web["App Service plan"]
-            app["Web app<br/>WordPress"]
-            slot["Staging slot<br/>S or P plan"]
+        subgraph web["App Service plan (own or shared)"]
+            direction LR
+            app["Web app<br/>WordPress container"]
+            slot["Staging slot<br/>S and P plans"]
+            slot -->|"swap"| app
         end
         subgraph vnet["Virtual network"]
-            snetapp["App subnet"]
-            snetdb[("MySQL<br/>database subnet")]
+            direction LR
+            subgraph snetapp["App subnet"]
+                vi["Outbound traffic"]
+            end
+            subgraph snetdb["Database subnet"]
+                mysql[("MySQL")]
+            end
+            snetapp -->|"TCP 3306"| snetdb
         end
-        dns["Private DNS<br/>zone"]
-        kv["Key Vault"]
-        mon["Monitoring"]
-        st[("Storage")]
+        kv["Key Vault<br/>secrets"]
+        st[("Storage<br/>account")]
+        appi["Application<br/>Insights"]
+        law["Log Analytics<br/>workspace"]
+        dns["Private DNS zone"]
     end
 
-    subgraph shared["Shared resource group (optional)"]
-        splan["Shared plan,<br/>web app, slot"]
-    end
-
-    people -->|"HTTPS"| direct
-    people -.->|"HTTPS"| cf
-    people -.->|"HTTPS"| afd
-    direct -->|"any<br/>address"| app
-    cf -.->|"Cloudflare<br/>only"| app
-    afd -.->|"your profile<br/>only"| app
-    app -->|"database"| snetapp
-    snetapp -->|"port 3306"| snetdb
-    snetdb ---|"private name"| dns
-    app -->|"secrets"| kv
-    app -->|"logs"| mon
-    app -.->|"backups<br/>(optional)"| st
-    kv ~~~ mon
-    kv ~~~ st
-    slot ~~~ snetapp
-    dns ~~~ splan
+    people -->|"HTTPS"| direct --> web
+    people -.->|"HTTPS"| cf -.-> web
+    people -.->|"HTTPS"| afd -.-> web
+    web -->|"VNet integration"| vnet
+    web -->|"managed identity"| kv
+    web -->|"web app logs"| law
+    web -.->|"telemetry<br/>(optional)"| appi
+    web -.->|"backups<br/>(optional)"| st
+    appi -->|"stored in"| law
+    vnet ---|"name lookup"| dns
 
     classDef person fill:#57606a,stroke:#8c959f,color:#ffffff
     classDef entry fill:#8a4600,stroke:#d4872c,color:#ffffff
@@ -83,11 +80,11 @@ flowchart TB
     classDef group fill:none,stroke:#8c959f
     class people person
     class direct,cf,afd entry
-    class app,slot,splan,snetapp compute
-    class snetdb,st,dns data
-    class kv,mon support
-    class cf,afd,splan optional
-    class edge,rg,web,vnet,shared group
+    class app,slot,vi compute
+    class mysql,st,dns data
+    class kv,law,appi support
+    class cf,afd optional
+    class rg,web,vnet,snetapp,snetdb group
 ```
 
 - One call to `modules/wordpress-site` deploys one site.
