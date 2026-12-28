@@ -11,9 +11,12 @@ body:
   - type: input
     id: terraform-version
     attributes:
-      label: Terraform/OpenTofu Version
-      description: Output of `tofu version` or `terraform version`
-      placeholder: "v1.6.0"
+      label: Terraform or OpenTofu version
+      description: >-
+        Output of `terraform version` or `tofu version`. CI tests Terraform. It also runs `init` and `validate` with
+        OpenTofu, but not the test suites, because most of them do not pass there yet. No deployment with OpenTofu
+        is recorded.
+      placeholder: "Terraform v1.9.8"
     validations:
       required: true
 
@@ -81,7 +84,7 @@ body:
       description: Provide steps to reproduce the issue
       placeholder: |
         1. Configure module with...
-        2. Run `tofu apply`
+        2. Run `terraform apply`
         3. See error...
     validations:
       required: true

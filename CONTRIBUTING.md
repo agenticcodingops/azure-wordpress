@@ -55,6 +55,12 @@ the module a second time. A root without a suite fails the job, and so does `mod
 A third job runs the same loop on the modules' floor (`TERRAFORM_VERSION_FLOOR`). It runs no suite, because mock
 providers need Terraform 1.7 or newer. Repeat the loop with a binary of that version too.
 
+A fourth job, "Validate on OpenTofu", runs `init` and `validate` for every module and for the README's complete
+example with the two OpenTofu versions in the same workflow (`OPENTOFU_VERSION`, `OPENTOFU_VERSION_FLOOR`). Run the
+same check with `bash scripts/tests/validate_opentofu.sh` (set `TOFU` to choose the binary). It works on a temporary
+copy and leaves nothing in the checkout. CI does not run the test suites on OpenTofu, because most of them do not
+pass there yet.
+
 CI starts without module lock files. If local initialization created `.terraform/`
 directories or module lock files, remove them before checking generated documentation.
 

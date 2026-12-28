@@ -39,7 +39,8 @@ and choose a CDN; [`examples/basic-site`](../examples/basic-site/) shows Cloudfl
   uses.
 - **The Azure CLI**, signed in, for step 1 and Verify.
 - **Terraform 1.6.0 or later** (`modules/wordpress-site/main.tf:15`). The module's own CI validates on 1.17.2, on
-  1.9.8 and on 1.6.6; the configuration below was tested on 1.9.8.
+  1.9.8 and on 1.6.6; the configuration below was tested on 1.9.8. CI also runs `init` and `validate` with OpenTofu,
+  but not the test suites, because most of them do not pass there yet. No deployment with OpenTofu is recorded.
 - **Outbound access from the runner:**
   - `github.com` and `release-assets.githubusercontent.com`, for the module source and for the `azapi` and
     `cloudflare` provider downloads (the registry sends those to GitHub release downloads, which redirect to

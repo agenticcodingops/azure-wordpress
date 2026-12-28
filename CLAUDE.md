@@ -35,7 +35,7 @@ yourself when the task needs it and no matching file has been opened. A tool tha
 
 ## Project Overview
 
-Reusable Terraform/OpenTofu modules for deploying WordPress on Azure. A consumer repository calls the composition module at `modules/wordpress-site`, which orchestrates 10 sub-modules in a two-layer dependency model.
+Reusable Terraform modules for deploying WordPress on Azure. CI tests Terraform; with OpenTofu it runs only `init` and `validate`. A consumer repository calls the composition module at `modules/wordpress-site`, which orchestrates 10 sub-modules in a two-layer dependency model.
 
 ## Commands
 
@@ -92,6 +92,10 @@ for tf in terraform "$TF_CONSUMER" "$TF_FLOOR"; do
   # leave nothing behind: lock files make terraform-docs resolve providers differently from CI
   rm -rf modules/*/.terraform modules/*/.terraform.lock.hcl
 done
+
+# validate.yml "Validate on OpenTofu": init and validate only, on a temporary copy. TOFU is the path of a tofu
+# binary; CI runs it on OPENTOFU_VERSION and on OPENTOFU_VERSION_FLOOR. Most suites do not pass on OpenTofu.
+TOFU="${TOFU:?set TOFU to the path of a tofu binary}" bash scripts/tests/validate_opentofu.sh
 
 # validate.yml "Checkov": Checkov 3.4.15 (bridgecrewio/checkov-action v12.3151.0), as the suffixed install this file prescribes (keep plain checkov off PATH)
 RENDER_EDGES_DUPLICATE_ITER_COUNT=50 checkov@3415 -d . --framework terraform --quiet --skip-check CKV_TF_1,CKV_TF_2,CKV_AZURE_225,CKV_AZURE_13,CKV_AZURE_88,CKV_AZURE_222,CKV_AZURE_17,CKV_AZURE_94,CKV_AZURE_189,CKV_AZURE_109,CKV_AZURE_41,CKV_AZURE_211,CKV_AZURE_212,CKV_AZURE_206,CKV_AZURE_33,CKV_AZURE_59,CKV_AZURE_34,CKV2_AZURE_32,CKV2_AZURE_56,CKV2_AZURE_21,CKV2_AZURE_40,CKV2_AZURE_33,CKV2_AZURE_1

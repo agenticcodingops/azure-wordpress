@@ -24,7 +24,8 @@ Check a complete configuration on your own machine. You need no Azure account fo
 ### Prerequisites
 
 - Git
-- [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.6.0
+- [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.6.0. If you use OpenTofu instead, read
+  [what CI checks with it](#limits) first.
 
 To deploy, you also need Azure subscriptions, remote state (a shared, protected place for Terraform's records) and a
 pipeline (an automated job that runs Terraform). [Getting started](docs/getting-started.md#prerequisites) lists them.
@@ -236,8 +237,9 @@ through [Cloudflare](docs/architecture.md#request-flow-cloudflare) and
 - **Not proven on live Azure.** This repository has no record of anyone applying the v5.1.0 getting-started
   configuration to Azure. That configuration was planned at an earlier release with a stand-in that never contacts
   Azure ([test record](docs/getting-started.md#how-this-configuration-was-tested)).
-- **Tested with Terraform only.** CI, the automatic checks on each change, runs Terraform 1.17.2, 1.9.8 and 1.6.6. It
-  does not run OpenTofu, and it does not deploy a site.
+- **CI tests Terraform.** CI, the automatic checks on each change, runs the test suites on Terraform and does not deploy
+  a site. It also runs `init` and `validate` with OpenTofu. It does not run the test suites on OpenTofu, because most of
+  them do not pass there yet, and nobody has recorded a deployment with it.
 
 See [Limits](docs/site/limits.md) for the longer list, and [open questions](docs/site/gaps.md) for what is not known.
 
