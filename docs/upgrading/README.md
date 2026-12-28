@@ -1,41 +1,39 @@
-# Upgrade guide
+# Which notes to read
 
-Latest release: **v5.1.0**. Pin module sources with `?ref=v5.1.0`. Releases are listed on the [Releases](https://github.com/agenticcodingops/azure-wordpress/releases) page.
+Read the note for every step between your release and the one that you want. Then follow
+[Upgrade the modules](../operations/upgrade-the-module.md), which has the steps for any release.
 
-These pages hold the upgrade notes that were in the repository README, in `modules/wordpress-site/README.md`, and in the changelog's upgrade-path sections. Changelog text is copied unchanged. A statement about what a release changed is cited to [`CHANGELOG.md`](../../CHANGELOG.md) or to that version's [release notes](https://github.com/agenticcodingops/azure-wordpress/releases). Where neither states a plan diff, or whether anything is replaced or destroyed, the page says **UNKNOWN**.
+The latest release is **v5.1.0**. The [releases page](https://github.com/agenticcodingops/azure-wordpress/releases) lists them all.
 
-Read every page between the release you are on and the release you are moving to.
+| From | To | What you do | Note |
+| --- | --- | --- | --- |
+| 1.x | 2.0 | **Act before you apply.** Several defaults change, and one can replace the production database | [Version 1 to 2](v1-to-v2.md) |
+| 2.0 | 3.0 | **Act before you apply** if you have a nonprod site | [Version 2 to 3](v2-to-v3.md) |
+| 3.0 | 4.0 | Allow azurerm 5 in your configuration. Covers 3.1.0 too | [Version 3 to 4](v3-to-v4.md) |
+| 4.0 | 4.1.0 | Check whether you set the container image. Go directly to 4.1.1 | [Version 4.0 to 4.1](v4.0-to-v4.1.md) |
+| 4.1.0 | 4.1.1 | Read the note | [Version 4.1.0 to 4.1.1](v4.1.0-to-v4.1.1.md) |
+| 4.1.1 | 4.3.0 | Change the version. New features are off. Covers 4.2.0 too | [Version 4.1.1 to 4.3.0](v4.1.1-to-v4.3.0.md) |
+| 4.3.0 | 4.3.1 | Change the version. No module changes | [Changelog](../../CHANGELOG.md#431-2026-10-25) |
+| 4.3.1 | 4.3.2 | Read the plan if you use Front Door | [Below](#front-door-from-431-to-432) |
+| 4.3.2 | 4.3.3 | Change the version. No module changes | [Changelog](../../CHANGELOG.md#433-2026-11-10) |
+| 4.3.3 | 4.3.4 | **Read the note before you apply** if you ever set `enable_waf = true` for Cloudflare | [Removal of a Cloudflare ruleset](../../modules/cloudflare/README.md#upgrading-managed-phase-ruleset-removal), [changelog](../../CHANGELOG.md#434-2026-11-12) |
+| 4.3.4 | 4.3.5 | Read the note if you use Front Door. You change nothing in the state by hand | [Front Door access restrictions](front-door-origin-restrictions.md), [caching rules](../../modules/front-door/README.md#caching-rules), [changelog](../../CHANGELOG.md#435-2026-11-12) |
+| 4.3 | 5.0 | Delete two inputs that nothing read, if you set them. No resource changes | [Version 4.3 to 5.0](v4.3-to-v5.0.md) |
+| 5.0 | 5.1 | Change the version. New inputs are off. **If you copy an example again, read the note first**, because the examples now set MySQL 8.4 | [Version 5.0 to 5.1](v5.0-to-v5.1.md) |
 
-When taking the origin restriction ownership change, also follow
-[Front Door origin access restrictions](front-door-origin-restrictions.md). It needs no manual state step.
+Two pages are about other versions than those of the modules:
 
-| Transition | Page | Releases on the page |
-| --- | --- | --- |
-| v1 to v2 | [v1 to v2](v1-to-v2.md) | v2.0.0 |
-| v2 to v3 | [v2 to v3](v2-to-v3.md) | v3.0.0 |
-| v3 to v4 | [v3 to v4](v3-to-v4.md) | v3.1.0, v4.0.0 |
-| 4.0 to 4.1 | [4.0 to 4.1](v4.0-to-v4.1.md) | v4.0.1, v4.0.2, v4.1.0 |
-| 4.1.0 to 4.1.1 | [4.1.0 to 4.1.1](v4.1.0-to-v4.1.1.md) | v4.1.1 |
-| 4.1.1 to 4.3.0 | [4.1.1 to 4.3.0](v4.1.1-to-v4.3.0.md) | v4.2.0, v4.3.0 |
-| 4.3.0 to 4.3.1 | no page: v4.3.1 changes one CI workflow and no module ([changelog](../../CHANGELOG.md#431-2026-10-25)); a consumer on v4.3.0 plans no changes | v4.3.1 |
-| 4.3.1 to 4.3.2 | no page: v4.3.2 attaches the Front Door caching rule set to the route (#138, fixed in #140; the changelog entry is written when the release is cut, so this row cites the pull request). A consumer with `cdn_provider = "azure_front_door"` plans in-place updates of the route and of the three rules' orders (the admin rule moves from order 0, a global rule in Azure's terms, to order 1) and nothing else; any other consumer plans no changes. After apply, `wp-admin/` and `wp-login.php` are no longer cached at the edge and `wp-content/uploads/` and static assets are cached for the configured minutes | v4.3.2 |
-| 4.3.2 to 4.3.3 | no page: v4.3.3 changes CI tooling and no module ([changelog](../../CHANGELOG.md#433-2026-11-10)) | v4.3.3 |
-| 4.3.3 to 4.3.4 | no page: v4.3.4 removes the Cloudflare module's managed-phase ruleset ([changelog](../../CHANGELOG.md#434-2026-11-12)). The note is in the Cloudflare module README, [Upgrading: managed-phase ruleset removal](../../modules/cloudflare/README.md#upgrading-managed-phase-ruleset-removal): read it before you apply if `enable_waf = true` ever created that ruleset | v4.3.4 |
-| 4.3.4 to 4.3.5 | [Front Door origin access restrictions](front-door-origin-restrictions.md) for the origin restriction ownership change (#167). The same release splits the Front Door static cache rule (#171); that note is in the Front Door module README under [Caching Rules](../../modules/front-door/README.md#caching-rules) ([changelog](../../CHANGELOG.md#435-2026-11-12)) | v4.3.5 |
-| 4.3 to 5.0 | [4.3 to 5.0](v4.3-to-v5.0.md): removes two inputs that nothing read. A direct caller of `modules/cloudflare` must delete the `cloudflare_account_id` argument, and a caller of `modules/wordpress-site` that sets the deprecated `plan_density_limit` must delete that argument; nobody else has to change anything, and no resource changes. The `azapi` provider requirement stays | v5.0.0 |
-| 5.0 to 5.1 | [5.0 to 5.1](v5.0-to-v5.1.md): adds optional inputs, off by default, and lets `modules/cloudflare` accept zones such as `example.co.uk`. A consumer who changes only `?ref=` plans no resource changes and has nothing to edit. A refreshed copy of an example, the README quick start or the getting-started configuration now sets MySQL 8.4: on a server that runs 8.0, set `mysql_version = "8.0.21"` first, because the upgrade cannot be undone | v5.1.0 |
-| MySQL 8.0 to 8.4 | [MySQL 8.0 to 8.4](mysql-8.0-to-8.4.md) | input added in v4.1.0 |
-| PHP security release | [Taking a PHP security release with a dated image tag](php-security-release.md) | any release: `wordpress_version` |
+- [Which MySQL version a new site gets](mysql-8.0-to-8.4.md)
+- [Take a PHP security release](php-security-release.md)
 
-The v2 to v3 page has the Key Vault lifecycle diagram. The PHP security release page is not a module upgrade: it covers the day the PHP project ships a security fix and the floating image tags have not moved, with the registry reads, the proof after the container start, the soak and the rollback. Patch, minor, and major guarantees stay in the repository README under [Version guarantees](../../README.md#version-guarantees).
+[Version guarantees](../../README.md#version-guarantees) says what a patch, a minor and a major release can change.
 
-## How to upgrade
+## Front Door, from 4.3.1 to 4.3.2
 
-Moved from the repository README:
+With `cdn_provider = "azure_front_door"`, the plan updates the route and the order of its three caching rules in place, and nothing else. After the
+apply, Front Door no longer caches `wp-admin/` and `wp-login.php`. It caches `wp-content/uploads/` and static files for the minutes that you
+set. Other sites see no change ([pull request 140](https://github.com/agenticcodingops/azure-wordpress/pull/140)).
 
-1. Check the [CHANGELOG](../../CHANGELOG.md) for the target version
-2. Look for **BREAKING CHANGES** — these require configuration updates
-3. Update the `?ref=` tag in all module source URLs
-4. Run `terraform init -upgrade` to fetch the new version
-5. Run `terraform plan` to review changes before applying
+## Next step
 
+[Upgrade the modules](../operations/upgrade-the-module.md).

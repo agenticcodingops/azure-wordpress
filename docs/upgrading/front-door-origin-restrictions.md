@@ -1,4 +1,4 @@
-# Front Door origin access restrictions
+# Front Door access restrictions
 
 The composition now passes the Front Door profile's `resource_guid` into the app-service module. One resource
 owns each origin access-restriction list: the production app and its staging slot both include the same Front
