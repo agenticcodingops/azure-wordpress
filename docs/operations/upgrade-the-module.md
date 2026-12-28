@@ -9,7 +9,7 @@ minor and a major release; a major release needs the extra reading in step 1.
 
 - The release you run now, and the one you want. Releases are cut by release-please from conventional commits, so
   `fix:` is a patch, `feat:` a minor and `feat!:` or a `BREAKING CHANGE:` footer a major
-  ([Version guarantees](../../README.md#version-guarantees)).
+  ([Version guarantees](../reference/defaults-and-versions.md#version-guarantees)).
 - Terraform at the version your CI uses. This repository validates with Terraform 1.17.2 and with 1.9.8, the
   version that [Set up the pipeline](../set-up-the-pipeline.md) uses; the modules accept 1.6.0 or later. For OpenTofu, see
   [Limits](../../README.md#limits).

@@ -253,7 +253,7 @@ what breaks when you turn basic auth off.
   scheduled App Service backup and the optional `MICROSOFT_AZURE_ACCOUNT_KEY` app
   setting both use the account key. `storage_key_secret_enabled = false` stops
   writing that key to Key Vault; it needs `app_service_storage_plugin_app_settings_enabled = false`
-  first. See [Retiring the `storage-key` secret](../README.md#retiring-the-storage-key-secret).
+  first. See [Retiring the `storage-key` secret](reference/secrets.md#retiring-the-storage-key-secret).
 - Infrastructure (double) encryption is on (`modules/storage/main.tf:32`).
 - The SAS expiry policy is 7 days with action `Log` (`modules/storage/main.tf:46-49`).
   With `Log`, "requests made with out-of-policy SAS are allowed"; they are only logged, and
@@ -302,7 +302,7 @@ The module stores up to three secrets of its own in the site's vault: `db-passwo
 beside them and cannot overwrite a module-owned name (`modules/wordpress-site/main.tf:568`).
 With the opt-out, `storage-key` is no longer module-owned, so a consumer
 `extra_secrets["storage-key"]` is written as given, and the vault then holds two module
-secrets. See [Retiring the `storage-key` secret](../README.md#retiring-the-storage-key-secret).
+secrets. See [Retiring the `storage-key` secret](reference/secrets.md#retiring-the-storage-key-secret).
 
 By default, Terraform does not write these values into the app's settings. It writes Key
 Vault references, which App Service resolves at run time:

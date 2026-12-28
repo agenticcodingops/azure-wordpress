@@ -12,7 +12,7 @@ Azure charges for this site from the moment it exists. See [Understand the Azure
 
 <img src="assets/from-empty-folder-to-site.svg" width="520" alt="From an empty folder to a running site, in eight steps. On your computer: 1, check the configuration. This needs no Azure account. Once, by an administrator: 2, create the state store. 3, create the sign-in for GitHub. 4, add the workflow. For each site: 5, open a pull request. 6, read the plan. 7, merge, and GitHub creates the site. 8, sign in and change the password.">
 
-This guide is steps 5 to 8 of the picture.
+This guide covers the part "For each site" in the picture. Its own steps have other numbers.
 
 ## Before you start
 
@@ -180,6 +180,10 @@ Keep `infra/nonprod/backend.hcl` as it is.
 > [!WARNING]
 > **`mysql_version = "8.4"` is for a new server only.** On an existing 8.0 server it starts an upgrade that you cannot
 > undo. Read [Upgrade MySQL to 8.4](operations/mysql-major-version-upgrade.md) first.
+
+This is what the configuration creates:
+
+<img src="assets/how-it-works.svg" width="520" alt="You write one module call in main.tf. Terraform then creates these in Azure: a web app that runs WordPress in a Linux container, on its own App Service plan; a staging slot, a second app for testing that shares the database; a MySQL database on a private subnet with no public address; a Key Vault that holds the database password and other secrets; a storage account with one container, closed to public access; monitoring with Application Insights and Log Analytics; and a virtual network, through which the web app reaches the database. By default visitors reach the web app directly, with no CDN, and it is open to every address. You can add Cloudflare or Azure Front Door. The module's alerts and availability tests are off by default.">
 
 [Why the configuration looks like this](#why-the-configuration-looks-like-this) explains each choice.
 

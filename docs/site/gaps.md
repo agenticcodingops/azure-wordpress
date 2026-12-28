@@ -15,4 +15,4 @@
 - Which security, privacy, compliance, data-residency, accessibility, and service-level requirements are intended for deployments ([security model](../security-model.md))?
 - What operating ownership, on-call coverage, escalation route, maintenance window, and incident process should a consuming team use ([operations index](../operations/README.md))?
 - What are the measured monthly costs for real deployments, including traffic, logs, backups, DNS, support, and taxes rather than dated list-price estimates ([cost guide](../cost.md))?
-- Is the repository's documented SMTP approach tested with any relay and plugin combination, and what delivery results were observed ([README SMTP section](../../README.md#outbound-email-smtp-relay))?
+- Is the repository's documented SMTP approach tested with any relay and plugin combination, and what delivery results were observed ([Send email from WordPress](../reference/outbound-email.md))?

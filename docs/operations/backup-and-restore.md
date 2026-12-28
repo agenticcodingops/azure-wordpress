@@ -46,7 +46,7 @@ how far back a restore can go. The second lists the backups App Service has made
 schedule has run). The field names were not checked against a live server here.
 
 Defaults when you set nothing: production keeps 30 days with geo-redundant backup, nonprod keeps 7 days without
-(`modules/wordpress-site/main.tf`, [README, Environment-aware Defaults](../../README.md#environment-aware-defaults)).
+(`modules/wordpress-site/main.tf`, [Environment-aware defaults](../reference/defaults-and-versions.md#environment-aware-defaults)).
 `geo_redundant_backup` is fixed when the server is created: changing it on an existing server replaces the server.
 
 ### 2. MySQL point-in-time restore

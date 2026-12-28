@@ -61,7 +61,7 @@ plan fails otherwise:
 3. Set `storage_key_secret_enabled = false`. You can do this in the same pull request.
 
 **The apply deletes the secret.** A `CanNotDelete` lock does not stop that. In a vault without purge protection, the nonprod default, the
-secret is gone for good. See [Retiring the `storage-key` secret](../../README.md#retiring-the-storage-key-secret).
+secret is gone for good. See [Retiring the `storage-key` secret](../reference/secrets.md#retiring-the-storage-key-secret).
 
 ## Use the database without a password
 

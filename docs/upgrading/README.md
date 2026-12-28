@@ -26,7 +26,7 @@ Two pages are about other versions than those of the modules:
 - [Which MySQL version a new site gets](mysql-8.0-to-8.4.md)
 - [Take a PHP security release](php-security-release.md)
 
-[Version guarantees](../../README.md#version-guarantees) says what a patch, a minor and a major release can change.
+[Version guarantees](../reference/defaults-and-versions.md#version-guarantees) says what a patch, a minor and a major release can change.
 
 ## Front Door, from 4.3.1 to 4.3.2
 

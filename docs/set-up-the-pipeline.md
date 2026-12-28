@@ -7,8 +7,12 @@ this page, you have:
 - a sign-in that lets GitHub change your test subscription, with no password stored in GitHub;
 - a GitHub workflow that shows a plan on each pull request, and applies it after you merge.
 
-This page sets up one test environment, called `nonprod`. It creates no WordPress site. For a test site, leave out the
-production identity and the production job. You add them later, in [Prepare for production](deployment-guide.md).
+This page sets up one test environment, called `nonprod`. It creates no WordPress site. You add production later, in
+[Prepare for production](deployment-guide.md).
+
+<img src="assets/from-empty-folder-to-site.svg" width="520" alt="From an empty folder to a running site, in eight steps. On your computer: 1, check the configuration. This needs no Azure account. Once, by an administrator: 2, create the state store. 3, create the sign-in for GitHub. 4, add the workflow. For each site: 5, open a pull request. 6, read the plan. 7, merge, and GitHub creates the site. 8, sign in and change the password.">
+
+This page covers the part "Once, by an administrator" in the picture. Its own steps have other numbers.
 
 ## Before you start
 
