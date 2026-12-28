@@ -74,11 +74,11 @@ resource "azurerm_subnet" "db" {
 # Private Endpoint Subnet
 # Reserved: no module in this repository creates a private endpoint in it, and it has no NSG
 resource "azurerm_subnet" "private_endpoints" {
-  #checkov:skip=CKV2_AZURE_31:no module here creates a private endpoint in this subnet, and with private_endpoint_network_policies set to Disabled Azure would not apply an NSG to one
   name                 = "snet-pe-${var.site_name}"
   resource_group_name  = var.resource_group_name
   virtual_network_name = azurerm_virtual_network.main.name
   address_prefixes     = [var.private_endpoint_subnet_cidr]
+
   # Azure's default, not a requirement: NSG rules and user-defined routes do not apply to private endpoints here
   private_endpoint_network_policies = "Disabled"
 }
