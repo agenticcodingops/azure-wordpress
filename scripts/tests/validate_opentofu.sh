@@ -15,6 +15,8 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # Work on a copy, so that no .terraform folder or lock file is left in the checkout or taken from it.
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+# A data folder set by the caller would be shared by every folder below and would outlive this run.
+unset TF_DATA_DIR
 cp -R "$root/modules" "$work/modules"
 find "$work/modules" \( -name .terraform -o -name .terraform.lock.hcl \) -prune -exec rm -rf -- {} +
 
