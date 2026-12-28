@@ -23,6 +23,73 @@ code nor Microsoft's documentation settles a question, the text says **UNKNOWN**
 
 ## At a glance
 
+One site, and the way a request reaches WordPress. Dashed lines and boxes marked "optional" are there only when you turn
+them on. The [repository README](../README.md#architecture) shows the same diagram and says what each group is for, so
+change both together. The sections below give the detail.
+
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"nodeSpacing": 16, "rankSpacing": 24, "padding": 10, "subGraphTitleMargin": {"top": 8, "bottom": 18}}}}%%
+flowchart TB
+    people(["Visitors and administrators"])
+
+    subgraph edge["cdn_provider: one of these"]
+        direct["No CDN<br/>(default)"]
+        cf["Cloudflare<br/>(optional)"]
+        afd["Front Door<br/>(optional)"]
+    end
+
+    subgraph rg["Site resource group"]
+        subgraph web["App Service plan"]
+            app["Web app<br/>WordPress"]
+            slot["Staging slot<br/>S or P plan"]
+        end
+        subgraph vnet["Virtual network"]
+            snetapp["App subnet"]
+            snetdb[("MySQL<br/>database subnet")]
+        end
+        dns["Private DNS<br/>zone"]
+        kv["Key Vault"]
+        mon["Monitoring"]
+        st[("Storage")]
+    end
+
+    subgraph shared["Shared resource group (optional)"]
+        splan["Shared plan,<br/>web app, slot"]
+    end
+
+    people -->|"HTTPS"| direct
+    people -.->|"HTTPS"| cf
+    people -.->|"HTTPS"| afd
+    direct -->|"any<br/>address"| app
+    cf -.->|"Cloudflare<br/>only"| app
+    afd -.->|"your profile<br/>only"| app
+    app -->|"database"| snetapp
+    snetapp -->|"port 3306"| snetdb
+    snetdb ---|"private name"| dns
+    app -->|"secrets"| kv
+    app -->|"logs"| mon
+    app -.->|"backups<br/>(optional)"| st
+    kv ~~~ mon
+    kv ~~~ st
+    slot ~~~ snetapp
+    dns ~~~ splan
+
+    classDef person fill:#57606a,stroke:#8c959f,color:#ffffff
+    classDef entry fill:#8a4600,stroke:#d4872c,color:#ffffff
+    classDef compute fill:#0a5a9c,stroke:#4493f8,color:#ffffff
+    classDef data fill:#1a6b3c,stroke:#3fb950,color:#ffffff
+    classDef support fill:#6639a6,stroke:#a371f7,color:#ffffff
+    classDef optional stroke-dasharray:6 4
+    classDef group fill:none,stroke:#8c959f
+    class people person
+    class direct,cf,afd entry
+    class app,slot,splan,snetapp compute
+    class snetdb,st,dns data
+    class kv,mon support
+    class cf,afd,splan optional
+    class edge,rg,web,vnet,shared group
+```
+
 - One call to `modules/wordpress-site` deploys one site.
 - `cdn_provider` chooses the edge: `cloudflare`, `azure_front_door` or `direct`. The default is `direct`. Only one
   edge is created.
@@ -47,7 +114,11 @@ code nor Microsoft's documentation settles a question, the text says **UNKNOWN**
 - The composition creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
 
 Sources: `modules/wordpress-site/variables.tf:532-541` (`cdn_provider`), `modules/app-service/main.tf:24`,
-`:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-396`, `:516-522`.
+`:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-396`, `:516-522`. For the
+diagram also: `modules/wordpress-site/main.tf:162-181`, `:186-208`, `:230-231`, `:333-363`, `:455-506`, `:528-578`,
+`:593-732`, `:764-829`, `:972-994`, `:1030-1064`; `modules/app-service/main.tf:178-215`, `:261-319`,
+`:358-373`, `:487`; `modules/networking/main.tf:14-72`, `:137-183`; `modules/dns-zones/main.tf:7-27`;
+`modules/shared-infrastructure/main.tf:43-66`.
 
 ## Container view
 
@@ -72,7 +143,7 @@ flowchart TB
         subgraph mon["Monitoring, created inline"]
             law[("Log Analytics workspace<br/>created, or one you pass in")]
             appi["Application Insights"]
-            alerts["Alert rules"]
+            alerts["Alert rules<br/>when an alert route is set"]
             ag["Action group<br/>when alert_recipients is set"]
         end
     end
@@ -87,7 +158,7 @@ flowchart TB
     app --- slot
     app -->|"MySQL over the virtual network"| mysql
     app -->|"Key Vault references"| kv
-    app -->|"plugin uploads"| st
+    app -.->|"backups or plugin uploads, when set up"| st
     slot -->|"same database settings"| mysql
     slot -->|"own identity"| kv
     appi --> law
@@ -250,11 +321,13 @@ sequenceDiagram
         App->>App: Access restrictions allow Cloudflare ranges and 168.63.129.16, deny the rest
         App->>DB: SQL over the virtual network
         DB-->>App: Rows
-        App-->>CF: HTML, with media URLs on the blob endpoint
+        App-->>CF: Response
         CF-->>B: Response
     end
-    B->>Blob: GET each media file directly, not through Cloudflare
-    Blob-->>B: Media file, or an error - see the Media section
+    opt Only with a Blob offload plugin that you install
+        B->>Blob: GET each media file directly, not through Cloudflare
+        Blob-->>B: Media file, or an error - see the Media section
+    end
 ```
 
 What the code sets up for this flow:
@@ -325,10 +398,12 @@ sequenceDiagram
     else Forwarded to the origin
         AFD->>App: HTTPS, Host set to the web app's default host name, X-Azure-FDID header added
         App->>App: Allow only the service tag with the matching X-Azure-FDID
-        App-->>AFD: HTML, with media URLs on the blob endpoint
+        App-->>AFD: Response
         AFD-->>B: Response
     end
-    B->>Blob: GET each media file directly, not through Front Door
+    opt Only with a Blob offload plugin that you install
+        B->>Blob: GET each media file directly, not through Front Door
+    end
 ```
 
 What the code sets up for this flow:
@@ -473,7 +548,7 @@ sequenceDiagram
     TF->>KV: Access policies with Get and List for the web app identity and the slot identity
     App->>KV: Resolve each reference as its own identity, through the VNet integration while the vault denies public traffic
     KV-->>App: Secret values, exposed to WordPress as app settings
-    App->>DB: Connect as wpadmin with DATABASE_PASSWORD (the default; see the passwordless path below)
+    App->>DB: Connect as wpadmin with DATABASE_PASSWORD (the default, see the passwordless path below)
 ```
 
 How it fits together:

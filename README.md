@@ -134,6 +134,104 @@ These are off until you set them:
 
 Several sites can also [share one App Service plan](docs/deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
 
+## Architecture
+
+This is one site, and the way a request reaches WordPress. Visitors and administrators use the same HTTPS address. They
+reach the web app directly, or through the CDN that you choose. The web app then uses the database, the secrets and the
+other services behind it. Dashed lines and boxes marked "optional" are there only when you turn them on.
+
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"nodeSpacing": 16, "rankSpacing": 24, "padding": 10, "subGraphTitleMargin": {"top": 8, "bottom": 18}}}}%%
+flowchart TB
+    people(["Visitors and administrators"])
+
+    subgraph edge["cdn_provider: one of these"]
+        direct["No CDN<br/>(default)"]
+        cf["Cloudflare<br/>(optional)"]
+        afd["Front Door<br/>(optional)"]
+    end
+
+    subgraph rg["Site resource group"]
+        subgraph web["App Service plan"]
+            app["Web app<br/>WordPress"]
+            slot["Staging slot<br/>S or P plan"]
+        end
+        subgraph vnet["Virtual network"]
+            snetapp["App subnet"]
+            snetdb[("MySQL<br/>database subnet")]
+        end
+        dns["Private DNS<br/>zone"]
+        kv["Key Vault"]
+        mon["Monitoring"]
+        st[("Storage")]
+    end
+
+    subgraph shared["Shared resource group (optional)"]
+        splan["Shared plan,<br/>web app, slot"]
+    end
+
+    people -->|"HTTPS"| direct
+    people -.->|"HTTPS"| cf
+    people -.->|"HTTPS"| afd
+    direct -->|"any<br/>address"| app
+    cf -.->|"Cloudflare<br/>only"| app
+    afd -.->|"your profile<br/>only"| app
+    app -->|"database"| snetapp
+    snetapp -->|"port 3306"| snetdb
+    snetdb ---|"private name"| dns
+    app -->|"secrets"| kv
+    app -->|"logs"| mon
+    app -.->|"backups<br/>(optional)"| st
+    kv ~~~ mon
+    kv ~~~ st
+    slot ~~~ snetapp
+    dns ~~~ splan
+
+    classDef person fill:#57606a,stroke:#8c959f,color:#ffffff
+    classDef entry fill:#8a4600,stroke:#d4872c,color:#ffffff
+    classDef compute fill:#0a5a9c,stroke:#4493f8,color:#ffffff
+    classDef data fill:#1a6b3c,stroke:#3fb950,color:#ffffff
+    classDef support fill:#6639a6,stroke:#a371f7,color:#ffffff
+    classDef optional stroke-dasharray:6 4
+    classDef group fill:none,stroke:#8c959f
+    class people person
+    class direct,cf,afd entry
+    class app,slot,splan,snetapp compute
+    class snetdb,st,dns data
+    class kv,mon support
+    class cf,afd,splan optional
+    class edge,rg,web,vnet,shared group
+```
+
+What each group is for:
+
+- **`cdn_provider`** decides who the web app admits. `direct`, the default, admits every address. `cloudflare` admits
+  only Cloudflare's addresses, which every Cloudflare account shares. `azure_front_door` admits only your own Front Door
+  profile.
+- **App Service plan:** the servers. The web app runs the WordPress container and keeps uploads on its own `/home`
+  storage. The staging slot is a second app for testing, with its own address. It uses the same network, database and
+  vault, and it needs a Standard (S) or Premium (P) plan, as the default is.
+- **Virtual network:** the web app sends its outbound traffic through the app subnet. MySQL sits in the database subnet,
+  has no public address, and accepts connections only from the app subnet. A third subnet, for private endpoints, is
+  created but empty.
+- **Private DNS zone:** lets the web app find MySQL by name inside the network.
+- **Key Vault:** holds the database password and the other secrets. The web app and the slot each read it with their own
+  managed identity.
+- **Monitoring:** Log Analytics and Application Insights. By default it receives the web app's logs and metrics, and
+  MySQL's metrics.
+- **Storage:** a private container. Nothing is written to it until you turn on web app backups or set up an upload
+  plugin.
+- **Shared resource group:** exists only if several sites share one plan. The plan, the web app and its slot are then
+  there, and the rest stays in the site resource group.
+
+Not drawn: the web app and the slot each have a deployment endpoint (SCM or Kudu). It skips the CDN and is
+[open to every address by default](docs/security-model.md#scm-is-open-by-default).
+
+The architecture page has the detailed diagrams: [deployment order](docs/architecture.md#deployment-order), request flow
+through [Cloudflare](docs/architecture.md#request-flow-cloudflare) and
+[Front Door](docs/architecture.md#request-flow-azure-front-door), [secrets](docs/architecture.md#secrets),
+[network](docs/architecture.md#network) and [monitoring](docs/architecture.md#monitoring).
+
 ## Limits
 
 - **It builds infrastructure, not a finished website.** You bring the remote state, the pipeline, the theme, the plugins

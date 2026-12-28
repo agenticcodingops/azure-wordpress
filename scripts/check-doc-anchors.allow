@@ -3,7 +3,7 @@
 # Format: <page>:<paragraph line> <path>:<line>[-<line>]  # what the cited line holds
 # The checker reports an entry whose anchor is no longer on that paragraph, so keep the
 # paragraph line current when a page is edited above it.
-docs/architecture.md:222 modules/monitoring/variables.tf:63-66  # variable "app_service_id": the web app ID the monitoring module takes as an input
+docs/architecture.md:293 modules/monitoring/variables.tf:63-66  # variable "app_service_id": the web app ID the monitoring module takes as an input
 docs/cost.md:131 modules/app-service/main.tf:348  # app_settings merge of the web app, which carries PHP_MEMORY_LIMIT
 docs/cost.md:131 modules/app-service/main.tf:592  # app_settings merge of the staging slot, which carries PHP_MEMORY_LIMIT
 docs/getting-started.md:20 modules/app-service/main.tf:319  # ip_restriction_default_action: Allow with cdn_provider = direct, so the origin admits everyone
