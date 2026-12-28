@@ -47,7 +47,7 @@ What the sources say:
   Burstable section). Delete the copy afterwards. Finish the rehearsal before you touch the site's configuration.
 - The server's SKU tier. `database.sku_name` defaults by environment: nonprod is `B_Standard_B2s` (Burstable) and
   production is `GP_Standard_D2ds_v4` (General Purpose) when you set nothing
-  ([README](../../README.md#environment-aware-defaults)).
+  ([Environment-aware defaults](../reference/defaults-and-versions.md#environment-aware-defaults)).
 - A way to run client tools inside the VNet. The server has no public endpoint and admits port 3306 only from the app
   subnet, so the checks below run from the app's SSH console. Whether MySQL Shell can be installed in the app's
   container was not verified here. If it cannot, plan another host, and plan its access too: the database subnet's network security

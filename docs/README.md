@@ -16,10 +16,19 @@ For a site that runs:
 - [Fix a hosting problem](operations/troubleshooting.md).
 - [Which notes to read](upgrading/README.md) before you move to a newer release.
 
+To look something up:
+
+- [Defaults and versions](reference/defaults-and-versions.md): the defaults of each environment, the versions that the modules
+  need, and what a release can change.
+- [Secrets in the site's Key Vault](reference/secrets.md): add your own secrets, or stop storing the storage account key.
+- [Send email from WordPress](reference/outbound-email.md): connect a site to a mail relay. Without one, a site sends no email.
+- [Modules](architecture.md#modules): what each module does, and which one calls which.
+
 To understand the design:
 
 - [How it fits together](architecture.md): the parts, and the path of a request.
 - [Build a sign-in check for the administration pages](patterns/wp-admin-protection.md): an optional design for sites behind
   Cloudflare.
 - [Architecture decision records](adr/README.md).
+- [Comparison with Azure Verified Modules](avm-adoption-assessment.md), Microsoft's own modules, module by module.
 - [Site facts](site/facts.md): statements for agenticcodingops.com, each with the file that supports it.

@@ -212,7 +212,7 @@ If WordPress refuses your password:
    wp user update <login> --prompt=user_pass --path=/home/site/wwwroot --allow-root
    ```
 
-3. Do not wait for the "Lost your password" email. It arrives only if the site has [a mail service](../../README.md#outbound-email-smtp-relay).
+3. Do not wait for the "Lost your password" email. It arrives only if the site has [a mail service](../reference/outbound-email.md).
    Without one, WordPress says "Check your email" and sends nothing.
 
 ## The off switch

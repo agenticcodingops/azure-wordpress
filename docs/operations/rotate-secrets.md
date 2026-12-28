@@ -63,7 +63,7 @@ configuration change to the app also restarts it and refetches at once
 ## Key Vault secrets you supply
 
 For values passed through `extra_secrets` and surfaced with `extra_secret_app_settings`
-([README, Custom Secrets](../../README.md#custom-secrets)). The module builds an unversioned
+([Custom secrets](../reference/secrets.md#custom-secrets)). The module builds an unversioned
 `@Microsoft.KeyVault(SecretUri=...)` reference, so a new secret version is picked up without changing the app's
 configuration.
 

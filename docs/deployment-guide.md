@@ -86,7 +86,7 @@ The outputs `staging_slot_hostname` and `staging_slot_principal_id` are `null` w
 
 ## Step 2: Choose the CDN
 
-A CDN stands between visitors and your site. Set `cdn_provider`:
+A CDN stands between visitors and your site. Set `cdn_provider`. Only one CDN is created:
 
 - `cloudflare`, together with `cloudflare.enabled = true`: visitors go through Cloudflare. The module creates the DNS records.
 - `azure_front_door`: visitors go through Azure Front Door. You create the DNS records. Leave `front_door.enabled` on. The plan
@@ -94,7 +94,15 @@ A CDN stands between visitors and your site. Set `cdn_provider`:
 - `direct`: there is no CDN, and the web app accepts traffic from every address. You also bind a certificate for your domain
   yourself. Do not use this for a real site unless you accept both.
 
-[CDN options](../README.md#cdn-options) compares them. [Architecture](architecture.md) shows the path of a request for each.
+The three compared:
+
+| `cdn_provider` | Web application firewall (WAF) | Certificate for visitors |
+| --- | --- | --- |
+| `direct` (default) | None | Azure's own, on the `*.azurewebsites.net` name only. For a custom domain, bind your own ([TLS settings](security-model.md#tls-settings)) |
+| `cloudflare`, with `cloudflare.enabled = true` | What your Cloudflare plan provides. Do not rely on the module's `enable_waf` rules yet ([details](security-model.md#waf-rules-beyond-what-the-cdn-plan-provides)) | Cloudflare's |
+| `azure_front_door` | Included. It runs in blocking mode in production and in detection mode, which only logs, in nonprod, unless you set `front_door.waf_mode`. It needs the Premium tier, which is the default | A managed certificate |
+
+The [cost guide](cost.md) compares what they cost. [Architecture](architecture.md) shows the path of a request for each.
 
 With Front Door, check one point in advance: nobody has tested whether a first deployment finishes in one run. See
 [Request flow: Azure Front Door](architecture.md#request-flow-azure-front-door).

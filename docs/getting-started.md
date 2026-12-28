@@ -181,6 +181,10 @@ Keep `infra/nonprod/backend.hcl` as it is.
 > **`mysql_version = "8.4"` is for a new server only.** On an existing 8.0 server it starts an upgrade that you cannot
 > undo. Read [Upgrade MySQL to 8.4](operations/mysql-major-version-upgrade.md) first.
 
+This is what the configuration creates:
+
+<img src="assets/how-it-works.svg" width="520" alt="You write one module call in main.tf. Terraform then creates these in Azure: a web app that runs WordPress in a Linux container, on its own App Service plan; a staging slot, a second app for testing that shares the database; a MySQL database on a private subnet with no public address; a Key Vault that holds the database password and other secrets; a storage account with one container, closed to public access; monitoring with Application Insights and Log Analytics; and a virtual network, through which the web app reaches the database. By default visitors reach the web app directly, with no CDN, and it is open to every address. You can add Cloudflare or Azure Front Door. The module's alerts and availability tests are off by default.">
+
 [Why the configuration looks like this](#why-the-configuration-looks-like-this) explains each choice.
 
 ## Step 3: Lock the provider versions

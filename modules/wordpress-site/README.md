@@ -618,7 +618,8 @@ resource "azurerm_key_vault_access_policy" "shared_staging" {
 Three mechanisms cover a site, and only the first covers the database:
 
 - **MySQL point-in-time restore.** The Flexible Server keeps its own backups (`database.backup_retention_days`,
-  `database.geo_redundant_backup`; see the repository README). No App Service backup includes the database:
+  `database.geo_redundant_backup`; see
+  [Environment-aware defaults](../../docs/reference/defaults-and-versions.md#environment-aware-defaults)). No App Service backup includes the database:
   custom backups cannot link a Flexible Server, and this module does not try. Restore the database with
   point-in-time restore, to the same moment as the file restore.
 - **App Service automatic backups** exist on every Basic, Standard and Premium app with no configuration:
