@@ -1,31 +1,23 @@
-# Multi-Site WordPress Example
+# Example: several sites
 
-Deploy multiple WordPress sites sharing a single App Service Plan for cost optimization.
+Run several WordPress sites on one App Service plan. You pay for the plan once.
 
 ## Architecture
 
+```mermaid
+flowchart TB
+    subgraph shared["Shared resource group"]
+        plan["One App Service plan"]
+        plan --> w1["Web app: main-site"]
+        plan --> w2["Web app: blog"]
+        plan --> w3["Web app: docs"]
+    end
+    w1 --> r1["Resource group of main-site<br/>MySQL, Key Vault, storage, network"]
+    w2 --> r2["Resource group of blog<br/>MySQL, Key Vault, storage, network"]
+    w3 --> r3["Resource group of docs<br/>MySQL, Key Vault, storage, network"]
 ```
-┌─────────────────────────────────────────────────────────┐
-│           Shared Resource Group                         │
-│  ┌───────────────────────────────────────────────────┐  │
-│  │         Shared App Service Plan (B1/P1v3)         │  │
-│  │  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐  │  │
-│  │  │  main-site  │ │    blog     │ │    docs     │  │  │
-│  │  │  WordPress  │ │  WordPress  │ │  WordPress  │  │  │
-│  │  └─────────────┘ └─────────────┘ └─────────────┘  │  │
-│  └───────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────┘
 
-┌─────────────────────────────────────────────────────────┐
-│       Per-Site Resource Groups (Isolated)               │
-│  ┌─────────────────┐  ┌─────────────────┐              │
-│  │ MySQL (site 1)  │  │ MySQL (site 2)  │  ...         │
-│  │ Storage         │  │ Storage         │              │
-│  │ Key Vault       │  │ Key Vault       │              │
-│  │ VNet            │  │ VNet            │              │
-│  └─────────────────┘  └─────────────────┘              │
-└─────────────────────────────────────────────────────────┘
-```
+With a Standard or Premium plan, each web app also has a staging slot in the shared group.
 
 ## Cost Comparison
 
@@ -36,8 +28,8 @@ with dated prices.
 ## Cloudflare Page Rules
 
 Every site creates three Cloudflare page rules, and their URLs are built from the zone's domain, so they match every
-host in the zone. The Free plan allows three page rules per zone, so this example's three sites in one zone make
-the second site's apply fail on Free. One site should hold the rules. The
+host in the zone. Cloudflare's lowest plan allows three page rules per zone, so this example's three sites in one
+zone make the second site's apply fail on that plan. One site should hold the rules. The
 `cloudflare` block in `main.tf` is shared by every site, so add `enable_page_rules = each.key == "main-site"` to it,
 with the `sites` key of the site you choose, and not a plain `true` or `false`. Removing that site removes
 the rules for all three. See note 3 of the [cost guide](../../docs/cost.md#price-table).
@@ -50,7 +42,7 @@ This example pins module sources to a specific release tag (`?ref=v5.1.0`). To u
 2. Update the `?ref=` tag for **both** `shared-infrastructure` and `wordpress-site` modules in `main.tf`
 3. Run `terraform init -upgrade` to fetch the new version
 
-> **Important:** Always use the same version tag for all modules to ensure compatibility.
+> Always use the same version tag for both modules.
 
 ## Network Access Defaults
 
@@ -67,7 +59,7 @@ rationale and the tighter IP-allow-list alternative.
 
 From v3.0.0 Key Vault purge protection and soft-delete retention default by environment
 (`true`/90 production, `false`/7 nonprod). Because these are applied per site, adopting
-v3.0.0 on an existing **nonprod** multi-site deployment replaces **every** site's vault —
+v3.0.0 on an existing **nonprod** multi-site deployment replaces **every** site's vault, and
 each one needs its `key_vault_name_suffix` bumped, or both inputs pinned to `true`/`90`.
 
 ## Usage
@@ -78,25 +70,33 @@ each one needs its `key_vault_name_suffix` bumped, or both inputs pinned to `tru
    # Edit terraform.tfvars with your values
    ```
 
-   Before you apply, also set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` in
+   Also set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` in
    `app_service.extra_app_settings` in `main.tf`, as in
-   [getting started](../../docs/getting-started.md#the-administrator-account), so no site leaves the WordPress
+   [the first guide](../../docs/getting-started.md#the-administrator-account), so no site leaves the WordPress
    installer open to whoever reaches it first. Every site shares that block, so a literal value there applies to all
    of them. To give each site its own, look the value up by `each.key`.
 
-2. Deploy:
+2. Check the configuration. This creates nothing in Azure:
    ```bash
    terraform init
-   terraform plan
-   terraform apply
+   terraform validate
    ```
+
+   Expect `Success! The configuration is valid`.
+
+3. Deploy it from a pipeline. **Do not run `terraform apply` in this folder.** Terraform would write its state to a file on
+   your computer, with the database passwords and the storage keys in plain text. Follow
+   [Set up the pipeline](../../docs/set-up-the-pipeline.md), then put this configuration in its `infra/nonprod` folder. Add
+   the `backend "azurerm" {}` line to its `terraform` block. Keep the Cloudflare token out of `terraform.tfvars`:
+   write `provider "cloudflare" {}` without arguments, delete the variable `cloudflare_api_token`, and give the token to the
+   jobs as [Add the Cloudflare tokens](../../docs/deployment-guide.md#add-the-cloudflare-tokens) shows.
 
 ## Scaling
 
 - **Add sites**: Add entries to `sites` map in terraform.tfvars
 - **Remove sites**: Remove entries, after backing up and removing any locks. See
-  [step 12 of the deployment guide](../../docs/deployment-guide.md#step-12-remove-a-site)
-- **Scale up**: Change `app_service_sku` (e.g., B1 → P1v3)
+  [Remove a site](../../docs/operations/remove-a-site.md)
+- **Scale up**: Change `app_service_sku` (for example from B1 to P1v3)
 
 ## Capacity
 
