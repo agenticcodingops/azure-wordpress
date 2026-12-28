@@ -89,12 +89,44 @@ with it. This was read from the code and not run:
 
 If a plan says `must be replaced` for a web app or its slot, do not apply it. Revert the change.
 
-Move the site instead. Each of these steps changes Azure or DNS:
+Move the site instead: build a second site, give it the domain, then remove the old one. **Each step changes Azure or DNS.** Nobody has
+recorded a run of the whole move, so do it with a nonprod site first.
 
-1. Create a new site on the shared plan, with a new `site_name`.
-2. Copy the database and the `/home` files: plugins, themes and uploads.
-3. Move the DNS records.
-4. [Remove the old site](remove-a-site.md).
+1. [Back up the old site](remove-a-site.md#step-1-back-up-and-check-each-copy).
+2. Add the new site to the shared plan, with a new `site_name` and the same `custom_domain`. Set two things, so that it leaves the domain
+   alone for now:
+   - `custom_hostname_binding_enabled = false`. This needs release 5.1.0 or later.
+   - `cloudflare.enabled = false`, if the module manages your Cloudflare records. Keep `cdn_provider = "cloudflare"`. Two sites cannot
+     create the same record.
+3. Copy the database and the `/home` files: plugins, themes and uploads.
+4. Give the domain to the new site, as [below](#give-the-domain-to-the-new-site).
+5. Check the new site as in [step 8 of the production guide](../deployment-guide.md#step-8-merge-finish-dns-and-check-the-site). Keep the
+   old site until everything works.
+6. Remove the old site with [Remove a site](remove-a-site.md), **but keep the DNS records.** Skip every point there that deletes a CNAME, A
+   or TXT record of this domain. The new site uses those records now, and without them it goes offline. Delete only a record that still
+   points at the old web app.
+
+### Give the domain to the new site
+
+**If you manage the DNS records yourself:**
+
+1. Read the verification ID of the new web app, with the command in
+   [If you create the records](../deployment-guide.md#if-you-create-the-records). Compare it with the TXT record `asuid.<subdomain>`, or `asuid`
+   for an apex domain. If the values differ, put the new one in the record and wait until it resolves.
+2. Remove `custom_hostname_binding_enabled = false` from the new site and merge. Azure can refuse this while the old web app still has the
+   domain. It allows only one app for each domain in a deployment unit, which is the group of servers behind a plan
+   ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/manage-custom-dns-migrate-domain#how-do-i-migrate-a-domain-from-another-app)).
+   In that case, first set `custom_hostname_binding_enabled = false` on the old site. The domain is offline until you finish point 3.
+3. Point the CNAME, or the A record of an apex domain, at the new web app. With Front Door, the new site has an endpoint and a validation token
+   of its own: put both in the CNAME and in the TXT record `_dnsauth.<subdomain>`. It has not been tested whether Azure accepts one domain in
+   two Front Door profiles.
+
+**If the module manages your Cloudflare records,** use two pull requests. The domain is offline between them:
+
+1. On the old site, set `cloudflare.enabled = false` and `custom_hostname_binding_enabled = false`. The plan must delete only
+   its DNS records, its page rules, its binding, the `time_sleep` that waits for DNS, and any other Cloudflare rule that you turned on for it.
+2. On the new site, take both settings away again. The plan creates the records and the binding. If the old site owned the page rules of the
+   zone, let the new site own them.
 
 ## Change the memory for PHP
 

@@ -11,12 +11,13 @@ You choose the MySQL version with `database = { mysql_version = "..." }`. The in
 > [!WARNING]
 > **You cannot undo the upgrade.** If you set `mysql_version = "8.4"` for a server that runs 8.0, the next apply upgrades it.
 
-The plan for an existing server reads `0 to add, 1 to change, 0 to destroy`. Terraform changes the server in place and keeps the
-database. This was seen with azurerm 5.7.0, and every current release of the modules needs `~> 5.6`
+If you change only the version, the plan for an existing server reads `0 to add, 1 to change, 0 to destroy`. Terraform changes the server in
+place and keeps the database. This was seen with azurerm 5.7.0, and every current release of the modules needs `~> 5.6`
 ([issue 70](https://github.com/agenticcodingops/azure-wordpress/issues/70)).
 
-A server of the Burstable size, which is the nonprod default, needs extra steps. They are in [Upgrade MySQL to 8.4](../operations/mysql-major-version-upgrade.md), and were measured in one
-real run on 14 November 2026.
+A server of the Burstable size, which is the nonprod default, needs extra steps, because its size changes for the upgrade too. If its MySQL alerts are on, that
+plan reads `1 to destroy`: it deletes one alert that exists only for Burstable sizes, not the server. A lock on the resource group blocks that. The steps are in
+[Upgrade MySQL to 8.4](../operations/mysql-major-version-upgrade.md#steps-burstable), and were measured in one real run on 14 November 2026.
 
 ## Sources
 

@@ -21,6 +21,13 @@ You need:
 - **A finished pipeline.** Complete [Set up the pipeline](set-up-the-pipeline.md) first. It creates the state store, the
   sign-in for GitHub and the workflow that this guide uses.
 - **The Azure CLI**, signed in, with the Reader role on the nonprod subscription.
+- **Somebody who can stop the site at once.** If step 7 finds an open installer, two commands must run immediately, and Reader does not
+  allow them. Either you also have the role
+  [Website Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/web-and-mobile#website-contributor)
+  on the nonprod subscription, or an Azure administrator is ready while you do steps 6 and 7. Website Contributor can also read and change
+  the settings of every web app in the subscription, so give it to few people.
+- **The role Storage Blob Data Reader** on the container `tfstate-nonprod`, for the first password in step 7. An Azure administrator
+  assigns it. It can take up to 10 minutes to work.
 - **Terraform 1.6.0 or later** on your computer. This configuration was tested on 1.9.8. The checks of the modules run on
   1.17.2, 1.9.8 and 1.6.6. They also run `init` and `validate` with OpenTofu, but not the test suites, because most of them
   do not pass there yet. No deployment with OpenTofu is recorded.
@@ -230,8 +237,8 @@ At the end of the log, under `Outputs:`, you find `wordpress_url`, the address o
 
 Change `site_name` in a new pull request and merge it. That run can stop on
 `the Resource Group still contains Resources`. The new name replaces the first resource group, and Azure has already put
-two resources of its own in it. Delete the two resources that the error lists, as
-[Remove a site](operations/remove-a-site.md#if-the-removal-stops-at-the-resource-group) shows, then run the job again.
+two resources of its own in it. An Azure administrator deletes the two resources that the error lists, as
+[Remove a site](operations/remove-a-site.md#if-the-removal-stops-at-the-resource-group) shows. Then run the job again.
 
 ## Step 7: Check the installer, then sign in
 
@@ -258,11 +265,13 @@ again.
 > az webapp stop --subscription <nonprod-subscription-id> -g rg-<project_name>-<site_name>-np -n app-<project_name>-<site_name>-np --slot staging
 > ```
 >
+> If Azure answers `AuthorizationFailed`, your account cannot stop them. Ask the administrator to run both commands now.
+>
 > Correct the `WORDPRESS_ADMIN_*` settings and merge. Then run the same two commands with `start` in place of `stop`.
 
-Then read the first password. It is in the Terraform state, so you need the role Storage Blob Data Reader on the container
-`tfstate-nonprod`. The state also holds the database password, the storage key and the Application Insights connection
-string. Give this role only to people who may read those secrets. In `infra/nonprod`, run:
+Then read the first password. It is in the Terraform state, so you need the role Storage Blob Data Reader from
+[Before you start](#before-you-start). The state also holds the database password, the storage key and the Application Insights
+connection string. Give this role only to people who may read those secrets. In `infra/nonprod`, run:
 
 ```bash
 terraform init -input=false -backend-config=backend.hcl

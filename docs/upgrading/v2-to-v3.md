@@ -39,6 +39,9 @@ key_vault_soft_delete_retention_days = 90
 key_vault_name_suffix = "12" # any value that no deleted vault uses
 ```
 
+If the site has a lock (`enable_resource_lock = true`), turn it off in an apply of its own first, and on again afterwards. The lock refuses the deletion of the
+old vault.
+
 The name of a vault has at most 24 characters: `kv-`, up to 14 characters of the site name, `-np` or `-prod`, and the suffix.
 
 With B you lose no secret. The database password stays the same, and Terraform writes it into the new vault. It reads the storage key and the Application

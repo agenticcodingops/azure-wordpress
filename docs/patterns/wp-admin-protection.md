@@ -76,8 +76,13 @@ You need:
   requests that the site sends to itself. Decide for each one whether it still works behind the check.
 - **Your plugin**, written to the [specification](#what-the-check-must-do) below.
 
-If your site owns no page rules, add a rule in Cloudflare that never caches `*/wp-admin/*` and `*/wp-login.php*`. The module adds it
-while `cloudflare.enable_page_rules` is on, which is the default.
+Then check the cache rules of your Cloudflare zone:
+
+- A rule must keep `*/wp-admin/*` and `*/wp-login.php*` out of the cache. The module adds it while `cloudflare.enable_page_rules` is on, which
+  is the default. If your site owns no page rules, add such a rule yourself.
+- No other page rule or cache rule may store these two paths. Check this also if the module adds its rule. A page rule with **Cache Everything**
+  follows the cache headers of the site, "unless Edge Cache TTL is also set"
+  ([Cloudflare](https://developers.cloudflare.com/rules/page-rules/reference/settings/)).
 
 Do every step in nonprod first. Go to the next step only when the checks of the last one pass.
 
@@ -92,7 +97,7 @@ Use `cloudflare_zero_trust_access_application`, with the type `self_hosted` and 
 
 | Application | Covers | Policy |
 | --- | --- | --- |
-| `wp-admin-<env>` | `<host>/wp-admin` and `<host>/wp-login.php` | Allow, for the administrators that you name |
+| `wp-admin-<env>` | `<host>/wp-admin` and `<host>/wp-login.php` | Allow, one policy for each address and sign-in method |
 | `wp-admin-ajax-bypass-<env>` | `<host>/wp-admin/admin-ajax.php` | Bypass, for everyone |
 
 Set them up like this:
@@ -100,8 +105,11 @@ Set them up like this:
 - Write `/wp-admin` without a wildcard. "Using a wildcard in the Path field does not cover the parent path", so `/wp-admin/*` would leave
   `/wp-admin` open. Access ignores the query string, so every `wp-login.php?action=...` gets the same decision
   ([Cloudflare](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)).
-- Make one policy for each administrator. In it, include one address and require one `login_method`. If one policy includes two addresses,
-  each address can use each sign-in method
+- Make one Allow policy for each pair of address and sign-in method. In it, include the one address and require the one `login_method`. So an
+  administrator with two methods has two policies, for example the work address with your identity provider, and the address of the other mailbox
+  with the one-time PIN. A person needs to match only one of the policies.
+- Never put two sign-in methods into the Require rules of one policy. Cloudflare combines Require rules with AND, so nobody could sign in. Never put
+  two addresses into one policy either. Include rules are combined with OR, so each address could use the method of the other
   ([Cloudflare](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)).
 - Let a session last one working day, for example 12 hours. Leave the global session at its default. While that one is valid, Cloudflare
   renews the application's token by itself
@@ -113,7 +121,7 @@ Set them up like this:
 - You need no application for a `www` address that only redirects. Cloudflare redirects before it checks Access
   ([Cloudflare](https://developers.cloudflare.com/ruleset-engine/reference/phases-list/)).
 
-Then run the first column of the [test table](#test-table).
+Then sign in once through each policy, and run the first column of the [test table](#test-table).
 
 From now until step 5, only Cloudflare Access protects these pages, and the ways round it are open. Keep that time short.
 

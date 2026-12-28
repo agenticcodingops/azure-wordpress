@@ -107,24 +107,42 @@ The test site is one module call named `wordpress`. For several sites you use on
 **If you do not need the test site,** [remove it](operations/remove-a-site.md#remove-the-first-test-site), then write the new
 configuration.
 
-**If you want to keep it,** tell Terraform about the new name. Otherwise it plans to destroy the running site and create an
-empty one with the same names. Add this block to `infra/nonprod/main.tf`. The text in brackets is the key of the site in your
-map:
+**If you want to keep it,** rename its module call and tell Terraform about the new name. Make these three changes to
+`infra/nonprod/main.tf` in one pull request, with no other change in it:
 
-```hcl
-moved {
-  from = module.wordpress
-  to   = module.wordpress_sites["examplewp01"]
-}
-```
+1. Turn the block `module "wordpress"` into `module "wordpress_sites"` with a `for_each`. Replace its first lines with these, and keep
+   every other line of the block as it is:
 
-Keep the two arguments on separate lines. Terraform rejects a one-line `moved` block with two arguments. Change the outputs
-that read `module.wordpress` to `module.wordpress_sites["examplewp01"]`, or the plan fails with "Reference to undeclared
-module".
+   ```hcl
+   module "wordpress_sites" {
+     for_each = toset(["examplewp01"]) # the site_name of your test site
+     source   = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0" # the ?ref= that you have now
 
-Make this change alone, in its own pull request. The plan must list every resource as `has moved to` and must say
-`Plan: 0 to add, 0 to change, 0 to destroy.` **Do not merge a plan that destroys anything.** Nonprod applies on merge, with no
-pause.
+     project_name = local.project_name
+     site_name    = each.key
+     # ... every other line of the old block, unchanged ...
+   }
+   ```
+
+2. Add this block. Without it, Terraform plans to destroy the running site and create an empty one with the same names. The text in
+   brackets is the key of the site in `for_each`:
+
+   ```hcl
+   moved {
+     from = module.wordpress
+     to   = module.wordpress_sites["examplewp01"]
+   }
+   ```
+
+   Keep the two arguments on separate lines. Terraform rejects a one-line `moved` block with two arguments.
+3. Change the outputs that read `module.wordpress` to `module.wordpress_sites["examplewp01"]`. Otherwise the plan fails with
+   "Reference to undeclared module".
+
+The plan must list every resource of the site as `has moved to` and must say `Plan: 0 to add, 0 to change, 0 to destroy.`
+**Do not merge a plan that destroys anything.** Nonprod applies on merge, with no pause.
+
+When you add a second site in step 7, change `for_each` to a map of sites, `for_each = local.sites`. Keep `examplewp01` as the key of
+this site. In the block, read the values that differ, such as `custom_domain`, from `each.key` and `each.value`, not from `locals`.
 
 ## Step 4: Prepare the configuration
 
@@ -147,7 +165,7 @@ terraform {
 module "wordpress_sites" {
   # A release tag. For an immutable reference, use the tag's commit SHA instead.
   source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
-  # ...
+  # ... for_each and the settings of your sites ...
 }
 ```
 
@@ -216,6 +234,8 @@ call:
 - On an existing site, a different object ID replaces the access policy, and the old identity loses its access. Do that only as a
   planned change of identity, and give the new identity access first.
 
+This command prints the object ID. The production identity exists only after step 5:
+
 ```bash
 az identity show --subscription <management-subscription-id> --name id-wordpress-production \
   --resource-group rg-identities-example --query principalId -o tsv
@@ -229,6 +249,17 @@ az ad sp show --id <client-id> --query id -o tsv
 
 ### Create the container and the identity
 
+Do this part in one shell, because the commands share three values. In Git Bash, run `export MSYS_NO_PATHCONV=1` first. Then set the
+first value:
+
+```bash
+mgmt=<management-subscription-id>
+```
+
+The second value is `prefix`, the start of your repository's subjects. Run the first block of commands in
+[Create the sign-in identity](set-up-the-pipeline.md#step-2-create-the-sign-in-identity) again. It checks the repository and sets
+`prefix`. Point 4 below sets the third value.
+
 1. If your provider block sets `resource_provider_registrations = "none"`, register the providers in the production
    subscription, as [the pipeline guide](set-up-the-pipeline.md#if-you-turn-off-automatic-registration) shows. For Front Door,
    add `Microsoft.Cdn` to the list, in nonprod too.
@@ -240,8 +271,7 @@ az ad sp show --id <client-id> --query id -o tsv
      --name tfstate-production --resource-group rg-tfstate-example
    ```
 
-3. Create the production identity with **one** sign-in, for the environment `production`. Set `mgmt` and `prefix` first, as in
-   [Create the sign-in identity](set-up-the-pipeline.md#step-2-create-the-sign-in-identity):
+3. Create the production identity with **one** sign-in, for the environment `production`:
 
    ```bash
    az identity create --subscription "$mgmt" --name id-wordpress-production \
@@ -507,7 +537,8 @@ domain at the web app. The web app answers 403 to everything except your Front D
 
 **This step changes Azure and DNS.**
 
-1. Merge. The nonprod job creates the site.
+1. Merge, when somebody who can stop the web app at once is ready
+   ([why, and which role](getting-started.md#before-you-start)). The nonprod job creates the site.
 2. If you set `custom_hostname_binding_enabled = false`, read the verification ID with the command in step 6. Create the TXT
    record and wait until it resolves. Then remove the setting in a second pull request. Its plan must add only the binding of the
    host name.
@@ -535,7 +566,8 @@ it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-
    values. Write the lock file again, as in [Pin the versions](#pin-the-versions), because the module needs more providers. Open a
    pull request. Its plan is a nonprod plan, so expect `No changes.`
 3. Merge. The production job waits for a reviewer.
-4. The reviewer checks that the nonprod site works, then approves. The job plans and applies.
+4. The reviewer checks that the nonprod site works and that somebody who can stop the production web app is ready, then approves. The
+   job plans and applies.
 5. Read the plan in the log at once. It must pass the same two checks as in step 7. If it does not, stop all other changes and
    find out why. To read the plan before it runs, [split the job](#if-reviewers-must-read-the-plan-first).
 6. Finish DNS and check the site, as in step 8. Change the administrator password.
@@ -576,7 +608,8 @@ A lock blocks every deletion in its resource group. While it exists, these chang
 
 [Resource locks](../modules/wordpress-site/README.md#resource-locks) has the full list. To make such a change, set
 `locked = false` for that site and apply. Make the change and apply. Then lock the site again and apply. A site that uses the older
-setting `enable_resource_lock = true` needs `enable_resource_lock = false` instead.
+setting `enable_resource_lock = true` needs `enable_resource_lock = false` instead. If the site uses a shared plan and the change deletes or
+replaces its web app or its slot, remove the `lock` of `module "shared"` in the same way.
 
 ## Step 11: Check the result
 

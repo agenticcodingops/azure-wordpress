@@ -854,7 +854,7 @@ With project `example`, site `shop` and environment `production`:
 - A second copy of the same site must also set its own `key_vault_name_suffix`: the vault name is unique across
   Azure too. The vault name holds 24 characters at most, so keep the suffix short.
 - If `custom_domain` is the web app's own `*.azurewebsites.net` name, put the discriminator in it too, for example
-  `app-example-shop-b-np.azurewebsites.net`. Otherwise it names the first copy.
+  `app-example-shop-b-prod.azurewebsites.net`. Otherwise it names the first copy.
 
 **Limits.** With a discriminator, a name that is too long fails the plan, and the message gives the name and how far
 over it is. Without one, nothing new is checked.

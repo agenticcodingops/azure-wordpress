@@ -30,7 +30,8 @@ You need:
 - **The Azure CLI**, and access to the Log Analytics workspace of the site.
 - **Logs from the staging slot, if your site has one.** Set `staging_slot_diagnostic_settings = { default = {} }` before you change the image. Without it, you
   cannot prove which image the slot runs. The setting exists from release 4.1.0. On an older release, or if you call `modules/app-service` directly, create a
-  diagnostic setting for the slot with the category `AppServicePlatformLogs`. If you cannot do this quickly, do not delay the fix.
+  diagnostic setting for the slot with the category `AppServicePlatformLogs`. If you cannot do this quickly, do not delay the fix. Step 3 says how to go on
+  without these logs.
 
 ## Step 1: Find an image with the fix
 
@@ -90,29 +91,35 @@ wordpress_version = "8.4_20261022.4.tuxprod" # the build whose PHP_VERSION you r
 If you call `modules/app-service` directly, the input is `docker_image_tag`.
 
 Open a pull request and read the plan. It must update `docker_image_name` in place on the web app, and on the staging slot if there is one. It must change nothing else.
-**Merging it restarts the site.**
+**Merging it restarts the site.** Write down the time in UTC when the apply starts. You need it in steps 3 and 5.
 
 ## Step 3: Prove which image runs
 
-Wait some minutes for the logs. Then run this query in the Log Analytics workspace:
+Wait some minutes for the logs. Put the time of your change into this query, and run it in the Log Analytics workspace. It shows the newest start of each server:
 
 ```kusto
+let change = datetime(2026-10-24T10:00:00Z); // the time when your apply started, in UTC
 AppServicePlatformLogs
-| where TimeGenerated > ago(2h)
+| where TimeGenerated > change
 | where _ResourceId contains "<app-name>"
 | where Message has "Creating container with image"
-| project TimeGenerated, _ResourceId, Host, ContainerId, Message
-| order by TimeGenerated desc
+| summarize arg_max(TimeGenerated, ContainerId, Message) by _ResourceId, Host
+| order by _ResourceId asc, Host asc
 ```
 
-The newest line after your change must name `appsvc/wordpress-debian-php` with exactly your tag. If it names anything else, Azure did not run what you asked for. [Go
-back](#go-back). Check two more things:
+Each server of the plan starts its own container, and autoscale can start up to five. One server can run the new image while another still runs the old one. So check each
+server, not only the newest line of all:
 
-- **One line for each server.** Each server of the plan starts its own container, and autoscale can start up to five. Compare the values of `Host` with the number of servers that
-  the plan runs now. One server can still run the old image.
-- **The staging slot.** Its lines have a `_ResourceId` that ends in `/slots/staging`. Prove the web app and the slot separately.
+- **Every line** must name `appsvc/wordpress-debian-php` with exactly your tag. If one names anything else, Azure did not run what you asked for on that server.
+  [Go back](#go-back).
+- **Every server that the plan runs now** must have a line. If there are fewer lines than servers, a server has not started your image yet. Wait and run the query again. Until its
+  line is there, this server is not proven, and you do not go on.
+- **The staging slot** has lines of its own. Their `_ResourceId` ends in `/slots/staging`. Count the web app and the slot separately.
 
-A line with `Pulling image:` proves nothing. Azure can fetch an image and not start it. If the table is empty, [Choose the container
+**If you collect no logs from the slot,** you cannot prove its image. Do not wait for it. Check its PHP version in step 4, write down that the image of the slot is not proven, and go
+on when the web app is proven. Several builds have the same PHP version, so that check does not replace the log. Turn the logs on afterwards.
+
+A line with `Pulling image:` proves nothing. Azure can fetch an image and not start it. If the table is empty for the web app, [Choose the container
 image](../operations/image-tag-policy.md) has a query for the older table.
 
 ## Step 4: Prove which PHP serves the site
@@ -121,7 +128,7 @@ image](../operations/image-tag-policy.md) has a query for the older table.
 curl -sSI "https://<custom-domain>/?check=$(date +%s)" | grep -i -e '^x-powered-by' -e '^cf-cache-status' -e '^x-cache'
 ```
 
-Expect `x-powered-by: PHP/` with the version from step 1, to the last digit. The other two headers tell you whether a CDN answered from its cache. If you see
+Expect `x-powered-by: PHP/` with the version from step 1, to the last digit. The answer comes from one server only, so it does not replace step 3. The other two headers tell you whether a CDN answered from its cache. If you see
 `cf-cache-status: HIT`, `x-cache: TCP_HIT` or `x-cache: TCP_REMOTE_HIT`, the answer is old. Send the request again.
 
 If the header `x-powered-by` is missing on a healthy site, PHP does not send it (`expose_php` is off). Read the version over SSH with `php -v`.
@@ -140,7 +147,7 @@ Then check the rest:
 
 For a security fix in the same series, some hours are enough. For a new series, plan some days. At the end, all six must be true:
 
-- Steps 3 and 4 still give the same results. No newer line names another image.
+- Steps 3 and 4 still give the same results. Use the same time of the change in the query, so that it covers all the hours since then.
 - The front page, a page in `/wp-admin` after sign-in, and the health check path answer 200.
 - Every scheduled job in that time succeeded: WordPress tasks, backups and your own tests.
 - `AppServiceHTTPLogs` shows no more 5xx answers than on the days before.
@@ -149,14 +156,14 @@ For a security fix in the same series, some hours are enough. For a new series, 
 
 ## Step 6: Use the same tag in production
 
-Set the same tag in production, read the plan, and let it be approved. Repeat steps 3 and 4 there. Use the tag and digest that you tested, not a newer build. The registry gets
+Set the same tag in production, read the plan, and let it be approved. Repeat steps 3 and 4 there, with the time of the production apply. Use the tag and digest that you tested, not a newer build. The registry gets
 several builds a week, and each is a different image.
 
 Record for each site the tag, the digest, `PHP_VERSION` and the date.
 
 ## Go back
 
-Set the last dated tag that you ran, apply, and repeat steps 3 and 4.
+Set the last dated tag that you ran, apply, and repeat steps 3 and 4 with that tag and the time of this new apply.
 
 - **The old image does not have the fix.** The site is then open to the attack again. If the new image causes a problem, first try another build of the same series with the
   fix. If only the old image works, keep visitors away from the site, or put it behind the firewall rules of your CDN, until a fixed image works.

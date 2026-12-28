@@ -77,7 +77,7 @@ user. The deploying identity needs the role Managed Identity Operator on both id
 | 1. Attach the identities | `mysql_entra_stage_identity_enabled` | The identities exist |
 | 2. Let the app use its identity | `mysql_entra_stage_app_switch_enabled` | The check below passes |
 | 3. Remove the password from the app | `mysql_entra_stage_drop_password_enabled` | The site works after stage 2 |
-| 4. Refuse all passwords | `mysql_entra_stage_aad_only_enabled` | The site has no staging slot. Set `app_service.staging_slot_enabled = false` first |
+| 4. Refuse all passwords | `mysql_entra_stage_aad_only_enabled` | The site has no staging slot. [Remove it](#remove-the-staging-slot) first |
 
 Before stage 2, open an SSH session in the web app and run:
 
@@ -92,8 +92,15 @@ To go back, turn the stages off in the opposite order, with one apply for each.
 
 ## Remove the staging slot
 
-Set `app_service.staging_slot_enabled = false`. **The apply deletes the slot and everything deployed to it.**
 [Choose the size of the plan](../deployment-guide.md#step-1-choose-the-size-of-the-plan) lists what is lost.
+
+1. If the resource group of the web app has a lock, turn the lock off and apply. A `CanNotDelete` lock refuses the deletion of the slot, and
+   the apply in point 2 would fail. For a site with a plan of its own, it is the lock of the site. For a site on a shared plan, it is the
+   lock of the shared resource group. While that one is off, the web apps of the other sites on the plan have no protection.
+   [Add the locks](../deployment-guide.md#step-10-add-the-locks) shows both settings.
+2. In a new pull request, set `app_service.staging_slot_enabled = false`. The plan must delete only the slot and what belongs to it: its
+   access to the vault and its diagnostic settings. **The apply deletes the slot and everything deployed to it.**
+3. Turn the lock on again in a third pull request.
 
 ## Require TLS for the database
 

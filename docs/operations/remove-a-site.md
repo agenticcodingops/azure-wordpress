@@ -14,11 +14,18 @@ You need:
 - the pipeline from [Set up the pipeline](../set-up-the-pipeline.md), and for a production site the production job from
   [Prepare for production](../deployment-guide.md#step-5-add-production-to-the-pipeline);
 - access to the web app over SSH, with `az webapp ssh` or the SSH option of the SCM site. The SCM site, also called Kudu,
-  is the deployment address of the web app;
+  is the deployment address of the web app. The Reader role is not enough. Website Contributor or Contributor is
+  ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/resources-kudu));
 - the right to change DNS, if you created the site's DNS records by hand;
-- an Azure administrator, if the site or its shared plan has a lock.
+- an Azure administrator. A removal often stops at two resources that somebody must
+  [delete by hand](#if-the-removal-stops-at-the-resource-group).
 
 In the commands, `<np|prod>` is `np` for nonprod and `prod` for production.
+
+> [!WARNING]
+> **Does another site use the domain now?** This is so after a
+> [move to a shared plan](share-a-plan.md#move-an-existing-site-to-a-shared-plan). Then keep its CNAME, A and TXT records, and skip every
+> point below that deletes them. Without them the other site goes offline.
 
 ## Step 1: Back up, and check each copy
 
@@ -82,8 +89,11 @@ If the job stops at the resource group, see [below](#if-the-removal-stops-at-the
 
 ## Step 4: Delete the DNS records in this order
 
-**This step changes DNS.** Do it for each environment. Skip it only if the module manages the records, which it does with
-`cdn_provider = "cloudflare"` and `cloudflare.enabled = true`. The module then deletes them before the web app.
+**This step changes DNS.** Do it for each environment. Skip it in two cases:
+
+- Another site uses the domain now.
+- The module manages the records, which it does with `cdn_provider = "cloudflare"` and `cloudflare.enabled = true`. The module then
+  deletes them before the web app.
 
 1. Before the apply that removes the site, delete the CNAME record. For an apex domain, such as `example.com`, delete the A
    record. Delete any `www` record that you added.

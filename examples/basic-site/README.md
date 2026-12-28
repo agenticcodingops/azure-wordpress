@@ -35,20 +35,13 @@ an existing deployment, because they force a vault replacement.
 
 ## Quick Start
 
-1. Copy the example variables file:
-   ```bash
-   cp terraform.tfvars.example terraform.tfvars
-   ```
+1. Set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` in
+   `app_service.extra_app_settings` in `main.tf`. Take the password from a `random_password` resource, and add the output
+   `wordpress_admin_password`, as [the first guide](../../docs/getting-started.md#step-2-write-the-configuration) does. Never write
+   the password itself in a file. The container then installs WordPress itself on first start. Without these settings the installer is
+   open on the public custom domain from the moment the apply finishes, and whoever completes it first becomes administrator.
 
-2. Edit `terraform.tfvars` with your values
-
-3. Set `WORDPRESS_ADMIN_USER`, `WORDPRESS_ADMIN_EMAIL` and `WORDPRESS_ADMIN_PASSWORD` in
-   `app_service.extra_app_settings` in `main.tf`, as in
-   [the first guide](../../docs/getting-started.md#the-administrator-account). The container then installs
-   WordPress itself on first start. Without them the installer is open on the public custom domain from the
-   moment the apply finishes, and whoever completes it first becomes administrator.
-
-4. Check the configuration. This creates nothing in Azure:
+2. Check the configuration. This creates nothing in Azure:
    ```bash
    terraform init
    terraform validate
@@ -56,13 +49,24 @@ an existing deployment, because they force a vault replacement.
 
    Expect `Success! The configuration is valid`.
 
-5. Deploy it from a pipeline. **Do not run `terraform apply` in this folder.** Terraform would write its state to a file on
+3. Deploy it from a pipeline. **Do not run `terraform apply` in this folder.** Terraform would write its state to a file on
    your computer, with the database password and the storage key in plain text. Follow
-   [Set up the pipeline](../../docs/set-up-the-pipeline.md), then put this configuration in its `infra/nonprod` folder. Add
-   the `backend "azurerm" {}` line to its `terraform` block. Set the values of `terraform.tfvars` there too, but not the
-   Cloudflare token. Write `provider "cloudflare" {}` without arguments, delete the variable `cloudflare_api_token`, and give
-   the token to the jobs as [Add the Cloudflare tokens](../../docs/deployment-guide.md#add-the-cloudflare-tokens) shows. Then
-   [lock the provider versions](../../docs/getting-started.md#step-3-lock-the-provider-versions) and open a pull request.
+   [Set up the pipeline](../../docs/set-up-the-pipeline.md). Then, on a new branch, copy `main.tf`, `variables.tf` and `outputs.tf` into its
+   `infra/nonprod` folder, in place of the placeholder `main.tf`. Keep `backend.hcl`. Change the copies:
+
+   - Add the line `backend "azurerm" {}` to the `terraform` block.
+   - Write `provider "cloudflare" {}` without arguments and delete the variable `cloudflare_api_token`. Give the token to the jobs as
+     [Add the Cloudflare tokens](../../docs/deployment-guide.md#add-the-cloudflare-tokens) shows.
+   - Delete the line `subscription_id` from `provider "azurerm"`, and the variable `azure_subscription_id`. The workflow already names the
+     subscription.
+   - Write your values into `variables.tf`, as the `default` of each variable. `custom_domain` and `cloudflare_domain`
+     have no default yet, and the plan fails without them.
+     `terraform.tfvars.example` shows the form of each value. **Do not use a `terraform.tfvars` file for this.** Git usually ignores such files,
+     as in this repository, so your values would not reach the pipeline.
+   - If you use `cdn_origin_header_values`, do not write the values in a file, because they are secret. Store them as a GitHub secret, and give
+     them to the plan and apply jobs as the environment variable `TF_VAR_cdn_origin_header_values`.
+
+4. [Lock the provider versions](../../docs/getting-started.md#step-3-lock-the-provider-versions) and open a pull request.
 
 ## Cost
 
@@ -83,7 +87,8 @@ plan as in [`examples/multi-site`](../multi-site/). See
 ## After the deployment
 
 - Open the `wordpress_admin_url` output (for example `https://blog.example.com/wp-admin`) and sign in with the
-  administrator you set in step 3
+  administrator that you set in step 1. [The first guide](../../docs/getting-started.md#step-7-check-the-installer-then-sign-in) shows how to
+  read the first password. Change it at once
 - Media uploads stay on the app's `/home` storage by default. The module installs no Blob offload plugin; the
   `MICROSOFT_AZURE_*` app settings only let you configure one yourself, and a plugin's unsigned media URLs do
   not load from this module's storage account; see [Media](../../docs/architecture.md#media).

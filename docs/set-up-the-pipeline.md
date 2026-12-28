@@ -229,7 +229,7 @@ infra/
   nonprod/
     main.tf               # module calls with environment = "nonprod"
     backend.hcl           # container_name = "tfstate-nonprod"
-    .terraform.lock.hcl
+    .terraform.lock.hcl   # you create it in the next guide
   production/             # later, in "Prepare for production"
     main.tf
     backend.hcl
@@ -381,8 +381,15 @@ repository as someone who can change the nonprod subscription.
      --assignee <principal-id> --query "[].{role:roleDefinitionName, scope:scope, principal:principalName}" -o table
    ```
 
-   `<principal-id>` is the value of `$principal_id` from step 2. Expect one line: the data role on the `tfstate-nonprod`
-   container. This list includes roles that come from a management group or from a group that the identity belongs to.
+   `<principal-id>` is the object ID of the identity. This command prints it:
+
+   ```bash
+   az identity show --subscription <management-subscription-id> --name id-wordpress-nonprod \
+     --resource-group rg-identities-example --query principalId -o tsv
+   ```
+
+   Expect one line: the data role on the `tfstate-nonprod` container. This list includes roles that come from a management group or
+   from a group that the identity belongs to.
 
 4. The identity belongs to no group. Expect no output:
 
