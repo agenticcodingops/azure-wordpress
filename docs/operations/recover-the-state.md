@@ -3,7 +3,8 @@
 The state is Terraform's record of everything it created. Use this guide if a write damaged the state file, or if somebody deleted
 its container. When you finish, the pipeline works with a good copy of the state again.
 
-This is an emergency procedure. **Most steps change Azure.** Do them with a second person if you can.
+This is an emergency procedure. **Most steps change Azure.** Do them with a second person if you can. Nobody has recorded a run of
+this procedure on Azure, so check the result of each step before you start the next one.
 
 ## Before you start
 
