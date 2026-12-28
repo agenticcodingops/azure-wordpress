@@ -12,7 +12,7 @@ Azure charges for this site from the moment it exists. See [Understand the Azure
 
 <img src="assets/from-empty-folder-to-site.svg" width="520" alt="From an empty folder to a running site, in eight steps. On your computer: 1, check the configuration. This needs no Azure account. Once, by an administrator: 2, create the state store. 3, create the sign-in for GitHub. 4, add the workflow. For each site: 5, open a pull request. 6, read the plan. 7, merge, and GitHub creates the site. 8, sign in and change the password.">
 
-This guide is steps 5 to 8 of the picture.
+This guide covers the part "For each site" in the picture. Its own steps have other numbers.
 
 ## Before you start
 

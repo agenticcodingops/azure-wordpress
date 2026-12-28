@@ -1,5 +1,9 @@
 # Understand the Azure cost
 
+In the [price table](#price-table), row 20 is the total for the [first test site](getting-started.md) and row 21 is the total
+for a production site that keeps every default. Both leave out row 8, whose cost is not known exactly, and everything that
+depends on use, such as logs and stored files.
+
 ## Purpose
 
 This page holds the one cost table for this module. The README and the examples link here instead of
@@ -106,14 +110,10 @@ Notes:
 
 ### 1. Estimate a dedicated plan per site
 
-**Who:** operator. **STOP:** no.
-
 Add one App Service row, one MySQL compute row, row 7 and row 10, for each site. Then add the opt-in rows you
 enable. Row 20 is the configuration of the first test site. Row 21 is a production site that keeps every default.
 
 ### 2. Estimate a shared plan
-
-**Who:** operator. **STOP:** no.
 
 A shared plan is paid once. Every site still pays for its own MySQL server, storage, Key Vault and DNS zone,
 because the site module creates those per site (`modules/wordpress-site/main.tf:351-363`, `:405-578`).
@@ -135,8 +135,6 @@ sets `PHP_MEMORY_LIMIT = 256M` on every site and its staging slot, on a dedicate
 a module choice, not a limit of the shared plan. Watch the plan's CPU and memory metrics after each site you add.
 
 ### 3. Re-price for another region or date
-
-**Who:** operator. **STOP:** no.
 
 Query the Retail Prices API. For example, Linux App Service in West Europe:
 
@@ -163,8 +161,6 @@ API returns at most 1,000 items per page.
 | 18-19 | Azure Front Door Service | `Standard Base Fees`; `Premium Base Fees` |
 
 ## Verify
-
-**Who:** operator. **STOP:** no.
 
 After a full month, compare the table with **Cost Management → Cost analysis** for the site's resource groups,
 grouped by meter. If a figure differs by more than rounding, re-run step 3 and update this page.

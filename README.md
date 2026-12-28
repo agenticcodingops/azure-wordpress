@@ -10,23 +10,27 @@ per site, called a module call, and Terraform creates the web app, a MySQL datab
 the secrets, storage, networking and monitoring.
 
 > [!WARNING]
-> **The defaults are not ready for production.** They favour a first deployment that works over a locked-down one. By
-> default, every address can reach the web app and its deployment endpoint (called SCM or Kudu). Work through
+> **The defaults are not ready for production.** They make a first deployment easy. They do not lock the site
+> down. By default, every address can reach the web app and its deployment endpoint (called SCM or Kudu). Work through
 > [Before you go live](#before-you-go-live) before you use a site for real.
 
 ## Features
 
 | Part | What one call creates |
 | --- | --- |
-| Web app | Azure App Service on Linux, running Microsoft's WordPress container. Uploads stay on its own `/home` storage by default |
+| Web app | Azure App Service on Linux, running Microsoft's WordPress image. Uploads stay on its own `/home` storage by default |
 | App Service plan | The servers for the web app: size `P1v3` unless you choose another, scaling between 1 and 5 instances. Several sites can [share one plan](docs/operations/share-a-plan.md) |
 | Staging slot | A second app with its own address, for testing changes. It shares the site's database. It needs a Standard or Premium plan, as the default is ([details](modules/wordpress-site/README.md#staging-deployment-slots)) |
 | Database | Azure Database for MySQL Flexible Server on a private subnet. You can restore its data to an earlier time |
 | Secrets | A Key Vault. The web app reads its secrets with a managed identity (a sign-in that Azure manages) |
-| Storage | A storage account with a private container. Nothing is written to it until you turn on backups or add an upload plugin |
+| Storage | A storage account with a private container, which is a folder for files. Nothing is written to it until you turn on backups or add an upload plugin |
 | Networking | A virtual network and a private DNS zone, so that only the web app's subnet can reach the database |
 | Monitoring | Application Insights, a Log Analytics workspace, logs and metrics from the web app, and metrics from MySQL. MySQL's slow-query and audit logs are off by default |
-| **Off until you set them** | Cloudflare or Azure Front Door in front of the site, [alerts](modules/wordpress-site/README.md#alerting), [availability tests](modules/wordpress-site/README.md#availability-tests), [scheduled backups of the web app](modules/wordpress-site/README.md#backup--recovery) and [database login without a password](modules/wordpress-site/README.md#passwordless-database-access-managed-identity) |
+
+These are off until you set them: Cloudflare or Azure Front Door in front of the site,
+[alerts](modules/wordpress-site/README.md#alerting), [availability tests](modules/wordpress-site/README.md#availability-tests),
+[scheduled backups of the web app](modules/wordpress-site/README.md#backup--recovery) and
+[database login without a password](modules/wordpress-site/README.md#passwordless-database-access-managed-identity).
 
 ## Architecture
 
@@ -102,21 +106,23 @@ Check a complete configuration on your own computer. You need no Azure account f
 
 ### Prerequisites
 
-You need Git and [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.6.0. If you use OpenTofu instead, read
+<a name="requirements"></a>You need Git and [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.6.0. If you use OpenTofu instead, read
 [what CI checks with it](#limits) first. Terraform downloads the providers, its plugins for Azure and other services.
+[Requirements](docs/reference/defaults-and-versions.md#requirements) lists the version of each one.
 
 | Name | Version |
 | --- | --- |
 | terraform | >= 1.6.0 |
-| azurerm | ~> 5.6, and [five more providers](docs/reference/defaults-and-versions.md#requirements) |
+| azurerm, the provider for Azure | ~> 5.6 |
 
 To deploy later, you also need [Azure subscriptions and a pipeline](docs/set-up-the-pipeline.md#before-you-start), which is
 an automated job that runs Terraform. You need a Cloudflare account only if you choose Cloudflare.
 
 ### 1. Copy this into `main.tf` in an empty folder
 
-Change `site_name` to a name of your own. Keep the three `WORDPRESS_ADMIN_*` settings: without them, WordPress shows its
-installer to the public, and whoever completes it first becomes the administrator.
+Change `site_name` to a name of your own: 2 to 22 lowercase letters, numbers and hyphens. Start with a letter, and do not
+end with a hyphen. Keep the three `WORDPRESS_ADMIN_*` settings: without them, WordPress shows its installer to the public,
+and whoever completes it first becomes the administrator.
 
 ```hcl
 provider "azurerm" {
@@ -141,7 +147,7 @@ module "wordpress" {
 
   project_name = local.project_name
   site_name    = local.site_name
-  environment  = "nonprod"
+  environment  = "nonprod" # a test environment; the other value is "production"
   location     = "eastus"
   tenant_id    = data.azurerm_client_config.current.tenant_id
 
@@ -169,21 +175,32 @@ If you already have a MySQL 8.0 server, read [Upgrade MySQL to 8.4](docs/operati
 
 ### 2. Check it
 
-Run `terraform init`, then `terraform validate`. Expect `Success! The configuration is valid`. You may also see a warning
-about a relative DNS record name. It comes from the Cloudflare module, which this configuration does not use.
+In that folder, run:
 
-### 3. Deploy it with a pipeline
+```bash
+terraform init
+terraform validate
+```
+
+Expect `Success! The configuration is valid`. You may also see a warning about a relative DNS record name. It comes from
+the Cloudflare module, which this configuration does not use. The folder then takes about 900 MB on your disk, almost all
+of it providers. You can delete it afterwards.
+
+### 3. Deploy it
 
 Do not run `terraform apply` in this folder. Terraform would keep its state, a record of everything it created, in a
-local file with the site's passwords in plain text. Instead, [set up the pipeline](docs/set-up-the-pipeline.md) once, then
-[deploy a first test site](docs/getting-started.md). Azure [charges](docs/cost.md) for what a deployment creates.
+local file with the site's passwords in plain text. Instead, let a pipeline deploy it:
+
+1. [Understand the Azure cost](docs/cost.md): Azure charges for what a deployment creates.
+2. [Set up the pipeline](docs/set-up-the-pipeline.md) once.
+3. [Deploy a first test site](docs/getting-started.md).
 
 ## Limits
 
 | Limit | What it means |
 | --- | --- |
-| Not a finished website | You bring the pipeline, the theme, the plugins and the content |
-| No email as deployed | Password resets and notifications fail until you set up a [mail relay](docs/reference/outbound-email.md) |
+| Not a finished website | You bring a protected place for the Terraform state, the pipeline, the theme, the plugins and the content |
+| No email as deployed | Password resets and notifications fail until you set up a [mail relay](docs/reference/outbound-email.md), a service that sends email for the site |
 | Not proven on live Azure | This repository has no record of anyone applying the v5.1.0 getting-started configuration to Azure. That configuration was planned at an earlier release with a stand-in that never contacts Azure ([test record](docs/getting-started.md#how-this-configuration-was-tested)) |
 | CI tests Terraform | CI, the automatic checks on each change, runs the test suites on Terraform and does not deploy a site. With OpenTofu it runs only `init` and `validate`, because most of the test suites do not pass there yet. Nobody has recorded a deployment with OpenTofu |
 
@@ -196,7 +213,7 @@ Each of these needs an action or a decision from you. The [security model](docs/
 | Subject | What to do |
 | --- | --- |
 | WordPress installer | Set the three `WORDPRESS_ADMIN_*` settings [before the first apply](docs/getting-started.md#the-administrator-account) |
-| Access to the site | Set `cdn_provider` to `"cloudflare"` or `"azure_front_door"`, and the web app admits only that CDN. All Cloudflare accounts share the same addresses, so also [accept only your own zone](docs/security-model.md#binding-the-origin-to-one-cdn-account) |
+| Access to the site | [Choose a CDN](docs/deployment-guide.md#step-2-choose-the-cdn): Cloudflare or Azure Front Door. The web app then admits only that CDN. For Cloudflare, set `cdn_provider = "cloudflare"` and also `cloudflare.enabled = true`: without the second setting, the module creates no DNS records. All Cloudflare accounts share the same addresses, so also [accept only your own zone](docs/security-model.md#binding-the-origin-to-one-cdn-account), which is your domain in Cloudflare |
 | SCM (Kudu) | Add your addresses to `app_service_scm_ip_restrictions` and set `app_service_scm_ip_restriction_default_action = "Deny"` ([SCM plane](docs/security-model.md#scm-plane)) |
 | Key Vault firewall | The module closes it, but the example above opens it to every network. If your pipeline has a fixed address, [allow only that address](docs/getting-started.md#the-two-network-inputs) |
 | Publishing passwords | Basic authentication for FTP and Web Deploy is on. [Turn it off](docs/security-model.md#scm-plane) if your deployment does not need it |
@@ -206,15 +223,17 @@ Each of these needs an action or a decision from you. The [security model](docs/
 
 ## Where to go next
 
-For a new site: [Understand the Azure cost](docs/cost.md). The [documentation index](docs/README.md) lists every guide.
+Next page for a new site: [Understand the Azure cost](docs/cost.md). The [documentation index](docs/README.md) has the full
+reading order.
 
 | You want to | Read |
 | --- | --- |
-| Start from a Cloudflare or a multi-site configuration | [Examples](examples/) |
+| Run production, with an approval step | [Prepare for production](docs/deployment-guide.md) |
+| Start from a complete example | [One site with Cloudflare](examples/basic-site/README.md) or [several sites on one plan](examples/multi-site/README.md) |
 | <a name="cdn-options"></a>Choose between Cloudflare, Front Door and no CDN | [Choose the CDN](docs/deployment-guide.md#step-2-choose-the-cdn) |
 | <a name="module-composition"></a><a name="modules"></a>Look up a module or a setting | [Modules](docs/architecture.md#modules) and [`wordpress-site` inputs](modules/wordpress-site/README.md#inputs) |
-| <a name="environment-aware-defaults"></a>See what production and nonprod get by default | [Environment-aware defaults](docs/reference/defaults-and-versions.md#environment-aware-defaults) |
-| <a name="requirements"></a><a name="versioning"></a><a name="version-guarantees"></a>Pin a version, and see what a release can change | [Versioning](docs/reference/defaults-and-versions.md#versioning) |
+| <a name="environment-aware-defaults"></a>See what a production site and a test site (`nonprod`) get by default | [Environment-aware defaults](docs/reference/defaults-and-versions.md#environment-aware-defaults) |
+| <a name="versioning"></a><a name="pinning-to-a-version"></a><a name="upgrading"></a><a name="version-guarantees"></a>Pin a version, and see what a release can change | [Versioning](docs/reference/defaults-and-versions.md#versioning) |
 | <a name="custom-secrets"></a><a name="retiring-the-storage-key-secret"></a>Add your own secrets, or stop storing the storage key | [Secrets in the site's Key Vault](docs/reference/secrets.md) |
 | <a name="outbound-email-smtp-relay"></a>Send email | [Send email from WordPress](docs/reference/outbound-email.md) |
 | Run, repair or upgrade a site | [Look after your sites](docs/operations/README.md) and the [upgrade notes](docs/upgrading/README.md) |

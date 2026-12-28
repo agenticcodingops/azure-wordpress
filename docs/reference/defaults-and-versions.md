@@ -1,6 +1,6 @@
 # Defaults and versions
 
-This page lists the settings whose default depends on the environment, the versions that the modules need, and what each
+This page lists the main settings that get a default for each environment, the versions that the modules need, and what each
 kind of release can change.
 
 ## Environment-aware defaults
@@ -18,26 +18,15 @@ Set any of these explicitly and your value is used; leave it unset and the value
 | `key_vault_purge_protection_enabled` | `true` | `false` | in-place to enable; **replaces the vault** to disable |
 | `key_vault_soft_delete_retention_days` | 90 | 7 | **replaces the vault** |
 
-> **`geo_redundant_backup` is create-time only.** Azure can only choose geo-redundancy when
-> the MySQL Flexible Server is created, so azurerm marks it `ForceNew`. Changing it on an
-> existing server produces a plan that **destroys and recreates it, losing all data**, and
-> `modules/database` sets `prevent_destroy = false`.
->
-> This matters when **upgrading an existing v1.x deployment that never set the attribute**:
-> it was effectively `false` before and becomes `true` in production here. Set it explicitly
-> to `false` before upgrading, or take a backup and accept the replacement. New deployments
-> on v2.0.0+ are unaffected, because the server is created with geo-redundancy on.
->
-> **The two Key Vault settings are fixed at creation, in one direction.** Purge
-> protection can be turned *on* in place, but never off; the retention window cannot be
-> updated at all. So the new nonprod values (`false`/`7`) are unreachable on an existing
-> vault and plan a **destroy and recreate**, while *hardening* a nonprod vault later is an
-> in-place update. Upgrading an existing **nonprod** deployment that leaves both inputs
-> unset therefore replaces its vault, and the apply fails unless
-> `key_vault_name_suffix` is changed at the same time. The soft-deleted vault still holds
-> the name, and the provider would recover it rather than create a new one. Set both to
-> `true`/`90` to keep the old behaviour. See
-> [Version 2 to 3](../upgrading/v2-to-v3.md).
+A change of these can destroy something on an existing site:
+
+- **`geo_redundant_backup`:** Azure sets it when it creates the server. A later change makes Terraform destroy the server and
+  create an empty one, and nothing in the module stops that. All data is lost.
+- **The two Key Vault settings:** you can turn purge protection on later, but never off in the same vault. A change of the
+  retention days replaces the vault.
+
+If you upgrade a site from version 1 or 2 and never set these, the new defaults can cause such a replacement. Read
+[Version 1 to 2](../upgrading/v1-to-v2.md) and [Version 2 to 3](../upgrading/v2-to-v3.md) before you apply.
 
 Production copies database backups to another Azure region. If backups must stay in one region, set
 `database.geo_redundant_backup = false` before the first apply.
@@ -71,7 +60,7 @@ Always pin module references to a specific version tag to prevent unexpected cha
 
 ```hcl
 module "wordpress" {
-  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=v5.1.0"
+  source = "github.com/agenticcodingops/azure-wordpress//modules/wordpress-site?ref=<release tag>"
   # ...
 }
 ```

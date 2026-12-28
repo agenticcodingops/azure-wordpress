@@ -91,8 +91,9 @@ flowchart TB
 What each part is for:
 
 - **`cdn_provider`:** you choose one of the three ways in. `direct`, the default, admits every address. `cloudflare`
-  admits only Cloudflare's addresses, which every Cloudflare account shares. `azure_front_door` admits only your own
-  Front Door profile, which is created in the site resource group although it is drawn outside.
+  admits only Cloudflare's addresses, which every Cloudflare account shares. The module creates the Cloudflare DNS records
+  only if you also set `cloudflare.enabled = true`. `azure_front_door` admits only your own Front Door
+  profile, which is created in the site resource group although it is drawn outside.
 - **App Service plan:** the servers. The web app keeps uploads on its own `/home` storage. The staging slot is a second
   copy with its own address, for testing a change before you swap it into production. It uses the same network, database
   and vault as the web app, and it needs a Standard (S) or Premium (P) plan, as the default is.
@@ -112,28 +113,21 @@ Not drawn: the web app and the slot each have a deployment endpoint (SCM or Kudu
 
 More facts about the design:
 
-- One call to `modules/wordpress-site` deploys one site.
-- `cdn_provider` chooses the edge: `cloudflare`, `azure_front_door` or `direct`. The default is `direct`. Only one
-  edge is created.
-- WordPress runs as a Linux web app from the `mcr.microsoft.com/appsvc/wordpress-debian-php` image. A staging slot
-  exists on S\* and P\* SKUs unless `app_service.staging_slot_enabled = false`.
-- MySQL Flexible Server uses private access (virtual network integration): a delegated subnet and a private DNS
-  zone. No module in this repository creates a private endpoint.
-- Key Vault holds the database password, the storage account key (unless `storage_key_secret_enabled = false`) and
-  the Application Insights connection string. The web app reads them through Key Vault references, as its managed
-  identity. By default WordPress logs in to MySQL as `wpadmin` with that password; the opt-in passwordless path
-  replaces the login with the app's managed identity, one stage per apply.
-- `app_service_backup_enabled` schedules a custom App Service backup of the production app to a private container in
-  the site's storage account, with a container SAS the module generates and rotates. Off by default.
-- Key Vault and Storage deny public data-plane access by default. The App Service subnet reaches both through
-  service endpoints.
-- Media stays on the web app's `/home` storage by default; the module installs no plugin. The `MICROSOFT_AZURE_*`
-  app settings are optional and exist so you can configure a Blob offload plugin yourself. Only if you install one
-  that points media URLs at the storage account's blob endpoint do browsers fetch media from Azure directly, not
-  through the CDN. Those requests must then pass the storage firewall (`Deny` by default) and carry their own
-  authorization, because the account disallows anonymous blob reads and no input changes that. The Microsoft
-  Azure Storage for WordPress plugin writes unsigned URLs, so media does not load with it. See [Media](#media).
-- The composition creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
+- One call to `modules/wordpress-site` deploys one site, with at most one CDN.
+- WordPress runs from the image `mcr.microsoft.com/appsvc/wordpress-debian-php`.
+- `app_service.staging_slot_enabled = false` leaves out the slot.
+- No module in this repository creates a private endpoint. MySQL uses a delegated subnet instead.
+- Key Vault holds three secrets: the database password, the storage account key (unless
+  `storage_key_secret_enabled = false`) and the Application Insights connection string. The web app reads them through
+  Key Vault references. By default WordPress logs in to MySQL as `wpadmin` with that password. You can
+  [replace the password with an identity](operations/optional-features.md#use-the-database-without-a-password).
+- Key Vault and Storage deny public data-plane access by default. The app subnet reaches both through service endpoints.
+- `app_service_backup_enabled` turns on the backup of the production app. The module makes the signed address (SAS) that the
+  backup uses. [A later plan renews it](operations/optional-features.md#renew-the-access-in-time), and you must apply that plan.
+- The module installs no plugin for uploads. If you install one that points media at the storage account, browsers must pass
+  the storage firewall and have a signed address. The plugin Microsoft Azure Storage for WordPress writes addresses with no
+  signature, so media does not load with it. See [Media](#media).
+- `wordpress-site` creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
 
 Sources: `modules/wordpress-site/variables.tf:532-541` (`cdn_provider`), `modules/app-service/main.tf:24`,
 `:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-396`, `:516-522`. For the
