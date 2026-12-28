@@ -1,14 +1,14 @@
 # How it works
 
-1. **[PERSON DECIDES]** An operator selects an environment, globally unique names, an Azure region, a CDN mode, network exposure, SKUs, backup settings, and optional controls ([getting started](../getting-started.md#steps), [deployment guide](../deployment-guide.md#steps)).
-2. **[PERSON APPROVES]** An Azure administrator creates remote state and separate OIDC identities and grants their roles; these actions change Azure and require role-assignment authority ([deployment guide](../deployment-guide.md#step-1-create-the-state-store), [deployment guide](../deployment-guide.md#step-2-create-the-ci-identities)).
+1. **[PERSON DECIDES]** An operator selects an environment, globally unique names, an Azure region, a CDN mode, network exposure, SKUs, backup settings, and optional controls ([getting started](../getting-started.md), [deployment guide](../deployment-guide.md)).
+2. **[PERSON APPROVES]** An Azure administrator creates remote state and separate OIDC identities and grants their roles; these actions change Azure and require role-assignment authority ([deployment guide](../set-up-the-pipeline.md#step-1-create-the-state-store), [deployment guide](../set-up-the-pipeline.md#step-2-create-the-sign-in-identity)).
 3. A root Terraform configuration calls `modules/wordpress-site` once for each site and may call `shared-infrastructure` when sites share an App Service plan ([repository README](../../README.md#module-composition)).
 4. Terraform creates the resource group, network, private DNS, database, storage, Key Vault, and App Service. It also creates Application Insights, a Log Analytics workspace unless one is passed in, and diagnostic settings for the web app and MySQL. A staging slot is included when the app SKU is S\* or P\* and the slot has not been turned off. A default call does not create a CDN, an alert rule, or an availability test ([architecture](../architecture.md#deployment-order), [overview](overview.md#what-one-call-deploys)).
 5. The App Service uses VNet integration to reach MySQL on port 3306, and it reaches Key Vault and Storage through service-enabled subnets ([security model](../security-model.md#trust-boundaries)).
 6. The app's managed identity resolves Key Vault references for the database password, storage key when enabled, and Application Insights connection string ([architecture](../architecture.md#secrets)).
 7. Terraform creates either Cloudflare resources, Azure Front Door resources, or no edge resources, according to `cdn_provider` and the matching enable switch ([architecture](../architecture.md#at-a-glance)).
 8. **[PERSON APPROVES]** A pull request plan is reviewed before merge; the documented production pipeline applies non-production from `main` and waits for a required reviewer before production ([deployment guide](../deployment-guide.md#how-the-pipeline-runs)).
-9. **[PERSON DECIDES]** After deployment, an operator verifies the host, health response, firewall settings, closed installer, and administrator list ([getting started](../getting-started.md#verify)).
+9. **[PERSON DECIDES]** After deployment, an operator verifies the host, health response, firewall settings, closed installer, and administrator list ([getting started](../getting-started.md#step-8-check-the-rest)).
 10. **[PERSON DECIDES]** Operators use the runbooks for later deployment, upgrade, backup, restore, alert testing, rotation, image changes, database upgrades, and faults ([operations index](../operations/README.md)).
 
 ### Deploy and Platform

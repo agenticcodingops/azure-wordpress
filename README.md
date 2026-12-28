@@ -28,7 +28,8 @@ Check a complete configuration on your own machine. You need no Azure account fo
   [what CI checks with it](#limits) first.
 
 To deploy, you also need Azure subscriptions, remote state (a shared, protected place for Terraform's records) and a
-pipeline (an automated job that runs Terraform). [Getting started](docs/getting-started.md#prerequisites) lists them.
+pipeline (an automated job that runs Terraform). [Set up the pipeline](docs/set-up-the-pipeline.md#before-you-start) lists
+what you need for them.
 You need a Cloudflare account only if you choose Cloudflare.
 
 ### 1. Copy this into `main.tf` in an empty folder
@@ -91,7 +92,7 @@ module "wordpress" {
 
 > **MySQL version:** `mysql_version = "8.4"` is for a **new** server. On an existing 8.0 server it plans an
 > in-place upgrade that cannot be undone. Read the
-> [MySQL major-version upgrade runbook](docs/operations/mysql-major-version-upgrade.md) first.
+> [Upgrade MySQL to 8.4](docs/operations/mysql-major-version-upgrade.md) first.
 
 ### 2. Check it
 
@@ -106,9 +107,13 @@ the Cloudflare module, which this configuration does not use.
 ### 3. Deploy it
 
 Do not run `terraform apply` in this folder. Terraform would keep its state, a record of everything it created, in a
-local file with the site's passwords in plain text. Follow [getting started](docs/getting-started.md) instead. It adds
-remote state, a plan that you review, and a check that the WordPress installer is closed. Azure charges for what a
-deployment creates: see the [cost guide](docs/cost.md).
+local file with the site's passwords in plain text. GitHub deploys the site for you instead:
+
+<img src="docs/assets/from-empty-folder-to-site.svg" width="520" alt="From an empty folder to a running site, in eight steps. On your computer: 1, check the configuration. This needs no Azure account. Once, by an administrator: 2, create the state store. 3, create the sign-in for GitHub. 4, add the workflow. For each site: 5, open a pull request. 6, read the plan. 7, merge, and GitHub creates the site. 8, sign in and change the password.">
+
+You have done step 1. For steps 2 to 4, [set up the pipeline](docs/set-up-the-pipeline.md). For steps 5 to 8,
+[deploy a first test site](docs/getting-started.md). That guide has a fuller version of the `main.tf` above. Azure charges for
+what a deployment creates: see [Understand the Azure cost](docs/cost.md).
 
 ## Features
 
@@ -133,7 +138,7 @@ These are off until you set them:
 - [scheduled backups of the web app](modules/wordpress-site/README.md#backup--recovery)
 - [database login without a password](modules/wordpress-site/README.md#passwordless-database-access-managed-identity)
 
-Several sites can also [share one App Service plan](docs/deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
+Several sites can also [share one App Service plan](docs/operations/share-a-plan.md).
 
 ## Architecture
 
@@ -279,15 +284,16 @@ The [security model](docs/security-model.md#at-a-glance) lists every control, it
 
 | You want to | Read |
 | --- | --- |
-| Deploy a first, non-production site | [Getting started](docs/getting-started.md) |
-| Run production from a pipeline, with an approval step | [Deployment guide](docs/deployment-guide.md) |
+| Set up the pipeline, once | [Set up the pipeline](docs/set-up-the-pipeline.md) |
+| Deploy a first, non-production site | [Deploy a first test site](docs/getting-started.md) |
+| Run production, with an approval step | [Prepare for production](docs/deployment-guide.md) |
 | Start from a Cloudflare or a multi-site configuration | [Examples](examples/) |
 | Estimate the cost | [Cost guide](docs/cost.md) |
 | See how the parts connect | [Architecture](docs/architecture.md) and the [decision records](docs/adr/README.md) |
 | Check what is open and what is closed | [Security model](docs/security-model.md) |
-| Back up, restore, rotate secrets or fix a site | [Operations runbooks](docs/operations/README.md) |
+| Back up, restore, rotate secrets or fix a site | [Look after your sites](docs/operations/README.md) |
 | Protect the WordPress admin pages | [Patterns](docs/patterns/) |
-| Move to a newer release | [Upgrade guide](docs/upgrading/README.md) |
+| Move to a newer release | [Which notes to read](docs/upgrading/README.md) |
 | Look up a setting | [`wordpress-site` inputs](modules/wordpress-site/README.md#inputs) |
 | Compare with Azure Verified Modules (Microsoft's own) | [Assessment, module by module](docs/avm-adoption-assessment.md) |
 
@@ -393,7 +399,7 @@ derived from the account key directly, not from this secret.
 ## Outbound Email (SMTP relay)
 
 **WordPress on App Service cannot send mail out of the box.** Azure blocks outbound port 25
-on all App Service plans, and the Linux WordPress container ships no MTA — `wp_mail()` fails
+on all App Service plans, and the Linux WordPress container has no mail server, so `wp_mail()` fails
 silently, taking password resets, comment notifications and order confirmations with it.
 
 Use an authenticated relay on port 587 and an SMTP plugin (WP Mail SMTP, Post SMTP, or
@@ -425,8 +431,8 @@ extra_secret_app_settings = {
 Notes:
 
 - **Port 25 is blocked and will not be unblocked.** Relays that only accept 25 will not work.
-- The exact setting names depend on which SMTP plugin you use — the module passes them
-  through verbatim and does not interpret them.
+- The exact setting names depend on which SMTP plugin you use. The module passes them
+  through unchanged and does not interpret them.
 - Google Workspace SMTP relay additionally requires the sending domain to be authorised in
   the Workspace admin console; allow-listing by IP is impractical because App Service
   outbound IPs change when the plan scales.
@@ -448,25 +454,25 @@ Set any of these explicitly and your value is used; leave it unset and the value
 | `key_vault_soft_delete_retention_days` | 90 | 7 | **replaces the vault** |
 
 > **`geo_redundant_backup` is create-time only.** Azure can only choose geo-redundancy when
-> the MySQL Flexible Server is created, so azurerm marks it `ForceNew` — changing it on an
+> the MySQL Flexible Server is created, so azurerm marks it `ForceNew`. Changing it on an
 > existing server produces a plan that **destroys and recreates it, losing all data**, and
 > `modules/database` sets `prevent_destroy = false`.
 >
 > This matters when **upgrading an existing v1.x deployment that never set the attribute**:
 > it was effectively `false` before and becomes `true` in production here. Set it explicitly
 > to `false` before upgrading, or take a backup and accept the replacement. New deployments
-> on v2.0.0+ are unaffected — the server is simply created with geo-redundancy on.
+> on v2.0.0+ are unaffected, because the server is created with geo-redundancy on.
 >
-> **The two Key Vault settings are effectively create-time only — in one direction.** Purge
+> **The two Key Vault settings are fixed at creation, in one direction.** Purge
 > protection can be turned *on* in place, but never off; the retention window cannot be
 > updated at all. So the new nonprod values (`false`/`7`) are unreachable on an existing
-> vault and plan a **destroy and recreate**, while *hardening* a nonprod vault later is a
-> free in-place update. Upgrading an existing **nonprod** deployment that leaves both inputs
+> vault and plan a **destroy and recreate**, while *hardening* a nonprod vault later is an
+> in-place update. Upgrading an existing **nonprod** deployment that leaves both inputs
 > unset therefore replaces its vault, and the apply fails unless
-> `key_vault_name_suffix` is bumped in the same change — the soft-deleted vault still holds
+> `key_vault_name_suffix` is changed at the same time. The soft-deleted vault still holds
 > the name, and the provider would recover it rather than create a new one. Set both to
 > `true`/`90` to keep the old behaviour. See
-> [v2 to v3](docs/upgrading/v2-to-v3.md).
+> [Version 2 to 3](docs/upgrading/v2-to-v3.md).
 
 Production copies database backups to another Azure region. If backups must stay in one region, set
 `database.geo_redundant_backup = false` before the first apply.
@@ -507,7 +513,7 @@ Available versions are listed on the [Releases](https://github.com/agenticcoding
 
 ### Upgrading
 
-See the [upgrade guide](docs/upgrading/README.md).
+See [Which notes to read](docs/upgrading/README.md).
 
 ### Version Guarantees
 
@@ -517,7 +523,7 @@ See the [upgrade guide](docs/upgrading/README.md).
 | **MINOR** (v1.0.0 → v1.1.0) | New features with backward compatibility. Existing configs work unchanged. |
 | **MAJOR** (v1.0.0 → v2.0.0) | Breaking changes. Review CHANGELOG and update your configuration. |
 
-The v4.1.0 image-default exception is in [4.0 to 4.1](docs/upgrading/v4.0-to-v4.1.md).
+The v4.1.0 image-default exception is in [Version 4.0 to 4.1](docs/upgrading/v4.0-to-v4.1.md).
 
 ## Contributing
 

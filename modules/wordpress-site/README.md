@@ -554,7 +554,7 @@ app_service = {
 
 ### Settings the module gives the slot
 
-The module automatically handles these -- do NOT duplicate them in `extra_app_settings`:
+The module sets these itself. Do not repeat them in `extra_app_settings`:
 
 | Setting | Production Value | Staging Value | Sticky? |
 |---------|-----------------|---------------|---------|

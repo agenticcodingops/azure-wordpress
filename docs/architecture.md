@@ -1,4 +1,4 @@
-# Architecture
+# How it fits together
 
 This page shows what one call to `modules/wordpress-site` deploys, the order Terraform creates it in, and how
 requests, secrets and telemetry move between the parts. Read it before you choose a `cdn_provider` or change
@@ -459,7 +459,7 @@ Sources: `modules/wordpress-site/main.tf:186-192`, `:649-656`, `:971-994`, `:103
 - With a custom domain that is not an `azurewebsites.net` name, the composition creates the hostname binding in the
   same apply, and Azure checks domain ownership then. Create the CNAME (or the `asuid` TXT record) before the first
   apply, or start with `custom_hostname_binding_enabled = false`; see
-  [step 10 of the deployment guide](deployment-guide.md#step-10-onboard-a-site). The module binds no certificate;
+  [Prepare DNS](deployment-guide.md#step-6-prepare-dns). The module binds no certificate;
   bind one yourself.
 - Media comes from the web app's `/home` storage, like every other response. Only a Blob offload plugin you install
   makes browsers fetch it from the blob endpoint instead. See [Media](#media).
@@ -522,7 +522,7 @@ go live.
 
 Sources: `modules/app-service/main.tf:85`, `:124-132`, `:375-377`;
 `modules/wordpress-site/variables.tf:273-282`, `:369-374`; `modules/wordpress-site/main.tf:491-500`;
-`modules/storage/main.tf:26-43`, `:95-99`; `docs/upgrading/v1-to-v2.md:116-141` (the v2.0.0 media note); `modules/storage/README.md:76-120`;
+`modules/storage/main.tf:26-43`, `:95-99`; `docs/upgrading/v1-to-v2.md` (step 2); `modules/storage/README.md:76-120`;
 plugin source: `plugins.svn.wordpress.org/windows-azure-storage/tags/4.5.2/`.
 
 ## Secrets
@@ -661,7 +661,7 @@ inbound requests is the web app's access restriction list:
 **The SCM (Kudu) endpoint is a separate gate.** The web app and the slot each have one. Their rules come from
 `app_service_scm_ip_restrictions`, which is empty by default, and the default action is `Allow`. The network gate
 and Kudu's authentication are independent, and both must pass. To restrict it, read
-[Hardening the SCM/Kudu endpoint](upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint) in the v3-to-v4 upgrade guide
+[Close the SCM site](upgrading/v3-to-v4.md#close-the-scm-site) in the v3-to-v4 upgrade guide
 first: a
 `Deny` without an allow rule for your address also cuts off the Kudu SSH console.
 
@@ -676,7 +676,7 @@ NSGs `:87-171`); `modules/dns-zones/main.tf:7-27`; `modules/database/main.tf:65-
 `modules/wordpress-site/main.tf:218-223`, `:333-348`, `:491-500`, `:558-563`, `:667-671`;
 `modules/wordpress-site/variables.tf:319-355`, `:995-1004`; `modules/app-service/main.tf:89`, `:215`, `:239`,
 `:261-344`, `:572-588`; v3-to-v4 upgrade guide,
-[Hardening the SCM/Kudu endpoint](upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint); app-service module README,
+[Close the SCM site](upgrading/v3-to-v4.md#close-the-scm-site); app-service module README,
 [SCM/Kudu Network Posture](../modules/app-service/README.md#scmkudu-network-posture). Microsoft:
 [Integrate your app with an Azure virtual network](https://learn.microsoft.com/azure/app-service/overview-vnet-integration),
 [Private network access for Azure Database for MySQL](https://learn.microsoft.com/azure/mysql/flexible-server/concepts-networking-vnet).
@@ -793,7 +793,7 @@ What changes for that site:
 Do not switch an existing site to `use_shared_plan = true`: its web app would change resource group, which replaces
 it, and the module is expected to fail partway (read from the code, not run). Create a new `site_name` on the shared
 plan and migrate instead; see
-[step 11 of the deployment guide](deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
+[Share one plan between sites](operations/share-a-plan.md).
 
 Sources: `modules/shared-infrastructure/main.tf:43-71`, `:160-167`; `modules/wordpress-site/main.tf:162-181`, `:600`;
 `modules/wordpress-site/monitoring.tf:390`, `:403-406`; `modules/app-service/main.tf:16-17`, `:179`, `:615`.

@@ -1,4 +1,4 @@
-# Backup and restore
+# Back up and restore
 
 ## When to use
 
@@ -82,7 +82,7 @@ for pointing a site at a different server. Use it to recover data, not to swap s
    into the module's server, from the app's SSH console. This path was **not measured** end to end: the client tools
    in the image, the restored server's login and its firewall placement are assumptions to confirm in nonprod first.
    `wp db export /home/backups/wordpress.sql --path=/home/site/wwwroot --allow-root` works against the module's own
-   server, as in [deployment guide step 12](../deployment-guide.md#step-12-remove-a-site). Never write a dump under
+   server, as in [Remove a site](remove-a-site.md#step-1-back-up-and-check-each-copy). Never write a dump under
    `/home/site/wwwroot`, the public web root, and delete it afterwards.
 5. **Delete the restored server** when you are done; it bills while it exists:
 
@@ -91,7 +91,7 @@ for pointing a site at a different server. Use it to recover data, not to swap s
    ```
 
 A **deleted** server can be restored for up to five days through the REST API, only while its backup exists and its
-resource group exists ([deployment guide, Rollback](../deployment-guide.md#rollback)).
+resource group exists ([If the change already deleted data](../deployment-guide.md#if-the-change-already-deleted-data)).
 
 ### 3. App Service custom backup
 
@@ -226,4 +226,4 @@ not protect against deleting the storage account itself.
 `modules/wordpress-site/backup.tf`, `modules/app-service/main.tf` (`backup` block and
 `virtual_network_backup_restore_enabled`), `modules/wordpress-site/variables.tf` (`app_service_backup`),
 `modules/database/main.tf`, [README, Backup & Recovery](../../modules/wordpress-site/README.md#backup--recovery),
-[deployment guide](../deployment-guide.md).
+[Prepare for production](../deployment-guide.md).

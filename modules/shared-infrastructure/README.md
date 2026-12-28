@@ -37,7 +37,7 @@ worked comparison.
 ## Usage
 
 ```hcl
-# In the root configuration for one environment (see docs/deployment-guide.md, steps 4 and 11)
+# In the root configuration for one environment (see docs/operations/share-a-plan.md)
 
 module "shared_infrastructure" {
   source = "github.com/agenticcodingops/azure-wordpress//modules/shared-infrastructure?ref=v5.1.0"
@@ -150,9 +150,9 @@ destroy, then create, which deletes the app and its `/home` content. Neither out
 **STOP** (an Azure change); read the plan for `must be replaced` on the web app and do not apply it.
 
 To move a site onto a shared plan, create a new site under a new `site_name` on the shared plan, copy the database
-and the app's `/home` content, switch DNS, then remove the old site. The full steps, with the code references and
-the STOP at each one, are in
-[step 11 of the deployment guide](../../docs/deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
+and the app's `/home` content, switch DNS, then remove the old site. The full steps, with a warning at each
+one, are in
+[Share one plan between sites](../../docs/operations/share-a-plan.md).
 This repository ships no workflow that imports or cleans up resources for you.
 
 ## Resource Lock
@@ -171,7 +171,7 @@ put it back. See the wordpress-site module's "Resource locks" section for the fu
 ## See Also
 
 - [wordpress-site composition](../wordpress-site/README.md) - Uses this module's outputs
-- [Multi-site example](../../examples/multi-site/) and [step 11 of the deployment guide](../../docs/deployment-guide.md#step-11-host-several-sites-on-a-shared-plan) - Example usage with a shared plan
+- [Multi-site example](../../examples/multi-site/) and [Share one plan between sites](../../docs/operations/share-a-plan.md) - Example usage with a shared plan
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

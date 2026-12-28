@@ -1,4 +1,4 @@
-# Image-tag policy
+# Choose the container image
 
 ## When to use
 

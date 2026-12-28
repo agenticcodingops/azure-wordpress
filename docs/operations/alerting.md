@@ -1,4 +1,4 @@
-# Alerting
+# Set up alerts
 
 ## When to use
 
