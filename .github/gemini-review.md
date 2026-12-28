@@ -12,7 +12,7 @@ for Gemini Code Assist on pull requests in the `azure-wordpress` repository.
 ## 1. Project Context & Technology Stack Summary
 
 - **Repository**: `azure-wordpress` (Infrastructure-as-Code for enterprise WordPress on Azure).
-- **Primary Languages**: HashiCorp Terraform / OpenTofu (pinned to Terraform `1.17.2`; CI also validates every module on `1.9.8`, the version the consumer's CI runs).
+- **Primary Languages**: HashiCorp Terraform (pinned to Terraform `1.17.2`; CI also validates every module on `1.9.8`, the version the consumer's CI runs, and runs only `init` and `validate` with OpenTofu).
 - **Target Providers**: `hashicorp/azurerm` (`~> 5.6`), `azure/azapi`, `hashicorp/random`.
 - **Workload**: Containerized WordPress (`mcr.microsoft.com/appsvc/wordpress-debian-php`) running on Linux Azure App Service.
 - **Architecture**: Two-layer modular composition model:
@@ -21,7 +21,7 @@ for Gemini Code Assist on pull requests in the `azure-wordpress` repository.
   - **Application (Layer 2)**: `modules/database`, `modules/storage`, `modules/key-vault` → `modules/app-service` → `modules/front-door` / `modules/cloudflare`.
   - **Monitoring**: Application Insights connection string created before App Service to eliminate circular dependencies.
 - **Quality & Security Pipeline**:
-  - Format: `tofu fmt -recursive` / `terraform fmt -recursive`
+  - Format: `terraform fmt -recursive`
   - Validation: `terraform validate`
   - Static Security & IaC: `trivy`, `checkov`, `tflint`, `gitleaks`
   - Documentation: `terraform-docs` (0.20.0, fail-on-diff enforced in CI)

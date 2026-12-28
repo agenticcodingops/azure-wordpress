@@ -1,6 +1,6 @@
 # Setup from a clean machine
 
-The repository requires Terraform `>= 1.6.0`; CI currently checks Terraform `1.17.2`, the consumer version `1.9.8` and, with `init` and `validate` only, `1.6.6` ([README prerequisites](../../README.md#prerequisites), [validation workflow](../../.github/workflows/validate.yml)).
+The repository requires Terraform `>= 1.6.0`; CI currently checks Terraform `1.17.2`, the consumer version `1.9.8` and, with `init` and `validate` only, `1.6.6` ([README prerequisites](../../README.md#prerequisites), [validation workflow](../../.github/workflows/validate.yml)). CI also runs `init` and `validate` with OpenTofu, but not the test suites, because most of them do not pass there yet. No deployment with OpenTofu is recorded ([README limits](../../README.md#limits)).
 Use Terraform `1.9.8` for the first-deployment example; the v4.1.1 configuration was mock-tested with that version ([getting started](../getting-started.md#prerequisites), [test record](../getting-started.md#how-this-configuration-was-tested)).
 The repository does not pin versions of Git, Azure CLI, GitHub CLI, or a package manager, so their installation commands and versions are **UNVERIFIED** ([getting-started prerequisites](../getting-started.md#prerequisites), [deployment prerequisites](../deployment-guide.md#prerequisites)).
 
