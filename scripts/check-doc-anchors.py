@@ -25,9 +25,11 @@ that paragraph is reported as stale and fails the run, so the list cannot rot.
 
 With ``--links`` every relative Markdown link in the pages is also resolved against the
 working tree, and a ``#fragment`` is checked against the target file's headings using
-GitHub's slug rules.
+GitHub's slug rules. The architecture diagram, the first mermaid block in ``README.md`` and
+in ``docs/architecture.md``, must also be the same in both files.
 
-Exit status is 1 when any unlisted miss, stale allow entry or broken link is found.
+Exit status is 1 when any unlisted miss, stale allow entry, broken link or diagram difference
+is found.
 """
 
 from __future__ import annotations
@@ -284,6 +286,14 @@ def check_links(page: Path) -> list[str]:
     return broken
 
 
+def check_same_diagram() -> list[str]:
+    pages = ("README.md", "docs/architecture.md")
+    first = [re.search(r"^```mermaid\n.*?^```", (ROOT / p).read_text(encoding="utf-8"), re.M | re.S) for p in pages]
+    if all(first) and first[0][0] == first[1][0]:
+        return []
+    return [f"{pages[0]} and {pages[1]}: the first mermaid diagram must be the same in both"]
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("pages", nargs="*", default=DEFAULT_PAGES)
@@ -299,6 +309,8 @@ def main(argv: list[str]) -> int:
         misses += check_anchors(page, files, allow, seen)
         if args.links:
             broken += check_links(page)
+    if args.links:
+        broken += check_same_diagram()
     checked_pages = {page_key((ROOT / p) if not Path(p).is_absolute() else Path(p)) for p in args.pages}
     stale += [
         f"{ALLOW_FILE.name}: {where}:{n} {cite} has no such anchor on that paragraph any more"

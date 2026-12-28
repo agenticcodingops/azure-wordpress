@@ -134,6 +134,99 @@ These are off until you set them:
 
 Several sites can also [share one App Service plan](docs/deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
 
+## Architecture
+
+This is one site, and the way a request reaches WordPress. Visitors and administrators use the same HTTPS address. They
+reach the web app directly, or through the CDN that you choose. The web app then uses the services below it. Dashed lines
+lead to or from parts that work only when you set them up.
+
+```mermaid
+%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"nodeSpacing": 16, "rankSpacing": 30, "padding": 10, "wrappingWidth": 300, "subGraphTitleMargin": {"top": 4, "bottom": 10}}}}%%
+flowchart TB
+    people(["Visitors and administrators"])
+
+    direct["No CDN (default)<br/>cdn_provider = direct<br/>admits any address"]
+    cf["Cloudflare (optional)<br/>cdn_provider = cloudflare<br/>admits Cloudflare only"]
+    afd["Azure Front Door (optional)<br/>cdn_provider = azure_front_door<br/>admits your profile only"]
+
+    subgraph rg["Site resource group"]
+        subgraph web["App Service plan (own or shared)"]
+            direction LR
+            app["Web app<br/>WordPress container"]
+            slot["Staging slot<br/>S and P plans"]
+            slot -->|"swap"| app
+        end
+        subgraph vnet["Virtual network"]
+            direction LR
+            subgraph snetapp["App subnet"]
+                vi["Outbound traffic"]
+            end
+            subgraph snetdb["Database subnet"]
+                mysql[("MySQL")]
+            end
+            snetapp -->|"TCP 3306"| snetdb
+        end
+        kv["Key Vault<br/>secrets"]
+        st[("Storage<br/>account")]
+        appi["Application<br/>Insights"]
+        law["Log Analytics<br/>workspace"]
+        dns["Private DNS zone"]
+    end
+
+    people -->|"HTTPS"| direct --> web
+    people -.->|"HTTPS"| cf -.-> web
+    people -.->|"HTTPS"| afd -.-> web
+    web -->|"VNet integration"| vnet
+    web -->|"managed identity"| kv
+    web -->|"web app logs"| law
+    web -.->|"telemetry<br/>(optional)"| appi
+    web -.->|"backups<br/>(optional)"| st
+    appi -->|"stored in"| law
+    vnet ---|"name lookup"| dns
+
+    classDef person fill:#57606a,stroke:#8c959f,color:#ffffff
+    classDef entry fill:#8a4600,stroke:#d4872c,color:#ffffff
+    classDef compute fill:#0a5a9c,stroke:#4493f8,color:#ffffff
+    classDef data fill:#1a6b3c,stroke:#3fb950,color:#ffffff
+    classDef support fill:#6639a6,stroke:#a371f7,color:#ffffff
+    classDef optional stroke-dasharray:6 4
+    classDef group fill:none,stroke:#8c959f
+    class people person
+    class direct,cf,afd entry
+    class app,slot,vi compute
+    class mysql,st,dns data
+    class kv,law,appi support
+    class cf,afd optional
+    class rg,web,vnet,snetapp,snetdb group
+```
+
+What each part is for:
+
+- **`cdn_provider`:** you choose one of the three ways in. `direct`, the default, admits every address. `cloudflare`
+  admits only Cloudflare's addresses, which every Cloudflare account shares. `azure_front_door` admits only your own
+  Front Door profile, which is created in the site resource group although it is drawn outside.
+- **App Service plan:** the servers. The web app keeps uploads on its own `/home` storage. The staging slot is a second
+  copy with its own address, for testing a change before you swap it into production. It uses the same network, database
+  and vault as the web app, and it needs a Standard (S) or Premium (P) plan, as the default is.
+- **Shared plan:** several sites can share one plan. The plan, the web apps and their slots are then in a shared resource
+  group, and everything else stays in each site's own group.
+- **Virtual network:** MySQL has no public address and accepts connections only from the app subnet. A third subnet, for
+  private endpoints, is created but empty. The private DNS zone lets the web app find MySQL by name.
+- **Key Vault:** holds the database password and the other secrets. The web app and the slot each have their own managed
+  identity, which is an Azure login without a password.
+- **Monitoring:** Log Analytics keeps the logs and metrics of the web app and the metrics of MySQL. Application Insights
+  gets no request data until WordPress runs a plugin or code that sends it.
+- **Storage:** a private container. Nothing is written to it until you turn on backups of the web app or set up an upload
+  plugin. The slot is not backed up.
+
+Not drawn: the web app and the slot each have a deployment endpoint (SCM or Kudu). It skips the CDN and is
+[open to every address by default](docs/security-model.md#scm-is-open-by-default).
+
+The architecture page has the detailed diagrams: [deployment order](docs/architecture.md#deployment-order), request flow
+through [Cloudflare](docs/architecture.md#request-flow-cloudflare) and
+[Front Door](docs/architecture.md#request-flow-azure-front-door), [secrets](docs/architecture.md#secrets),
+[network](docs/architecture.md#network) and [monitoring](docs/architecture.md#monitoring).
+
 ## Limits
 
 - **It builds infrastructure, not a finished website.** You bring the remote state, the pipeline, the theme, the plugins
