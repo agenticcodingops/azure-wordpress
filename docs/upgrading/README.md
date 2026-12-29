@@ -3,6 +3,8 @@
 Read the note for every step between your release and the one that you want. Then follow
 [Upgrade the modules](../operations/upgrade-the-module.md), which has the steps for any release.
 
+New adopters keep state and deploy identities in each environment’s subscription. Existing users of the [shared management subscription](../set-up-the-pipeline.md#option-a-shared-management-subscription) need no changes.
+
 The latest release is **v5.1.0**. The [releases page](https://github.com/agenticcodingops/azure-wordpress/releases) lists them all.
 
 | From | To | What you do | Note |

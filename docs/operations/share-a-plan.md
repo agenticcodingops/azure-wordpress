@@ -23,6 +23,9 @@ the plan after each site that you add.
 
 ## Step 2: Add the shared plan and the sites
 
+Before the first plan, [prepare the new shared and site groups](../set-up-the-pipeline.md#prepare-the-workload-groups).
+Grant access and add each import block at the address used in this root.
+
 Put both modules in the `main.tf` of the environment, and pass the plan to each site:
 
 ```hcl
@@ -69,7 +72,7 @@ Check four points:
 
 ## Step 3: Read the plan and merge
 
-Open a pull request. The plan must add the shared resource group, the plan and the new sites. It must not say
+Open a pull request. The plan must import the prepared groups and create the plan and new sites. If CI creates its own groups, expect additions instead. It must not say
 `must be replaced` for any web app. **Merging it changes Azure.**
 
 Azure needs a web app and its plan to be in the same resource group. So the web apps and their staging slots are in the

@@ -13,9 +13,9 @@ Do these first:
 
 You also need:
 
-- **A third Azure subscription**, for production only, and an Azure administrator for it: Owner, or Contributor plus User
-  Access Administrator. Do not use the nonprod subscription for production. The code of a pull request runs with the nonprod
-  identity, which can change everything in that subscription.
+- **Two subscriptions in Azure**, nonprod and production. Use an administrator for the setup.
+  Give each environment its own state account and identity. The nonprod identity must have no access
+  to production. See the [alternative for a central team](set-up-the-pipeline.md#option-a-shared-management-subscription).
 - **A GitHub plan with environment protection rules.** On GitHub's personal plans and on GitHub Team, required reviewers work
   only in public repositories. Rules for deployment branches work in public repositories, and in private ones on Pro and Team
   ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). Without these
@@ -242,10 +242,11 @@ call:
 - On an existing site, a different object ID replaces the access policy, and the old identity loses its access. Do that only as a
   planned change of identity, and give the new identity access first.
 
-This command prints the object ID. The production identity exists only after step 5:
+For the managed-identity command, use the subscription holding the production identity for `<identity-subscription-id>`.
+The commands print the object ID. The production identity exists only after step 5:
 
 ```bash
-az identity show --subscription <management-subscription-id> --name id-wordpress-production \
+az identity show --subscription <identity-subscription-id> --name id-wordpress-production \
   --resource-group rg-identities-example --query principalId -o tsv
 # or, for an app registration:
 az ad sp show --id <client-id> --query id -o tsv
@@ -257,52 +258,48 @@ az ad sp show --id <client-id> --query id -o tsv
 
 ### Create the container and the identity
 
-Do this part in one shell, because the commands share three values. In Git Bash, run `export MSYS_NO_PATHCONV=1` first. Then set the
-first value:
+Run these commands in one shell. In Git Bash, run `export MSYS_NO_PATHCONV=1` first. Set the values for production:
 
 ```bash
-mgmt=<management-subscription-id>
+env_sub='REPLACE-WITH-PRODUCTION-SUBSCRIPTION-ID'
+state_sub="$env_sub"
+state_account=sttfstateexampleprod
+container=tfstate-production
 ```
 
-The second value is `prefix`, the start of your repository's subjects. Run the first block of commands in
+You also need `prefix`, the start of your repository's subjects. Run the first block of commands in
 [Create the sign-in identity](set-up-the-pipeline.md#step-2-create-the-sign-in-identity) again. It checks the repository and sets
-`prefix`. Point 4 below sets the third value.
+`prefix`. Point 4 sets `principal_id`.
 
-1. If your provider block sets `resource_provider_registrations = "none"`, register the providers in the production
-   subscription, as [the pipeline guide](set-up-the-pipeline.md#if-you-turn-off-automatic-registration) shows. For Front Door,
-   add `Microsoft.Cdn` to the list, in nonprod too.
-2. Create a second container for the state. Production never shares the nonprod container, because code from a pull request
-   can read that one:
-
-   ```bash
-   az storage container-rm create --subscription "$mgmt" --storage-account sttfstateexample \
-     --name tfstate-production --resource-group rg-tfstate-example
-   ```
-
+1. Set `resource_provider_registrations = "none"` and [register the providers](set-up-the-pipeline.md#if-you-turn-off-automatic-registration)
+   in the production subscription. Add `Microsoft.Cdn` when using Front Door.
+2. Choose a globally unique production account name. Run the Azure commands in
+   [step 1 of the pipeline guide](set-up-the-pipeline.md#step-1-create-the-state-store) with the four values
+   above. Keep those production values in the shell. This creates the production account, container and lock.
+   For the [central option](set-up-the-pipeline.md#option-a-shared-management-subscription), set `state_sub`
+   to the separate subscription. If reusing the nonprod account, set `state_account` to its name and run
+   only the container creation command.
 3. Create the production identity with **one** sign-in, for the environment `production`:
 
    ```bash
-   az identity create --subscription "$mgmt" --name id-wordpress-production \
+   az group create --subscription "$state_sub" --name rg-identities-example --location eastus
+   az identity create --subscription "$state_sub" --name id-wordpress-production \
      --resource-group rg-identities-example --location eastus
 
-   az identity federated-credential create --subscription "$mgmt" --name github-env-production \
+   az identity federated-credential create --subscription "$state_sub" --name github-env-production \
      --identity-name id-wordpress-production --resource-group rg-identities-example \
      --issuer https://token.actions.githubusercontent.com \
      --subject "$prefix:environment:production" --audiences api://AzureADTokenExchange
    ```
 
-4. Give it its two roles:
+4. Set `principal_id` to the production identity. Run the container role assignment from
+   [step 2](set-up-the-pipeline.md#step-2-create-the-sign-in-identity) with the production values.
+   Follow its workload group and custom role instructions for production. Prepare and import a new
+   site or shared group when you add that module to the root.
 
    ```bash
-   principal_id=$(az identity show --subscription "$mgmt" --name id-wordpress-production \
+   principal_id=$(az identity show --subscription "$state_sub" --name id-wordpress-production \
      --resource-group rg-identities-example --query principalId -o tsv)
-
-   az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-     --role Contributor --scope /subscriptions/<production-subscription-id>
-
-   az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-     --role "Storage Blob Data Owner" \
-     --scope /subscriptions/$mgmt/resourceGroups/rg-tfstate-example/providers/Microsoft.Storage/storageAccounts/sttfstateexample/blobServices/default/containers/tfstate-production
    ```
 
 > [!WARNING]
@@ -333,7 +330,7 @@ Add two more repository variables: `PRODUCTION_CLIENT_ID`, the client ID of the 
 
 ### Create the folder and the job
 
-Create `infra/production` with a `backend.hcl` that names the container `tfstate-production`, and with a `main.tf` that has
+Create `infra/production` with a `backend.hcl` that names the production state account and container `tfstate-production`, and with a `main.tf` that has
 the `terraform` and `provider` blocks but no site yet. Write its lock file as in step 4. Then add this job to
 `.github/workflows/infrastructure.yml`:
 
@@ -483,7 +480,9 @@ flowchart TD
 `cloudflare` with `cloudflare.enabled` left at `false` is like `direct`: you create the records.
 
 > [!WARNING]
-> **If the domain already serves a live site, do not change its CNAME or A record yet.** Change it only when the new site works.
+> **If the domain already serves a live site, do not change its CNAME or A record yet.** Keep its current record, proxy setting and CDN origin for rollback. If Terraform would write
+> the live Cloudflare record, manage DNS separately during the move. Keep `cdn_provider = "cloudflare"`
+> and set `cloudflare.enabled = false` on the new site. Check the plan before applying.
 
 ### If the module creates the records
 
@@ -534,10 +533,16 @@ domain at the web app. The web app answers 403 to everything except your Front D
      ([The administrator account](getting-started.md#the-administrator-account)).
    - The vault lets your runner in. Otherwise the first apply fails with a 403
      ([The two network inputs](getting-started.md#the-two-network-inputs)).
-2. If this is the first call to the module in the folder, write the lock file again, as in
+2. Before the first plan for this site, have the administrator [prepare its workload group and grant access](set-up-the-pipeline.md#prepare-the-workload-groups).
+   Add the group's import block at `module.wordpress_sites["<site-key>"].azurerm_resource_group.main`.
+   With subscription Contributor under the [shared management option](set-up-the-pipeline.md#option-a-shared-management-subscription),
+   omit this group bootstrap and import; Terraform creates the group instead.
+   If this is the first call to the module in the folder, write the lock file again, as in
    [Pin the versions](#pin-the-versions). Open a pull request.
 3. Read the plan. **Do not merge until both are true:**
-   - It adds only the resources of the new site.
+   - With the scoped-role default, it imports the prepared group and adds only the new site's resources.
+     The only update allowed is applying the module's intended tags to that imported group. With subscription Contributor,
+     expect creation of the group instead of an import. Stop on any other update, replacement or deletion.
    - It does not change or replace `azurerm_key_vault_access_policy.terraform` on any other site. If it does, look for a
      `depends_on` on the module call or for a change of identity ([step 4](#step-4-prepare-the-configuration)).
 
@@ -550,7 +555,10 @@ domain at the web app. The web app answers 403 to everything except your Front D
 2. If you set `custom_hostname_binding_enabled = false`, read the verification ID with the command in step 6. Create the TXT
    record and wait until it resolves. Then remove the setting in a second pull request. Its plan must add only the binding of the
    host name.
-3. With `direct`, or with Cloudflare records that you manage yourself, create a CNAME from `<subdomain>` to the web app's default
+3. **If the domain already serves a live site**, leave traffic there while you
+   [check WordPress inside the new app](operations/deploy-a-new-site.md#verify). Keep the old site
+   available. Move traffic only after the new app passes. If the domain has no live site, continue
+   straight to the DNS change. With `direct`, or with Cloudflare records that you manage yourself, create a CNAME from `<subdomain>` to the web app's default
    host name. In Cloudflare, turn the proxy on for that record, because the web app refuses visitors who do not come through
    Cloudflare. For an apex domain with `direct`, create an A record with the IP address of the web app.
 4. With Front Door, create a TXT record `_dnsauth.<subdomain>` with the value of the output `custom_domain_validation_token`.
@@ -561,6 +569,9 @@ domain at the web app. The web app answers 403 to everything except your Front D
    CDN, the `azurewebsites.net` addresses of the site and its slot answer 403, which is correct. With `direct`, first
    bind a certificate for your domain ([TLS settings](security-model.md#tls-settings)). WordPress sends every visitor to your
    domain, and a browser refuses it without one.
+6. For a live move, confirm the public request reaches the new app using its HTTP logs or a page unique to it.
+   If a check fails, restore the previous DNS record or CDN origin and proxy setting. Confirm the old site
+   serves its expected content again. Preserve any writes received by the new site before you retry.
 
 `terraform output` shows only the outputs of your own configuration. To see an output of the module, add an `output` block for
 it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-of-a-site) does.
@@ -570,8 +581,9 @@ it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-
 **This is a production deployment.**
 
 1. Prepare DNS for the production domain as in step 6.
-2. Add the module call and the same entry to `infra/production/main.tf`, with `environment = "production"` and the production
-   values. Write the lock file again, as in [Pin the versions](#pin-the-versions), because the module needs more providers. Open a
+2. Prepare the production site's group and access as in step 7, using the production subscription and identity.
+   Add the module call and the same entry to `infra/production/main.tf`, with `environment = "production"` and the production
+   values. For the scoped-role default, include the matching group import. Write the lock file again, as in [Pin the versions](#pin-the-versions), because the module needs more providers. Open a
    pull request. Its plan is a nonprod plan, so expect `No changes.`
 3. Merge. The production job waits for a reviewer.
 4. The reviewer checks that the nonprod site works and that somebody who can stop the production web app is ready, then approves. The
@@ -585,7 +597,8 @@ it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-
 A lock stops the deletion of a site, by mistake or by a wrong plan. **It changes what every later apply can do.**
 
 First let the deploying identity manage locks. It needs the permission `Microsoft.Authorization/locks/*`, which Contributor does
-not include. Give it a custom role with only that permission, on the subscription of its environment. Do this for each
+not include. Give it a custom role with only that permission, on each site or shared group that it must lock. Keep the state group outside that scope.
+See [Azure lock permissions](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/lock-resources#who-can-create-or-delete-locks). Do this for each
 environment that uses locks.
 
 Then add the lock to the module call:
@@ -646,11 +659,11 @@ replaces its web app or its slot, remove the `lock` of `module "shared"` in the 
 3. **The production identity has one sign-in:**
 
    ```bash
-   az identity federated-credential list --subscription <management-subscription-id> \
+   az identity federated-credential list --subscription <identity-subscription-id> \
      --identity-name id-wordpress-production --resource-group rg-identities-example --query "[].subject" -o tsv
    ```
 
-   Expect one line. It starts with your repository's prefix and ends with `environment:production`. Then repeat checks 3 and 4 of
+   Expect one line. It starts with your repository's prefix and ends with `environment:production`. Then set the pipeline guide’s shell values for production, including its principal ID. Repeat checks 3 and 4 of
    [the pipeline guide](set-up-the-pipeline.md#step-8-check-the-set-up) for this identity.
 
 4. **A new plan changes nothing.** Run the weekly check of step 5 once by hand, from `main`. For nonprod, read the plan of a pull

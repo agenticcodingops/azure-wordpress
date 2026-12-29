@@ -124,14 +124,16 @@ rules of `main` stay as they are, and nobody has to bypass them.
 ## Restore a deleted container
 
 You have 30 days. Stop the pipeline as in step 1. You need the permission `containers/write`, which Storage Blob Data Contributor and
-Owner include. Find the deleted version, then restore it:
+Owner include. An administrator grants temporary access for the restore on the account. Use the account
+and container named in this environment's `backend.hcl`. Set `state_sub` to the subscription that owns
+that account. Set `state_account` and `container` to their names from the backend. Remove temporary account access after recovery. [Azure container recovery](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-container-enable)
 
 ```bash
-az storage container list --account-name sttfstateexample --include-deleted --auth-mode login
-az storage container restore --account-name sttfstateexample --name tfstate-nonprod --deleted-version <version> --auth-mode login
+az storage container list --subscription "$state_sub" --account-name "$state_account" --include-deleted --auth-mode login
+az storage container restore --subscription "$state_sub" --account-name "$state_account" --name "$container" --deleted-version <version> --auth-mode login
 ```
 
-Use `tfstate-production` for production. Then continue with step 5.
+Then continue with step 5.
 
 ## Next step
 

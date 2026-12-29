@@ -663,9 +663,9 @@ access policies say.
 ### How to protect state
 
 The module does not configure a backend.
-[Create the state store](set-up-the-pipeline.md#step-1-create-the-state-store) has the commands for a store
-along these lines, with one container per environment, and
-[the next steps](set-up-the-pipeline.md#step-4-create-the-folder-for-the-test-environment) show the backend settings. The
+[Create the state store](set-up-the-pipeline.md#step-1-create-the-state-store) has the commands for one account per environment. Keep state and identities outside all workload groups.
+For [subscription-wide Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/scope-overview), use the [central option](set-up-the-pipeline.md#option-a-shared-management-subscription).
+[The next steps](set-up-the-pipeline.md#step-4-create-the-folder-for-the-test-environment) show the backend settings. The
 principles:
 
 1. **Store state remotely**, never in a local file or in version control. HashiCorp

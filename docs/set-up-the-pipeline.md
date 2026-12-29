@@ -18,10 +18,8 @@ This page covers the part "Once, by an administrator" in the picture. Its own st
 
 You need:
 
-- **Two Azure subscriptions.** One is for the test site (nonprod). The other, the management subscription, holds the
-  state and the sign-in identity.
-- **An Azure administrator** for both subscriptions: Owner, or Contributor plus User Access Administrator. The
-  administrator creates the role assignments in step 2. Contributor alone cannot do that.
+- **One Azure subscription** for nonprod. Use a second subscription when you add production.
+- An administrator who can create resources and [assign Azure roles](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments-steps).
 - **A GitHub repository** where you have admin rights. The steps use GitHub Actions. Other CI systems work the same way,
   with their own OIDC issuer and subject.
 - **The Azure CLI (`az`) and the GitHub CLI (`gh`)**, both signed in.
@@ -32,19 +30,29 @@ You need:
 Every name in the commands is an example. Replace `sttfstateexample` (a storage account name must be unique in all of
 Azure), `ORG/REPO` and each value in angle brackets. You can keep the other names.
 
-### Why two subscriptions
+### Choose the scopes before you start
 
-The modules create their own resource groups, so the identity needs the Contributor role on a whole subscription. That
-role applies to every resource group in the subscription
-([Microsoft Learn](https://learn.microsoft.com/en-us/azure/role-based-access-control/scope-overview)). If the state store
-or the identity were in the same subscription, a pull request could change them:
+Keep one state account per environment. Losing one account then affects only that environment.
+Keep the state account and the deploy identity in separate groups outside all site and shared plan groups.
+The modules manage their groups. An administrator creates each workload group first. Terraform imports it.
+Give CI [Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged#contributor)
+only on the groups it deploys. With Contributor on the whole subscription, even separate groups
+cannot protect state or identities. CI could enable shared keys and list them, or add a federated
+sign-in to another identity. [Azure role scopes](https://learn.microsoft.com/en-us/azure/role-based-access-control/scope-overview)
 
-- Contributor can turn shared-key access back on for the state account and list its keys.
-- Contributor can add a new sign-in to an identity
-  ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged#contributor)).
+### Option: a shared management subscription
 
-A separate resource group does not prevent this. A separate subscription does. The identity gets no role on the
-management subscription itself, only a data role on its own state container.
+Choose this if CI needs Contributor on a whole workload subscription, or if one team manages state
+for many subscriptions. Existing adopters using this layout need to change nothing.
+
+- Step 1: set `state_sub` to the separate subscription. You may reuse one account with a separate
+  container per environment. Losing that account then affects both environments. Create its lock once.
+- Step 2: create the identities in that separate subscription too. Assign only the container data role
+  there. Assign workload roles in the environment subscription. Use the same deployment region in both setups. If you use subscription Contributor
+  there, assign it to the environment identity at `/subscriptions/$env_sub` in Azure role assignments.
+  Omit the group bootstrap, import and custom lookup role. Terraform creates its groups.
+- In step 8 check each identity in both subscriptions. The only assignment allowed in the separate
+  subscription is its own container role. Keep the production identity separate from the nonprod identity.
 
 ## Step 1: Create the state store
 
@@ -54,23 +62,31 @@ The state holds secrets in plain text: the database password, the storage accoun
 connection string. Protect the state store as carefully as those secrets.
 
 ```bash
-mgmt=<management-subscription-id>
+# Replace these example values before running the commands.
+env_sub='REPLACE-WITH-NONPROD-SUBSCRIPTION-ID'
+state_sub="$env_sub"
+state_account=sttfstateexample
+container=tfstate-nonprod
+```
 
-az group create --subscription "$mgmt" --name rg-tfstate-example --location eastus
+Use the values for your chosen layout in the remaining commands.
 
-az storage account create --subscription "$mgmt" --name sttfstateexample --resource-group rg-tfstate-example \
+```bash
+az group create --subscription "$state_sub" --name rg-tfstate-example --location eastus
+
+az storage account create --subscription "$state_sub" --name "$state_account" --resource-group rg-tfstate-example \
   --location eastus --sku Standard_LRS --kind StorageV2 --min-tls-version TLS1_2 \
   --allow-blob-public-access false --allow-shared-key-access false
 
-az storage account blob-service-properties update --subscription "$mgmt" --account-name sttfstateexample \
+az storage account blob-service-properties update --subscription "$state_sub" --account-name "$state_account" \
   --resource-group rg-tfstate-example --enable-versioning true \
   --enable-delete-retention true --delete-retention-days 30 \
   --enable-container-delete-retention true --container-delete-retention-days 30
 
-az storage container-rm create --subscription "$mgmt" --storage-account sttfstateexample \
-  --name tfstate-nonprod --resource-group rg-tfstate-example
+az storage container-rm create --subscription "$state_sub" --storage-account "$state_account" \
+  --name "$container" --resource-group rg-tfstate-example
 
-az lock create --subscription "$mgmt" --name tfstate-protect --lock-type CanNotDelete \
+az lock create --subscription "$state_sub" --name tfstate-protect --lock-type CanNotDelete \
   --resource-group rg-tfstate-example
 ```
 
@@ -116,40 +132,40 @@ echo "$prefix"   # repo:ORG/REPO, or repo:ORG@<owner-id>/REPO@<repo-id> for an i
 The `exit 1` closes the shell when a check fails, so read the message. If you see one of the two messages, do not guess
 the subject. Read it from a real token, for example with GitHub's `github/actions-oidc-debugger` action.
 
-Then create the identity and its two sign-ins, one for pull requests and one for the `nonprod` environment:
+Register Microsoft.ManagedIdentity in the subscription that holds the identities if needed. Then create the identity and its two sign-ins, one for pull requests and one for the `nonprod` environment:
 
 ```bash
-mgmt=<management-subscription-id>
+# Keep the values from step 1 in this shell.
 
-az group create --subscription "$mgmt" --name rg-identities-example --location eastus
+az group create --subscription "$state_sub" --name rg-identities-example --location eastus
 
-az identity create --subscription "$mgmt" --name id-wordpress-nonprod \
+az identity create --subscription "$state_sub" --name id-wordpress-nonprod \
   --resource-group rg-identities-example --location eastus
 
-az identity federated-credential create --subscription "$mgmt" --name github-pull-request \
+az identity federated-credential create --subscription "$state_sub" --name github-pull-request \
   --identity-name id-wordpress-nonprod --resource-group rg-identities-example \
   --issuer https://token.actions.githubusercontent.com \
   --subject "$prefix:pull_request" --audiences api://AzureADTokenExchange
 
-az identity federated-credential create --subscription "$mgmt" --name github-env-nonprod \
+az identity federated-credential create --subscription "$state_sub" --name github-env-nonprod \
   --identity-name id-wordpress-nonprod --resource-group rg-identities-example \
   --issuer https://token.actions.githubusercontent.com \
   --subject "$prefix:environment:nonprod" --audiences api://AzureADTokenExchange
 ```
 
-Last, give the identity its two roles. It gets Contributor on the nonprod subscription, and a data role on its own state
-container:
+Read the object ID of the environment identity. Use the same shell as step 1.
 
 ```bash
-principal_id=$(az identity show --subscription "$mgmt" --name id-wordpress-nonprod \
+principal_id=$(az identity show --subscription "$state_sub" --name id-wordpress-nonprod \
   --resource-group rg-identities-example --query principalId -o tsv)
+```
 
-az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-  --role Contributor --scope /subscriptions/<nonprod-subscription-id>
+Grant the container role with that object ID.
 
-az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-  --role "Storage Blob Data Owner" \
-  --scope /subscriptions/$mgmt/resourceGroups/rg-tfstate-example/providers/Microsoft.Storage/storageAccounts/sttfstateexample/blobServices/default/containers/tfstate-nonprod
+```bash
+container_scope="/subscriptions/$state_sub/resourceGroups/rg-tfstate-example/providers/Microsoft.Storage/storageAccounts/$state_account/blobServices/default/containers/$container"
+az role assignment create --subscription "$state_sub" --assignee-object-id "$principal_id" \
+  --assignee-principal-type ServicePrincipal --role "Storage Blob Data Owner" --scope "$container_scope"
 ```
 
 The state role follows the documentation of Terraform 1.9. The documentation of newer versions recommends Storage Blob
@@ -158,6 +174,58 @@ Data Contributor on the container. If you run a newer Terraform, use the role th
 > [!WARNING]
 > **A pull request runs its own code with this identity.** Anyone who can open a pull request in the repository can act as
 > the identity while the plan runs. Never give it a role on production, and never let production share its state container.
+
+### Prepare the workload groups
+
+**UNVERIFIED on Azure.** Do this before planning the first site and each additional site.
+Use an administrator. Register the [resource providers](#if-you-turn-off-automatic-registration) first.
+Set `resource_provider_registrations = "none"` in each root.
+
+For the first test site, use the names below. For another site, substitute its project, site,
+location and environment suffix. Use an empty group reserved for this module.
+
+```bash
+site_group=rg-example-examplewp01-np
+az group create --subscription "$env_sub" --name "$site_group" --location eastus
+az role assignment create --subscription "$env_sub" --assignee-object-id "$principal_id" \
+  --assignee-principal-type ServicePrincipal --role Contributor \
+  --scope "/subscriptions/$env_sub/resourceGroups/$site_group"
+```
+
+In the root that calls the module, add this block alongside the module call. Replace the ID
+with the ID of the group you just created. Match the module's location. Terraform can add its tags.
+
+```hcl
+import {
+  to = module.wordpress.azurerm_resource_group.main
+  id = "/subscriptions/<environment-subscription-id>/resourceGroups/rg-example-examplewp01-np"
+}
+```
+
+For a site map the address is `module.wordpress_sites["<site-key>"].azurerm_resource_group.main`.
+For a new shared plan, repeat the group and role commands with `rg-<project>-shared-<np|prod>`.
+Import that group at `module.shared.azurerm_resource_group.shared`. Review each import ID before
+applying. Remove the import block after it enters state, before renaming or removing the module.
+
+### Subscription permissions for the provider
+
+An administrator defines a custom role per environment and assigns it to the identity at the
+environment subscription. Name it `WordPress provider checks nonprod` or `WordPress provider checks production` as appropriate. Leave data actions empty.
+The proposed actions below are **UNVERIFIED on Azure**. Test a complete create and removal in nonprod.
+Stop on an unexplained denial. Keep Contributor scoped to the workload groups.
+
+| Actions | Why |
+| --- | --- |
+| `Microsoft.Resources/subscriptions/providers/read`, `Microsoft.Resources/subscriptions/locations/read` | Read registered providers and available locations. [Resource Manager permissions](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/management-and-governance) |
+| `Microsoft.Storage/checkNameAvailability/read`, `Microsoft.Web/checkNameAvailability/read` | Check global storage and web app names. [Storage](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/storage), [Web](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/web-and-mobile) |
+| `Microsoft.DBforMySQL/checkNameAvailability/action`, `Microsoft.DBforMySQL/locations/checkNameAvailability/action` | Check MySQL server names at subscription or location scope. [Database permissions](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/databases) |
+| `Microsoft.KeyVault/checkNameAvailability/read`, `Microsoft.KeyVault/deletedVaults/read`, `Microsoft.KeyVault/locations/deletedVaults/read` | Check a vault name, list deleted vaults and look up a deleted vault in its region. [Key Vault permissions](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/security) |
+| `Microsoft.KeyVault/locations/deletedVaults/purge/action` | Purge a deleted vault when purge protection is off. This can permanently remove **any** such vault in that subscription. [Key Vault recovery](https://learn.microsoft.com/en-us/azure/key-vault/general/key-vault-recovery) |
+
+Use the [custom role editor](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles-portal).
+Give it no role assignment, registration, key listing or identity management rights.
+The [storage data role](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage#storage-blob-data-owner)
+belongs only on the container.
 
 ### When the subject changes
 
@@ -183,7 +251,7 @@ A GitHub administrator does this step. **It changes the settings of the reposito
 2. Read the identity's client ID, in the shell that you used for step 2:
 
    ```bash
-   az identity show --subscription "$mgmt" --name id-wordpress-nonprod \
+   az identity show --subscription "$state_sub" --name id-wordpress-nonprod \
      --resource-group rg-identities-example --query clientId -o tsv
    ```
 
@@ -209,7 +277,7 @@ Start a new branch in your repository. Create two files in the folder `infra/non
 
 ```hcl
 resource_group_name  = "rg-tfstate-example"
-storage_account_name = "sttfstateexample"
+storage_account_name = "sttfstateexample" # use the account from step 1
 container_name       = "tfstate-nonprod"
 key                  = "wordpress.tfstate"
 use_azuread_auth     = true
@@ -373,48 +441,79 @@ repository as someone who can change the nonprod subscription.
 2. The state store has its lock:
 
    ```bash
-   az lock list --subscription <management-subscription-id> --resource-group rg-tfstate-example -o table
+   az lock list --subscription "$state_sub" --resource-group rg-tfstate-example -o table
    ```
 
    Expect `tfstate-protect`.
 
-3. The identity cannot reach anything else in the management subscription:
+3. As an administrator, audit the identity's assignments. Use the values from steps 1 and 2.
+   Run this for each environment identity. Inspect every subscription holding state or identities,
+   including the other environment when you add it.
 
    ```bash
-   az role assignment list --subscription <management-subscription-id> --all --include-inherited --include-groups \
-     --assignee <principal-id> --query "[].{role:roleDefinitionName, scope:scope, principal:principalName}" -o table
+   az role assignment list --subscription "$state_sub" --all --include-groups \
+     --assignee "$principal_id" --query "[].{role:roleDefinitionName,scope:scope}" -o table
    ```
 
-   `<principal-id>` is the object ID of the identity. This command prints it:
+   Check parent scopes separately. With `--all`, the CLI lists assignments in the subscription.
+   An explicit scope includes inherited assignments. Repeat for each subscription you audit.
 
    ```bash
-   az identity show --subscription <management-subscription-id> --name id-wordpress-nonprod \
-     --resource-group rg-identities-example --query principalId -o tsv
+   az role assignment list --subscription "$state_sub" --scope "/subscriptions/$state_sub" \
+     --include-inherited --include-groups --assignee "$principal_id" \
+     --query "[].{role:roleDefinitionName,scope:scope}" -o table
    ```
 
-   Expect one line: the data role on the `tfstate-nonprod` container. This list includes roles that come from a management group or
-   from a group that the identity belongs to.
+   **Fail the check** on any assignment outside the following list, any missing expected grant or
+   any failed query. For a custom role, inspect its current actions and data actions.
+   A familiar name alone proves nothing.
+
+   - Its storage data role on exactly its own container.
+   - In its own workload subscription only, Contributor on the named site and shared groups,
+     the custom subscription actions listed in step 2 and, if used, lock rights on those workload groups.
+   - With the [separate subscription option](#option-a-shared-management-subscription), allow
+     subscription Contributor only in its workload subscription. Repeat the command with
+     `--subscription "$env_sub"` there. There must be no assignment in the other workload subscription.
+
+   Fail on any grant that allows key listing, changing the state account or changing an identity
+   in the protected groups. Give CI no role assignment on the identities' group or its children.
+   For a repeatable check, keep the expected role and scope pairs under review. The following
+   example checks all direct grants inside the state subscription. Use one tab between fields.
+   This example assumes the first site group has been prepared. Adapt the expected lines to the approved groups and lock roles.
+   Build the list from step 2, never by copying the actual assignments.
+
+   ```bash
+   (
+     set -eu
+     expected=$(printf 'Storage Blob Data Owner\t%s' "$container_scope")
+     if [ "$state_sub" = "$env_sub" ]; then
+       expected+=$'\n'$(printf 'Contributor\t/subscriptions/%s/resourceGroups/%s' "$env_sub" "$site_group")
+       environment=nonprod # use production when checking its identity
+       expected+=$'\n'$(printf 'WordPress provider checks %s\t/subscriptions/%s' "$environment" "$env_sub")
+     fi
+     actual=$(az role assignment list --subscription "$state_sub" --all --include-groups \
+       --assignee "$principal_id" --query "[].[roleDefinitionName,scope]" -o tsv)
+     diff -u <(printf '%s\n' "$expected" | sort) <(printf '%s\n' "$actual" | sort)
+   )
+   ```
 
 4. The identity belongs to no group. Expect no output:
 
    ```bash
-   az rest --method get \
-     --url "https://graph.microsoft.com/v1.0/servicePrincipals/<principal-id>/transitiveMemberOf?\$select=displayName" \
+   az rest --subscription "$state_sub" --method get \
+     --url "https://graph.microsoft.com/v1.0/servicePrincipals/$principal_id/transitiveMemberOf?\$select=displayName" \
      --query "value[].displayName" -o tsv
    ```
 
 ## If you turn off automatic registration
 
-Azure must know which kinds of resource a subscription uses. The configuration in the next guide sets
-`resource_provider_registrations = "legacy"`, and Terraform then registers them for you. You have nothing to do.
-
-If you set `none` instead, which is the default of azurerm 5, register them once in the nonprod subscription. **This
-changes Azure.**
+An administrator registers these providers once per workload subscription. Set `env_sub`
+to that subscription. Include `Microsoft.Cdn` for Front Door. **This changes Azure.**
 
 ```bash
 for ns in Microsoft.Web Microsoft.DBforMySQL Microsoft.KeyVault Microsoft.Storage Microsoft.Network \
-          Microsoft.OperationalInsights Microsoft.Insights; do
-  az provider register --subscription <nonprod-subscription-id> --namespace "$ns" --wait
+          Microsoft.OperationalInsights Microsoft.Insights Microsoft.AlertsManagement; do
+  az provider register --subscription "$env_sub" --namespace "$ns" --wait
 done
 ```
 
