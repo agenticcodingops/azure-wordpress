@@ -18,6 +18,7 @@ This guide covers the part "For each site" in the picture. Its own steps have ot
 
 You need:
 
+- **One Azure subscription** for this test site, its state and the deploy identity.
 - **A finished pipeline.** Complete [Set up the pipeline](set-up-the-pipeline.md) first. It creates the state store, the
   sign-in for GitHub and the workflow that this guide uses.
 - **The Azure CLI**, signed in, with the Reader role on the nonprod subscription.
@@ -100,7 +101,7 @@ terraform {
 
 # The subscription, tenant and identity come from the ARM_* environment variables.
 provider "azurerm" {
-  resource_provider_registrations = "legacy"
+  resource_provider_registrations = "none"
 
   features {}
 }
@@ -171,6 +172,11 @@ output "wordpress_admin_password" {
 }
 ```
 
+Before the first plan, have the administrator [prepare the site group](set-up-the-pipeline.md#prepare-the-workload-groups).
+Add the import block from that section to this root. Use the ID for the names you chose. Omit the
+import only when the [separate subscription option](set-up-the-pipeline.md#option-a-shared-management-subscription)
+gives CI Contributor on the workload subscription.
+
 Change `project_name`, `site_name`, `WORDPRESS_ADMIN_USER` (one word) and `WORDPRESS_ADMIN_EMAIL`. Keep the three
 `WORDPRESS_ADMIN_*` settings: without them, WordPress shows its installer to the public, and whoever completes it first
 becomes the administrator.
@@ -214,13 +220,14 @@ terraform plan -input=false -lock-timeout=10m
 
 Open the log of the job. **Do not merge until all four points are true:**
 
-1. The summary reads `Plan: 34 to add, 0 to change, 0 to destroy.`
+1. The plan imports the existing site group and adds the site's resources. Expect 1 import and 33 additions
+   for the original 34-resource configuration. An update to apply the module's tags to that group is expected.
+   Stop on any replacement or deletion. Without the import, the plan creates the group too.
 2. `module.wordpress.module.key_vault.azurerm_key_vault.main` shows `default_action = "Allow"` under `network_acls`.
 3. `module.wordpress.module.storage.azurerm_storage_account.main` shows `default_action = "Deny"` under `network_rules`.
 4. The names of the resources are the names that you chose in step 1.
 
-The number 34 was measured at release 4.1.1. Later releases, up to 5.1.0, add nothing to this configuration by default, so
-the number should still be 34. It was not measured again.
+Release 4.1.1 created 34 resources before the group import was introduced. Compare the addresses as well as the count.
 
 ## Step 6: Merge, and let GitHub create the site
 
@@ -239,7 +246,9 @@ At the end of the log, under `Outputs:`, you find `wordpress_url`, the address o
 
 ### If a name is already in use
 
-Change `site_name` in a new pull request and merge it. That run can stop on
+Have the administrator prepare the new group and grant access to it. Keep access to the old group
+until it is gone. If the old group is in state, remove the failed site first using the
+[removal guide](operations/remove-a-site.md). Then change `site_name` and import the new group. Removal can stop on
 `the Resource Group still contains Resources`. The new name replaces the first resource group, and Azure has already put
 two resources of its own in it. An Azure administrator deletes the two resources that the error lists, as
 [Remove a site](operations/remove-a-site.md#if-the-removal-stops-at-the-resource-group) shows. Then run the job again.
@@ -373,9 +382,8 @@ title of the site starts as "WordPress on Azure".
   use the name of a removed vault again at once.
 - `mysql_version = "8.4"` is set by this guide. The default of the module is `8.0.21`, which leaves standard support on
   31 January 2027.
-- `resource_provider_registrations = "legacy"` lets Terraform register the kinds of resource that Azure needs. The default of
-  azurerm 5 is `none`. If your identity may not register them, use `none` and
-  [register them yourself](set-up-the-pipeline.md#if-you-turn-off-automatic-registration).
+- `resource_provider_registrations = "none"` leaves [provider registration](set-up-the-pipeline.md#if-you-turn-off-automatic-registration)
+  to the administrator.
 
 ## How this configuration was tested
 

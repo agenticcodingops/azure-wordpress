@@ -100,6 +100,8 @@ root per environment) and want to add one more WordPress site. For a first deplo
    `module` block, based on `examples/multi-site/main.tf` (shared plan) or `examples/basic-site/main.tf` (dedicated
    plan). If the site joins a shared plan, set `app_service.use_shared_plan = true` and pass
    `shared_resource_group_name` ([Share one plan between sites](share-a-plan.md)).
+   Before the first plan, ask the administrator to [prepare and grant access to the workload groups](../set-up-the-pipeline.md#prepare-the-workload-groups).
+   Add the matching import block for each new group to this root. Keep existing groups in state.
    To defer the binding (step 2), set `custom_hostname_binding_enabled = false` in the same entry.
    Give the new site MySQL 8.4 (`database = { mysql_version = "8.4" }`, or `mysql_version` in the
    `examples/multi-site` map): MySQL 8.0 leaves standard support on 2027-01-31, and a later move to 8.4 cannot be undone.
@@ -118,7 +120,7 @@ root per environment) and want to add one more WordPress site. For a first deplo
    terraform plan -input=false -lock-timeout=10m -detailed-exitcode
    ```
 
-   Exit code 2 means changes, which is expected here. The plan must add only the new site's resources. It must not
+   Exit code 2 means changes, which is expected here. Check the import of each pre-created group and its tags. The plan must add only the resources you requested. It must not
    update or replace `azurerm_key_vault_access_policy.terraform` on any existing site. If it does, look for a
    `depends_on` on the module call or a change of planning identity, and read
    [Deferred data-source reads](troubleshooting.md#a-plan-wants-to-replace-the-terraform-access-policy).

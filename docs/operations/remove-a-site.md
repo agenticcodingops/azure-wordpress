@@ -77,6 +77,9 @@ plan have no protection. Step 7 turns it on again.
 
 ## Step 3: Remove the site from nonprod
 
+Keep the group role assignments until Terraform finishes deleting the group. Remove any import block for the
+site along with its module or map entry. Keep imports for surviving sites and the shared plan.
+
 1. In a pull request, delete the site's entry from the map in `infra/nonprod/main.tf`.
 2. Read the plan. It must destroy only the nonprod resources of this site. If it changes another site, stop. A pull
    request that changes only `infra/production/` shows `No changes` here, which says nothing about production.
@@ -178,7 +181,7 @@ Use this section for the site from [Deploy a first test site](../getting-started
 and no production copy.
 
 1. Back up what you want to keep, as in [step 1](#step-1-back-up-and-check-each-copy).
-2. In a pull request, delete three things from `infra/nonprod/main.tf`: the `module "wordpress"` block, the
+2. In a pull request, remove any site group import block, then delete three things from `infra/nonprod/main.tf`: the `module "wordpress"` block, the
    `random_password` resource and the three `output` blocks. Keep the provider block, `backend.hcl` and
    `.terraform.lock.hcl`.
 3. Read the plan. It must say `Plan: 0 to add, 0 to change, 34 to destroy.` Every resource in it must be

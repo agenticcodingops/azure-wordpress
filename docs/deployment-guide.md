@@ -13,9 +13,9 @@ Do these first:
 
 You also need:
 
-- **A third Azure subscription**, for production only, and an Azure administrator for it: Owner, or Contributor plus User
-  Access Administrator. Do not use the nonprod subscription for production. The code of a pull request runs with the nonprod
-  identity, which can change everything in that subscription.
+- **Two subscriptions in Azure**, nonprod and production. Use an administrator for the setup.
+  Give each environment its own state account and identity. The nonprod identity must have no access
+  to production. See the [alternative for a central team](set-up-the-pipeline.md#option-a-shared-management-subscription).
 - **A GitHub plan with environment protection rules.** On GitHub's personal plans and on GitHub Team, required reviewers work
   only in public repositories. Rules for deployment branches work in public repositories, and in private ones on Pro and Team
   ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)). Without these
@@ -242,13 +242,13 @@ call:
 - On an existing site, a different object ID replaces the access policy, and the old identity loses its access. Do that only as a
   planned change of identity, and give the new identity access first.
 
-This command prints the object ID. The production identity exists only after step 5:
+Use the subscription holding the production identity for `<identity-subscription-id>`. This command prints the object ID. The production identity exists only after step 5:
 
 ```bash
-az identity show --subscription <management-subscription-id> --name id-wordpress-production \
+az identity show --subscription <identity-subscription-id> --name id-wordpress-production \
   --resource-group rg-identities-example --query principalId -o tsv
 # or, for an app registration:
-az ad sp show --id <client-id> --query id -o tsv
+az ad sp show --subscription <identity-subscription-id> --id <client-id> --query id -o tsv
 ```
 
 ## Step 5: Add production to the pipeline
@@ -257,52 +257,48 @@ az ad sp show --id <client-id> --query id -o tsv
 
 ### Create the container and the identity
 
-Do this part in one shell, because the commands share three values. In Git Bash, run `export MSYS_NO_PATHCONV=1` first. Then set the
-first value:
+Run these commands in one shell. In Git Bash, run `export MSYS_NO_PATHCONV=1` first. Set the values for production:
 
 ```bash
-mgmt=<management-subscription-id>
+env_sub='REPLACE-WITH-PRODUCTION-SUBSCRIPTION-ID'
+state_sub="$env_sub"
+state_account=sttfstateexampleprod
+container=tfstate-production
 ```
 
-The second value is `prefix`, the start of your repository's subjects. Run the first block of commands in
+You also need `prefix`, the start of your repository's subjects. Run the first block of commands in
 [Create the sign-in identity](set-up-the-pipeline.md#step-2-create-the-sign-in-identity) again. It checks the repository and sets
-`prefix`. Point 4 below sets the third value.
+`prefix`. Point 4 sets `principal_id`.
 
-1. If your provider block sets `resource_provider_registrations = "none"`, register the providers in the production
-   subscription, as [the pipeline guide](set-up-the-pipeline.md#if-you-turn-off-automatic-registration) shows. For Front Door,
-   add `Microsoft.Cdn` to the list, in nonprod too.
-2. Create a second container for the state. Production never shares the nonprod container, because code from a pull request
-   can read that one:
-
-   ```bash
-   az storage container-rm create --subscription "$mgmt" --storage-account sttfstateexample \
-     --name tfstate-production --resource-group rg-tfstate-example
-   ```
-
+1. Set `resource_provider_registrations = "none"` and [register the providers](set-up-the-pipeline.md#if-you-turn-off-automatic-registration)
+   in the production subscription. Add `Microsoft.Cdn` when using Front Door.
+2. Choose a globally unique production account name. Run the Azure commands in
+   [step 1 of the pipeline guide](set-up-the-pipeline.md#step-1-create-the-state-store) with the four values
+   above. Keep those production values in the shell. This creates the production account, container and lock.
+   For the [central option](set-up-the-pipeline.md#option-a-shared-management-subscription), set `state_sub`
+   to the separate subscription. If reusing the nonprod account, set `state_account` to its name and run
+   only the container creation command.
 3. Create the production identity with **one** sign-in, for the environment `production`:
 
    ```bash
-   az identity create --subscription "$mgmt" --name id-wordpress-production \
+   az group create --subscription "$state_sub" --name rg-identities-example --location eastus
+   az identity create --subscription "$state_sub" --name id-wordpress-production \
      --resource-group rg-identities-example --location eastus
 
-   az identity federated-credential create --subscription "$mgmt" --name github-env-production \
+   az identity federated-credential create --subscription "$state_sub" --name github-env-production \
      --identity-name id-wordpress-production --resource-group rg-identities-example \
      --issuer https://token.actions.githubusercontent.com \
      --subject "$prefix:environment:production" --audiences api://AzureADTokenExchange
    ```
 
-4. Give it its two roles:
+4. Set `principal_id` to the production identity. Run the container role assignment from
+   [step 2](set-up-the-pipeline.md#step-2-create-the-sign-in-identity) with the production values.
+   Follow its workload group and custom role instructions for production. Prepare and import a new
+   site or shared group when you add that module to the root.
 
    ```bash
-   principal_id=$(az identity show --subscription "$mgmt" --name id-wordpress-production \
+   principal_id=$(az identity show --subscription "$state_sub" --name id-wordpress-production \
      --resource-group rg-identities-example --query principalId -o tsv)
-
-   az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-     --role Contributor --scope /subscriptions/<production-subscription-id>
-
-   az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-     --role "Storage Blob Data Owner" \
-     --scope /subscriptions/$mgmt/resourceGroups/rg-tfstate-example/providers/Microsoft.Storage/storageAccounts/sttfstateexample/blobServices/default/containers/tfstate-production
    ```
 
 > [!WARNING]
@@ -333,7 +329,7 @@ Add two more repository variables: `PRODUCTION_CLIENT_ID`, the client ID of the 
 
 ### Create the folder and the job
 
-Create `infra/production` with a `backend.hcl` that names the container `tfstate-production`, and with a `main.tf` that has
+Create `infra/production` with a `backend.hcl` that names the production state account and container `tfstate-production`, and with a `main.tf` that has
 the `terraform` and `provider` blocks but no site yet. Write its lock file as in step 4. Then add this job to
 `.github/workflows/infrastructure.yml`:
 
@@ -593,7 +589,8 @@ it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-
 A lock stops the deletion of a site, by mistake or by a wrong plan. **It changes what every later apply can do.**
 
 First let the deploying identity manage locks. It needs the permission `Microsoft.Authorization/locks/*`, which Contributor does
-not include. Give it a custom role with only that permission, on the subscription of its environment. Do this for each
+not include. Give it a custom role with only that permission, on each site or shared group that it must lock. Keep the state group outside that scope.
+See [Azure lock permissions](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/lock-resources#who-can-create-or-delete-locks). Do this for each
 environment that uses locks.
 
 Then add the lock to the module call:
@@ -654,11 +651,11 @@ replaces its web app or its slot, remove the `lock` of `module "shared"` in the 
 3. **The production identity has one sign-in:**
 
    ```bash
-   az identity federated-credential list --subscription <management-subscription-id> \
+   az identity federated-credential list --subscription <identity-subscription-id> \
      --identity-name id-wordpress-production --resource-group rg-identities-example --query "[].subject" -o tsv
    ```
 
-   Expect one line. It starts with your repository's prefix and ends with `environment:production`. Then repeat checks 3 and 4 of
+   Expect one line. It starts with your repository's prefix and ends with `environment:production`. Then set the pipeline guide’s shell values for production, including its principal ID. Repeat checks 3 and 4 of
    [the pipeline guide](set-up-the-pipeline.md#step-8-check-the-set-up) for this identity.
 
 4. **A new plan changes nothing.** Run the weekly check of step 5 once by hand, from `main`. For nonprod, read the plan of a pull
