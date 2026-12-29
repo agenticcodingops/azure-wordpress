@@ -308,6 +308,10 @@
         {
           "file": "CONTRIBUTING.md",
           "pattern": "The (?P<value>v3\\.\\d+\\.\\d+) push hooks"
+        },
+        {
+          "file": "CONTRIBUTING.md",
+          "pattern": "auto-code-scanning/blob/(?P<value>[0-9a-f]{40})/docs/SUPPRESSION-GOVERNANCE"
         }
       ],
       "source": {
