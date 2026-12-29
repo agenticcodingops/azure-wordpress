@@ -15,56 +15,90 @@ import subprocess
 
 FINGERPRINT = re.compile(r"^v1:[0-9a-f]{64}$")
 
-# Tokenize only enough HCL to associate real comments with top-level definitions.
-# Strings and heredocs are opaque: text in them must never authorize a skip.
-HCL_HEREDOC_PATTERN = (r'<<(?P<indented>-)?(?P<tag>[^\W\d][\w-]*)[^\n]*\n'
-                       r'.*?^(?(indented)[ \t]*)(?P=tag)[ \t]*(?=\n|$)')
-HCL_COMMENT = re.compile(r'\#[^\n]*|//[^\n]*|/\*.*?\*/', re.DOTALL)
-HCL_TOKEN = re.compile(HCL_HEREDOC_PATTERN +
-    r'|"(?:\\.|[^"\\])*"|\#[^\n]*|//[^\n]*|/\*.*?\*/|[\w-]+|[^\s]',
-    re.MULTILINE | re.DOTALL)
+# One token of HCL code. A heredoc opener needs a line break directly after its tag.
+HCL_CODE = re.compile(r'(?P<space>[ \t]+)|(?P<comment>\#[^\n]*|//[^\n]*|/\*.*?\*/)|<<-?(?P<tag>[^\W\d][\w-]*)\r?\n'
+                      r'|(?P<wrong><<|/\*|~\})|[\w-]+|\r?\n|.', re.DOTALL)
+# Literal text up to the end of the string, or up to the end of the line in a heredoc.
+HCL_QUOTED = re.compile(r'(?:[^"\\$%\n]|\\[^\n]|\$\$\{|%%\{|[$%](?!\{))*')
+HCL_HEREDOC = re.compile(r'(?:[^$%\n]|\$\$\{|%%\{|[$%](?!\{))*')
+HCL_SPACE = ' \t\n\v\f\r\x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000'
+HCL_NESTING = 100
 INLINE_SKIP = re.compile(r'^(?:\#|//)\s*checkov:skip=([A-Za-z0-9_]+)(?::(.*))?$')
 
 
-def hcl_string_end(text, start):
-    """Skip a quoted template; reject unsupported or unterminated literals."""
-    position, expressions = start + 1, []
+def hcl_tokens(text, strict=False):
+    """Yield (start, token) of HCL code as the lexer of HashiCorp reads it, without spaces.
+
+    A quoted string and a heredoc are one token each, with everything that is nested in them, so text in them
+    is never read as code. Raise ValueError when the reading is not certain. The strict mode also refuses what
+    Checkov could read in another way: templates in a heredoc, a heredoc in a template, and an indented end of
+    a plain heredoc.
+    """
+    if re.search(r'\r(?!\n)', text):
+        raise ValueError('A carriage return without a line feed is unsupported')
+    # What is open: the number of braces in a template expression, a quote, or the opener of a heredoc.
+    position, opened, start = int(text.startswith('\ufeff')), [], 0
     while position < len(text):
-        character = text[position]
-        if expressions:
-            opaque = HCL_COMMENT.match(text, position)
-            if opaque:
-                position = opaque.end()
-                continue
-            if text.startswith('<<', position):
-                raise ValueError('Heredoc inside a template expression is unsupported')
-        if character == '\\':
-            position += 2
+        inside = opened[-1] if opened else None
+        if inside is None or isinstance(inside, int):
+            match = HCL_CODE.match(text, position)
+            token = match.group()
+            if match['wrong'] and not (token == '~}' and opened):
+                raise ValueError('Unsupported token')
+            if token == '"' or match['tag']:
+                if strict and match['tag'] and opened:
+                    raise ValueError('Heredoc inside a template expression is unsupported')
+                if len(opened) > HCL_NESTING:
+                    raise ValueError('Template nesting is too deep')
+                start = start if opened else position
+                opened.append(token.strip())
+            elif not opened:
+                if not match['space']:
+                    yield position, token
+            elif token == '{':
+                opened[-1] += 1
+            elif token in ('}', '~}'):
+                opened[-1] -= 1
+                if not opened[-1]:
+                    opened.pop()
+            position = match.end()
             continue
-        if not expressions:
-            if text[position:position + 3] in ('$${', '%%{'):
-                position += 3
-                continue
-            if character == '"':
-                return position + 1
-            if text[position:position + 2] in ('${', '%{'):
-                expressions.append(1)
+        quoted, end = inside == '"', None
+        if not quoted and text[position - 1] == '\n':
+            end = heredoc_end(text, position, inside, strict)
+        if not end:
+            position = (HCL_QUOTED if quoted else HCL_HEREDOC).match(text, position).end()
+            if text.startswith(('${', '%{'), position):
+                if strict and not quoted:
+                    raise ValueError('Template inside a heredoc is unsupported')
+                opened.append(1)
                 position += 2
                 continue
-        elif character == '"':
-            position = hcl_string_end(text, position)
-            continue
-        elif character == '{':
-            expressions[-1] += 1
-        elif character == '}':
-            expressions[-1] -= 1
-            if expressions[-1] == 0:
-                expressions.pop()
-        position += 1
-    raise ValueError('Unterminated quoted template')
+            if quoted and not text.startswith('"', position):
+                break
+            position += 1
+            if not quoted:
+                continue
+        position = end or position
+        opened.pop()
+        if not opened:
+            yield start, text[start:position]
+    if opened:
+        raise ValueError('Unterminated template')
 
 
-def terraform_inline_skips(text, module_sources=None):
+def heredoc_end(text, position, opener, strict):
+    """Return the end of the heredoc when this line is its end marker."""
+    end = text.find('\n', position)
+    line = text[position:end]
+    if end < 0 or line.strip(HCL_SPACE) != opener.lstrip('<').removeprefix('-'):
+        return None
+    if strict and not opener.startswith('<<-') and line[0] in HCL_SPACE:
+        raise ValueError('Indented end of a plain heredoc is unsupported')
+    return end - text.startswith('\r\n', end - 1)
+
+
+def terraform_inline_skips(text, module_sources=None, strict=True):
     """Index (check ID, justification) by definition address, never by line number.
 
     Unknown/ambiguous definitions cannot grant approval. Unsupported template
@@ -72,28 +106,17 @@ def terraform_inline_skips(text, module_sources=None):
     This does not infer exceptions from other IaC formats or string contents.
     """
     definitions, header = {}, []
-    text = text.replace('\r\n', '\n')
-    depth, address, skips, consumed = 0, None, set(), 0
+    depth, address, skips = 0, None, set()
     module_source, source_state, source_count = None, 0, 0
-    for match in HCL_TOKEN.finditer(text):
-        if match.start() < consumed:
-            continue
-        token = match.group()
-        # The heredoc regex cannot model interpolations or nested terminators.
-        # Conservatively reject template openers (even escaped ones) in heredocs.
-        if ((token == '<' and text.startswith('<<', match.start())) or
-                (token.startswith('<<') and ('${' in token or '%{' in token))):
-            if module_sources is not None:
-                module_sources.clear()
-            return {}
-        if token.startswith('"'):
-            try:
-                consumed = hcl_string_end(text, match.start())
-            except (ValueError, RecursionError):
-                if module_sources is not None:
-                    module_sources.clear()
-                return {}
-            token = text[match.start():consumed]
+    try:
+        tokens = [token for _, token in hcl_tokens(text.replace('\r\n', '\n'), strict) if token != '\n']
+        if strict and any(token.startswith('<<') and ('${' in token or '%{' in token) for token in tokens):
+            raise ValueError('Template inside a heredoc is unsupported')
+    except ValueError:
+        if module_sources is not None:
+            module_sources.clear()
+        return {}
+    for token in tokens:
         if token.startswith(('#', '//', '/*')):
             skip = INLINE_SKIP.fullmatch(token)
             if address and skip:
@@ -432,10 +455,19 @@ def source_path(finding, root):
     return path, relative
 
 
+def reported_code_sha256(cause):
+    """Hash the source lines in a Trivy finding, or return None when it has none."""
+    lines = [str(line.get("Content") or "") for line in (cause.get("Code") or {}).get("Lines") or []]
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest() if any(lines) else None
+
+
 def occurrence_fingerprint(finding, root="."):
     """Bind identity to tool, rule, repository path, resource, range and file bytes.
 
-    A missing source file or location cannot authorize an exact exception.
+    A missing source file or location cannot authorize an exact exception. Two cases have
+    no file in the repository: a downloaded module, which Trivy names by its address, and a
+    packed Helm chart. Their identity holds that name and the source lines that Trivy
+    reported. The address of a module from a registry holds no version.
     Entire-file content identity deliberately invalidates approval after edits.
     CRLF and LF checkouts share the same identity.
     """
@@ -444,11 +476,14 @@ def occurrence_fingerprint(finding, root="."):
         line = int(finding.get("line", 0))
         if line < 1 or not finding.get("rule_id") or not finding.get("tool"):
             return None
-        content = path.read_bytes().replace(b"\r\n", b"\n")
         identity = dict(tool=finding["tool"], rule_id=finding["rule_id"],
                         file=relative, resource=str(finding.get("resource") or ""),
-                        line=line, end_line=int(finding.get("end_line") or line),
-                        content_sha256=hashlib.sha256(content).hexdigest())
+                        line=line, end_line=int(finding.get("end_line") or line))
+        if finding.get("reported_code_sha256") and not os.path.lexists(path):
+            identity["reported_code_sha256"] = finding["reported_code_sha256"]
+        else:
+            content = path.read_bytes().replace(b"\r\n", b"\n")
+            identity["content_sha256"] = hashlib.sha256(content).hexdigest()
         encoded = json.dumps(identity, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
         return "v1:" + hashlib.sha256(encoded.encode("utf-8")).hexdigest()
     except (OSError, ValueError, TypeError):

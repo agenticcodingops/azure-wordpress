@@ -63,7 +63,8 @@ ALLOWED_SEVERITIES = {"CRITICAL", "HIGH", "MEDIUM", "LOW"}
 
 # Rule ID patterns by tool
 RULE_ID_PATTERNS = {
-    "trivy": re.compile(r"^(?:AVD-[A-Z]+-\d+|[a-z][a-z0-9_-]+)$"),
+    # Current Trivy reports AWS-0107; older releases reported AVD-AWS-0107. Secret rules are lowercase.
+    "trivy": re.compile(r"^(?:(?:AVD-)?[A-Z]+-\d+|[a-z][a-z0-9_-]+)$"),
     "checkov": re.compile(r"^CKV2?_[A-Z0-9]+_\d+$"),
     "snyk": re.compile(r"^SNYK-[A-Z0-9-]+$"),
     "tflint": re.compile(r"^[a-z][a-z0-9_-]+$"),

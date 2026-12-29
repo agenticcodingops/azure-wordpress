@@ -114,6 +114,22 @@ set -e
 duration_ms="$(stop_timer)"
 
 if [[ ${exit_code} -eq 0 ]]; then
+    # ESLint exits 0 for a file that no part of its configuration covers. Its report names the file on
+    # the line above. A file that an ignore pattern excludes was left out on purpose: no warning.
+    not_linted=()
+    previous=""
+    while IFS= read -r line; do
+        case "${line}" in
+            *"File ignored because no matching configuration was supplied"* | \
+            *"File ignored because outside of base path"*) not_linted+=("${previous}") ;;
+        esac
+        previous="${line%$'\r'}"
+    done <<< "${output}"
+    if [[ ${#not_linted[@]} -gt 0 ]]; then
+        hook_warn "eslint: ${#not_linted[@]} of ${#files[@]} files were not linted, because the ESLint configuration does not cover them. Add their type to 'files' in that configuration, or exclude them with 'ignores'."
+        printf '  %s\n' "${not_linted[@]}" >&2
+        [[ ${#not_linted[@]} -lt ${#files[@]} ]] || exit 0
+    fi
     hook_log "PASS: ESLint clean (${duration_ms}ms)"
     write_scan_json "$(build_pass_json "eslint" "${working_dir}" "${duration_ms}")"
     exit 0

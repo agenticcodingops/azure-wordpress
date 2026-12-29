@@ -116,6 +116,11 @@
           "items": { "type": "string" }
         },
         "exclude_patterns": { "type": "array", "deprecated": true, "description": "Ignored: nothing reads it.", "items": { "type": "string" } },
+        "semgrep_hook_exclude": {
+          "type": "array",
+          "description": "Staged files the local semgrep-csharp and semgrep-typescript hooks do not scan. Paths from the repository root; * matches inside one name, ** matches any number of directories; at most three * in one name. Hosted scans do not read it.",
+          "items": { "type": "string", "pattern": "^(?!!)(?:(?!\\.{1,2}(?:/|$))(?!(?:[^/*]*\\*){4})(?:\\*\\*(?=/|$)|(?:[^/*\\\\]|\\*(?!\\*))+)(?:/(?!$)|$))+$" }
+        },
         "build": {
           "type": "object",
           "description": "Per-project build settings. Solves the dotnet-format path bug by config (never hardcoded).",
