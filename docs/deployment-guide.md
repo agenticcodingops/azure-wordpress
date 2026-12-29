@@ -242,13 +242,14 @@ call:
 - On an existing site, a different object ID replaces the access policy, and the old identity loses its access. Do that only as a
   planned change of identity, and give the new identity access first.
 
-Use the subscription holding the production identity for `<identity-subscription-id>`. This command prints the object ID. The production identity exists only after step 5:
+For the managed-identity command, use the subscription holding the production identity for `<identity-subscription-id>`.
+The commands print the object ID. The production identity exists only after step 5:
 
 ```bash
 az identity show --subscription <identity-subscription-id> --name id-wordpress-production \
   --resource-group rg-identities-example --query principalId -o tsv
 # or, for an app registration:
-az ad sp show --subscription <identity-subscription-id> --id <client-id> --query id -o tsv
+az ad sp show --id <client-id> --query id -o tsv
 ```
 
 ## Step 5: Add production to the pipeline
