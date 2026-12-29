@@ -30,17 +30,17 @@ rm -rf modules/*/.terraform modules/*/.terraform.lock.hcl   # leave none behind 
 # The "Validate on OpenTofu" job runs init and validate only; it works on a copy:
 #   TOFU=<path-to-tofu> bash scripts/tests/validate_opentofu.sh
 
-# Checkov — the Checkov job runs 3.4.15, from `runs.image` in the action.yml of the
-# bridgecrewio/checkov-action tag validate.yml pins (v12.3151.0 today). Tags can move and the
+# Checkov — the Checkov job runs 3.4.17, from `runs.image` in the action.yml of the
+# bridgecrewio/checkov-action tag validate.yml pins (v12.3153.0 today). Tags can move and the
 # dependency-update bot bumps this one: re-read action.yml rather than trusting this number.
 #   gh api 'repos/bridgecrewio/checkov-action/contents/action.yml?ref=<tag-from-validate.yml>' \
 #     --jq '.content' | base64 -d | grep image:
 # Install the pinned CLI with a suffix for parity. Push hooks additionally need a trusted checkov executable on PATH.
-pipx install --suffix=@3415 checkov==3.4.15
+pipx install --suffix=@3417 checkov==3.4.17
 # The skip list is read from validate.yml, so it cannot drift from what CI skips;
 # inline #checkov:skip comments on a resource apply on their own.
 # The render setting mirrors validate.yml's env (see Static Analysis Constraints).
-RENDER_EDGES_DUPLICATE_ITER_COUNT=50 checkov@3415 -d . --framework terraform -o json \
+RENDER_EDGES_DUPLICATE_ITER_COUNT=50 checkov@3417 -d . --framework terraform -o json \
   --skip-check "$(sed -n 's/^ *skip_check: *\([^[:space:]]*\).*/\1/p' .github/workflows/validate.yml)"
 # Drop --quiet when comparing before/after: it hides PASSED and UNKNOWN, which is
 # exactly the signal you need (see Static Analysis Constraints).
