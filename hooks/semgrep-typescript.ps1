@@ -13,8 +13,12 @@ if (-not $scanner) { exit 0 }
 $env:PYTHONUTF8 = '1'
 $env:SEMGREP_SEND_METRICS = 'off'
 
-$files = Get-StagedFiles -Extensions @('ts', 'tsx', 'js', 'jsx')
+$files = Get-SemgrepStagedFiles -Language typescript -Extensions @('ts', 'tsx', 'js', 'jsx')
 if (@($files).Count -eq 0) {
+    if ($script:SemgrepExcluded -gt 0) {
+        Write-HookLog "SKIPPED: every staged TypeScript/JavaScript file is excluded; nothing was scanned"
+        exit 0
+    }
     Write-HookLog "PASS: No TypeScript/JavaScript files staged"
     exit 0
 }
@@ -42,8 +46,11 @@ try {
         exit 0
     }
     $counts = Get-SemgrepCounts -JsonPath $tmpJson
+    if ($sgExit -ne 0 -and $counts.Total -eq 0) {
+        throw "Semgrep exited $sgExit with no finding; scan incomplete"
+    }
     if ($counts.Total -eq 0) {
-        Write-HookLog "PASS: No findings (${durationMs}ms)"
+        Write-HookLog "PASS: No findings (${durationMs}ms)$(Get-SemgrepScanNote $counts.Warnings)"
         Write-ScanJson (Build-PassJson -Tool 'semgrep-typescript' -DurationMs $durationMs)
         exit 0
     } else {

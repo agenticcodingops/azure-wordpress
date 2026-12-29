@@ -274,6 +274,17 @@ function Assert-TrustedTflintConfig {
     }
 }
 
+# On Windows PowerShell hands a file it cannot execute, such as npm's shell script without
+# an extension, to the file association. The call returns at once and the tool never runs.
+function Assert-RunnableTool {
+    param([Parameter(Mandatory)][string]$Path)
+    if ([Environment]::OSVersion.Platform -ne 'Win32NT') { return }
+    if ([IO.Path]::GetExtension($Path) -in @('.cmd', '.bat', '.exe', '.com', '.ps1')) { return }
+    $remedy = if (Test-Path -LiteralPath "$Path.cmd" -PathType Leaf) { "Use '$Path.cmd'." }
+              else { 'Use the .cmd or .exe file of the tool.' }
+    throw "Windows cannot run '$Path'; scan incomplete. $remedy"
+}
+
 function Get-TrustedAppTool {
     param([string]$Tool)
     $bin = [Environment]::GetEnvironmentVariable("SCAN_$($Tool.ToUpper())_BIN")
@@ -284,6 +295,7 @@ function Get-TrustedAppTool {
         }
         Assert-ExternalPath $path
     }
+    Assert-RunnableTool $bin
     return @($bin, $config)
 }
 
@@ -549,6 +561,32 @@ function Get-StagedFiles {
     } catch { throw }
 }
 
+# Return the staged files Semgrep must scan: Get-StagedFiles without the files that
+# languages.<name>.semgrep_hook_exclude names. Each excluded file is logged, and
+# $script:SemgrepExcluded holds their number.
+# Usage: $files = Get-SemgrepStagedFiles -Language csharp -Extensions @('cs')
+function Get-SemgrepStagedFiles {
+    param([Parameter(Mandatory)][string]$Language, [string[]]$Extensions)
+    $script:SemgrepExcluded = 0
+    $files = @(Get-StagedFiles -Extensions $Extensions)
+    $cfg = if ($env:SCAN_CONFIG_FILE) { $env:SCAN_CONFIG_FILE } else { 'scan-config.yaml' }
+    if ($files.Count -eq 0 -or -not (Test-Path -LiteralPath $cfg -PathType Leaf)) { return $files }
+    $py = Find-WorkingPython
+    if (-not $py) { throw 'Python is required to read scan-config.yaml' }
+    $listing = New-TemporaryFile
+    try {
+        [IO.File]::WriteAllText($listing.FullName, ($files -join "`0"))
+        $positions = @(& $py -B -E -P "$PSScriptRoot/semgrep_exclude.py" $Language $cfg $listing.FullName)
+        if ($LASTEXITCODE -ne 0) { throw 'Could not read the Semgrep exclusion list; scan incomplete' }
+    } finally { Remove-Item -LiteralPath $listing.FullName -ErrorAction SilentlyContinue }
+    $script:SemgrepExcluded = $positions.Count
+    for ($index = 0; $index -lt $files.Count; $index++) {
+        if ($positions -contains "$index") {
+            Write-HookLog "NOT SCANNED: $($files[$index] -replace '\p{Cc}', '?') (excluded by languages.$Language.semgrep_hook_exclude)"
+        } else { $files[$index] }
+    }
+}
+
 # Export staged files (from the git index) into a fresh temp dir, preserving paths.
 # Returns the temp dir path; caller must Remove-Item it.
 function Export-StagedFilesToTempDir {
@@ -621,14 +659,59 @@ function Read-ScanConfigValue {
     if ($LASTEXITCODE -ne 0) { exit 1 }
 }
 
+# True unless a property is one of these names in another letter case. Member access
+# ignores letter case and the Bash reader does not.
+function Test-SemgrepKeyCase {
+    param($Object, [string[]]$Names)
+    foreach ($key in $Object.PSObject.Properties.Name) {
+        if ($key -in $Names -and $key -cnotin $Names) { return $false }
+    }
+    return $true
+}
+
 # Count Semgrep findings by severity from a --json output file (native parse).
-# ERROR->High, WARNING->Medium, INFO->Low. Returns a hashtable @{High;Medium;Low;Total}.
+# ERROR->High, WARNING->Medium, INFO->Low. Returns a hashtable @{High;Medium;Low;Total;Warnings}.
+# PartialParsing, Syntax error and Internal matching error entries that name a file are
+# warnings. Any other error entry makes the report invalid. count_semgrep_severities in
+# common.sh applies the same rules.
 function Get-SemgrepCounts {
     param([Parameter(Mandatory)][string]$JsonPath)
-    $res = @{ High = 0; Medium = 0; Low = 0; Total = 0 }
+    $res = @{ High = 0; Medium = 0; Low = 0; Total = 0; Warnings = 0 }
     try {
-        $doc = Get-Content $JsonPath -Raw -ErrorAction Stop | ConvertFrom-Json
-        if ($null -eq $doc.results -or $doc.errors) { throw 'Incomplete scanner report' }
+        $text = Get-Content $JsonPath -Raw -Encoding UTF8 -ErrorAction Stop
+        # ConvertFrom-Json unwraps a one-element array, so check for an object here.
+        if (-not "$text".TrimStart().StartsWith('{')) { throw 'Incomplete scanner report' }
+        $doc = $text | ConvertFrom-Json
+        if (-not (Test-SemgrepKeyCase $doc 'results', 'errors') -or $doc.results -isnot [array] -or ($null -ne $doc.errors -and $doc.errors -isnot [array])) {
+            throw 'Incomplete scanner report'
+        }
+        $blocking = 0
+        foreach ($e in $doc.errors) {
+            # A list would be unwrapped by member access and read as the entry inside it.
+            if ($e -isnot [System.Management.Automation.PSCustomObject] -or
+                -not (Test-SemgrepKeyCase $e 'type', 'path', 'rule_id', 'message')) {
+                $blocking++
+                Write-HookError 'Semgrep unknown error: an errors entry is not an object with the expected key names'
+                continue
+            }
+            $kind = @($e.type)[0]
+            if ($kind -isnot [string] -or -not $kind) { $kind = 'unknown error' }
+            $named = $e.path -is [string] -and $e.path
+            # Semgrep reports most parse errors without rule_id; a rule may be named in the message.
+            $rule = if ($e.rule_id -is [string] -and $e.rule_id) { $e.rule_id }
+                    elseif ("$($e.message)" -cmatch "in rule '([^']+)'") { $Matches[1] }
+                    else { 'not given by Semgrep' }
+            $entry = "Semgrep $kind in $(if ($named) { $e.path } else { 'an unnamed file' }) (rule: $rule)" -replace '\p{Cc}', '?'
+            # Compare by ordinal: -cin ignores invisible characters, which Bash does not.
+            if ($named -and [Array]::IndexOf([string[]]@('PartialParsing', 'Syntax error', 'Internal matching error'), [string]$kind) -ge 0) {
+                $res.Warnings++
+                Write-HookWarn "$entry; this file may be only partly scanned, or not at all"
+            } else {
+                $blocking++
+                Write-HookError $entry
+            }
+        }
+        if ($blocking) { throw 'Incomplete scanner report' }
         foreach ($r in @($doc.results)) {
             switch (("" + $r.extra.severity).ToUpper()) {
                 'ERROR'   { $res.High++ }
@@ -639,6 +722,15 @@ function Get-SemgrepCounts {
         $res.Total = $res.High + $res.Medium + $res.Low
     } catch { throw }
     return $res
+}
+
+# Text for a pass message, so that a pass never hides files Semgrep did not fully scan.
+function Get-SemgrepScanNote {
+    param([int]$Warnings = 0)
+    $note = ''
+    if ($Warnings -gt 0) { $note += "; $Warnings Semgrep warning(s), scan may be partial or missing" }
+    if ($script:SemgrepExcluded -gt 0) { $note += "; $script:SemgrepExcluded staged file(s) excluded, not scanned" }
+    return $note
 }
 
 # Print a concise list of Semgrep findings from a --json output file.

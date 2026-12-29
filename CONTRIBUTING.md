@@ -80,7 +80,7 @@ Review the resulting diff and ensure a second run is idempotent.
 
 ## Run the compliance scan
 
-CI parity uses Checkov 3.4.15. The v3.1.7 push hooks require a trusted executable
+CI parity uses Checkov 3.4.15. The v3.2.0 push hooks require a trusted executable
 named `checkov` on PATH and scan files changed by each pushed ref. New refs compare with the destination
 remote default; fallback selection counts only that destination's remote-tracking refs. Keep those refs current before pushing. For the suffixed parity command:
 
@@ -112,7 +112,11 @@ setting. Missing prerequisites now block local scans, and so does a scanner that
 crashes or reports no exit code (on Windows too, from v3.1.5). Lefthook itself is the
 exception: without it, the Git hooks print a warning and skip every scanner. The push off-switch is read
 from the pushed commit, while staged configuration validation always runs.
-There is no suppression registry or baseline here to migrate to schema 2.0. The local hook also runs Trivy at its configured severity:
+There is no suppression registry or baseline here to migrate to schema 2.0.
+A pull request cannot approve its own `trivy:ignore`, `tfsec:ignore` or `tflint-ignore` comment:
+from v3.2.0 the hosted scan reports the finding that the comment hides. Fix the finding, or see
+the platform's [guide to ignore comments](https://github.com/agenticcodingops/auto-code-scanning/blob/b19e80c3098b91552ae32d706c60591eaa54db9b/docs/SUPPRESSION-GOVERNANCE.md#inline-ignore-comments).
+The local hook also runs Trivy at its configured severity:
 
 ```bash
 trivy config . --severity CRITICAL --skip-dirs .terraform
@@ -261,7 +265,7 @@ constraints.
 ## Local linter configuration
 
 The root `.tflint.hcl` is byte-identical to the scanning platform's
-`configs/azure/.tflint.hcl` at v3.1.7. Its embedded example uses the platform's
+`configs/azure/.tflint.hcl` at v3.2.0. Its embedded example uses the platform's
 standard layout; for this repository's root mirror, run:
 
 ```bash

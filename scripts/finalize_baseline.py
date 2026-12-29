@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from safe_io import write_text
-from scan_policy import checkov_checks, occurrence_fingerprint, scanner_path
+from scan_policy import checkov_checks, occurrence_fingerprint, reported_code_sha256, scanner_path
 from scan_reports import validate_report, normalize_severity
 
 
@@ -41,7 +41,9 @@ def finalize(data, root, policy_root=None, base_commit=None):
             entry["severity"] = normalize_severity(severity, tool)
         entry["file"] = scanner_path(entry["file"], entry["tool"], root,
                                      entry.pop("scan_directory", data.get("scan_directory", ".")))
-        entry["fingerprint"] = occurrence_fingerprint(entry, root)
+        # A downloaded module or a packed chart has no source file here. The reported lines identify it.
+        code = reported_code_sha256({"Code": entry.pop("code", None)})
+        entry["fingerprint"] = occurrence_fingerprint(dict(entry, reported_code_sha256=code), root)
         if not entry["fingerprint"]:
             raise ValueError("Baseline entry needs a readable source file and exact location")
         entry.pop("hash", None)

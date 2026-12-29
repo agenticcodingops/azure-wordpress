@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/agenticcodingops/auto-code-scanning/7e6b93f6a198159ad5c989f29798bf21896f2a53/schemas/pin-freshness.schema.json",
+  "$schema": "https://raw.githubusercontent.com/agenticcodingops/auto-code-scanning/b19e80c3098b91552ae32d706c60591eaa54db9b/schemas/pin-freshness.schema.json",
   "pins": [
     {
       "id": "terraform-cli",
@@ -308,6 +308,10 @@
         {
           "file": "CONTRIBUTING.md",
           "pattern": "The (?P<value>v3\\.\\d+\\.\\d+) push hooks"
+        },
+        {
+          "file": "CONTRIBUTING.md",
+          "pattern": "auto-code-scanning/blob/(?P<value>[0-9a-f]{40})/docs/SUPPRESSION-GOVERNANCE"
         }
       ],
       "source": {

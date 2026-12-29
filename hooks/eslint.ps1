@@ -80,7 +80,7 @@ $localBinCmd = Join-Path $workingDirPath 'node_modules/.bin/eslint.cmd'   # Wind
 $localBinPosix = Join-Path $workingDirPath 'node_modules/.bin/eslint'     # macOS/Linux
 $runner = $null; $runnerArgs = @()
 if (Test-Path $localBinCmd) { $runner = $localBinCmd }
-elseif (Test-Path $localBinPosix) { $runner = $localBinPosix }
+elseif (Test-Path $localBinPosix) { Assert-RunnableTool $localBinPosix; $runner = $localBinPosix }
 elseif (Get-Command eslint -ErrorAction SilentlyContinue) { $runner = 'eslint' }
 elseif (Get-Command npx -ErrorAction SilentlyContinue) { $runner = 'npx'; $runnerArgs = @('--no-install', 'eslint') }
 else {
@@ -116,14 +116,30 @@ if (-not (Test-Path -LiteralPath $workingDirPath -PathType Container)) {
 
 Push-Location -LiteralPath $workingDirPath
 try {
+    # Without this reset, a runner that sets no exit code would inherit an earlier 0.
+    $global:LASTEXITCODE = $null
     $output = & $runner @eslintArgs 2>&1
     $exitCode = $LASTEXITCODE
 } finally {
     Pop-Location
 }
+if ($null -eq $exitCode) { throw 'eslint: the runner returned no exit code; scan incomplete' }
 $durationMs = Stop-ScanTimer
 
 if ($exitCode -eq 0) {
+    # ESLint exits 0 for a file that no part of its configuration covers. Its report names the file on
+    # the line above. A file that an ignore pattern excludes was left out on purpose: no warning.
+    $notLinted = @()
+    $previous = ''
+    foreach ($line in ((@($output) -join "`n") -split "\r?\n")) {
+        if ($line -match 'File ignored because (no matching configuration was supplied|outside of base path)') { $notLinted += $previous }
+        $previous = $line
+    }
+    if ($notLinted.Count -gt 0) {
+        Write-HookWarn "eslint: $($notLinted.Count) of $($files.Count) files were not linted, because the ESLint configuration does not cover them. Add their type to 'files' in that configuration, or exclude them with 'ignores'."
+        $notLinted | ForEach-Object { Write-Host "  $_" }
+        if ($notLinted.Count -ge $files.Count) { exit 0 }
+    }
     Write-HookLog "PASS: ESLint clean (${durationMs}ms)"
     Write-ScanJson (Build-PassJson -Tool 'eslint' -ScanDirectory $workingDir -DurationMs $durationMs)
     exit 0

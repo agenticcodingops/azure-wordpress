@@ -216,6 +216,11 @@
         "suppression_reason": {
           "type": "string"
         },
+        "reported_code_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the source lines in a Trivy finding. It identifies a finding that has no file in the repository."
+        },
         "reported_file": {
           "type": "string",
           "description": "Original scanner path retained only for explicit legacy baseline matching"

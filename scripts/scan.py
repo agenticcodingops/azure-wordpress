@@ -34,6 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from safe_io import write_text
 from scan_policy import apply_exceptions, suppression_file, load_suppression_entries, baseline_keys, scanner_path, checkov_checks
+from scan_policy import reported_code_sha256
 from scan_policy import occurrence_fingerprint  # noqa: F401 - Preserve the public scan.occurrence_fingerprint re-export.
 from scan_reports import validate_report, normalize_severity, count_by_severity
 
@@ -201,6 +202,9 @@ def run_trivy(scan_dir, severity_filter=None):
             }
             if line_val and line_val > 0:
                 finding["line"] = line_val
+            code = reported_code_sha256(mc.get("CauseMetadata", {}))
+            if code:
+                finding["reported_code_sha256"] = code
             findings.append(finding)
 
     return findings, False

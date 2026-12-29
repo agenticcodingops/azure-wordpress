@@ -16,10 +16,14 @@ require_tool "semgrep" || exit 0
 export PYTHONUTF8=1
 export SEMGREP_SEND_METRICS=off
 
-read_nul_paths files get_staged_files cs
+read_nul_paths files get_semgrep_staged_files csharp cs
 # read_nul_paths populates files by name.
 # shellcheck disable=SC2154
 if [[ ${#files[@]} -eq 0 ]]; then
+    if [[ "$SEMGREP_EXCLUDED" -gt 0 ]]; then
+        hook_log "SKIPPED: every staged C# file is excluded; nothing was scanned"
+        exit 0
+    fi
     hook_log "PASS: No C# files staged"
     exit 0
 fi
@@ -54,9 +58,13 @@ if [[ ${sg_exit} -gt 1 ]]; then
 fi
 
 counts="$(count_semgrep_severities "${tmpjson}")" || { hook_error "Invalid scanner report"; exit 1; }
-read -r high medium low total <<< "$counts"
+read -r high medium low total warnings <<< "$counts"
+if [[ ${sg_exit} -ne 0 && "${total:-0}" -eq 0 ]]; then
+    hook_error "Semgrep exited ${sg_exit} with no finding; scan incomplete"
+    exit 1
+fi
 if [[ "${total:-0}" -eq 0 ]]; then
-    hook_log "PASS: No findings (${duration_ms}ms)"
+    hook_log "PASS: No findings (${duration_ms}ms)$(semgrep_scan_note "${warnings}")"
     write_scan_json "$(build_pass_json "semgrep-csharp" "." "${duration_ms}")"
     exit 0
 else
