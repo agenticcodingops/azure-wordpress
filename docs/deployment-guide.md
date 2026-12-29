@@ -483,7 +483,9 @@ flowchart TD
 `cloudflare` with `cloudflare.enabled` left at `false` is like `direct`: you create the records.
 
 > [!WARNING]
-> **If the domain already serves a live site, do not change its CNAME or A record yet.** Change it only when the new site works.
+> **If the domain already serves a live site, do not change its CNAME or A record yet.** Keep its current record, proxy setting and CDN origin for rollback. If Terraform would write
+> the live Cloudflare record, manage DNS separately during the move. Keep `cdn_provider = "cloudflare"`
+> and set `cloudflare.enabled = false` on the new site. Check the plan before applying.
 
 ### If the module creates the records
 
@@ -550,7 +552,10 @@ domain at the web app. The web app answers 403 to everything except your Front D
 2. If you set `custom_hostname_binding_enabled = false`, read the verification ID with the command in step 6. Create the TXT
    record and wait until it resolves. Then remove the setting in a second pull request. Its plan must add only the binding of the
    host name.
-3. With `direct`, or with Cloudflare records that you manage yourself, create a CNAME from `<subdomain>` to the web app's default
+3. **If the domain already serves a live site**, leave traffic there while you
+   [check WordPress inside the new app](operations/deploy-a-new-site.md#verify). Keep the old site
+   available. Move traffic only after the new app passes. If the domain has no live site, continue
+   straight to the DNS change. With `direct`, or with Cloudflare records that you manage yourself, create a CNAME from `<subdomain>` to the web app's default
    host name. In Cloudflare, turn the proxy on for that record, because the web app refuses visitors who do not come through
    Cloudflare. For an apex domain with `direct`, create an A record with the IP address of the web app.
 4. With Front Door, create a TXT record `_dnsauth.<subdomain>` with the value of the output `custom_domain_validation_token`.
@@ -561,6 +566,9 @@ domain at the web app. The web app answers 403 to everything except your Front D
    CDN, the `azurewebsites.net` addresses of the site and its slot answer 403, which is correct. With `direct`, first
    bind a certificate for your domain ([TLS settings](security-model.md#tls-settings)). WordPress sends every visitor to your
    domain, and a browser refuses it without one.
+6. For a live move, confirm the public request reaches the new app using its HTTP logs or a page unique to it.
+   If a check fails, restore the previous DNS record or CDN origin and proxy setting. Confirm the old site
+   serves its expected content again. Preserve any writes received by the new site before you retry.
 
 `terraform output` shows only the outputs of your own configuration. To see an output of the module, add an `output` block for
 it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-of-a-site) does.

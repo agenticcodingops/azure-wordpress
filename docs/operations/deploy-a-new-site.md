@@ -57,6 +57,9 @@ root per environment) and want to add one more WordPress site. For a first deplo
 
 2. **Prepare DNS.** What you create depends on `cdn_provider`:
 
+   - For a domain that serves a live site, save its DNS record, proxy setting and CDN origin. Keep traffic
+     there until you have checked the new app. If the new module would write the live Cloudflare record,
+     keep `cdn_provider = "cloudflare"` and set `cloudflare.enabled = false` to manage the record yourself.
    - `cloudflare` with `cloudflare.enabled = true`: the module creates the records and binds the domain. Give the
      pipeline a Cloudflare token first (see [Replace passwords and keys](rotate-secrets.md#cloudflare-api-tokens)). Leave
      `cloudflare.enable_page_rules` on for exactly one site per zone.
@@ -136,7 +139,7 @@ root per environment) and want to add one more WordPress site. For a first deplo
    3. Remove `custom_hostname_binding_enabled = false` in a second pull request. Its plan must add only the hostname
       binding. Merge it.
 
-   With `azure_front_door`, create the `_dnsauth` TXT record and the endpoint CNAME now. Then verify (below) before
+   With `azure_front_door`, create the `_dnsauth` TXT record now. Set the endpoint CNAME only when ready to send traffic. Verify below before
    you touch production.
 
 7. **Repeat steps 1 to 6 for production** in its own pull request, after nonprod is verified. Production has its own
@@ -145,23 +148,35 @@ root per environment) and want to add one more WordPress site. For a first deplo
 
 ## Verify
 
-Run these for each environment. `curl` is the only tool needed beyond `az`.
+Run these checks for each environment.
 
-1. The app answers. A site behind Cloudflare or Front Door answers `403` on its default host name by design; test
-   through the custom domain instead. A `direct` site with a custom domain and no certificate yet cannot be tested
-   over HTTPS on that domain: use `https://<app-name>.azurewebsites.net/` until you bind one.
+1. **If the domain already serves a live site**, a public request still tests that site. From a location
+   already allowed by the new app's SCM rules, open an authenticated shell in the new app. Use the
+   shared resource group if the app uses a shared plan.
 
    ```bash
-   az webapp show --subscription <subscription-id> --resource-group <app-resource-group> --name <app-name> \
-     --query "{state:state, host:defaultHostName}" -o table
-   # Behind a CDN, or a direct site whose custom domain has a certificate:
-   curl -sS -o /dev/null -w '%{http_code}\n' "https://<custom-domain>/wp-includes/images/blank.gif"
-   # A direct site with no certificate on its custom domain yet:
-   curl -sS -o /dev/null -w '%{http_code}\n' "https://<app-name>.azurewebsites.net/wp-includes/images/blank.gif"
+   az webapp ssh --subscription <subscription-id> --resource-group <app-resource-group> --name <app-name>
    ```
 
-   Expect `Running` and `200`. The health-check file the module probes by default is
-   `/wp-includes/images/blank.gif` (`modules/wordpress-site/main.tf`, the `app_service.health_check_path` default).
+   Inside the app, run these read-only checks. The first must exit zero. The second must show the expected
+   site title. They exercise the new WordPress installation and its database with the access rules in place.
+
+   ```bash
+   wp core is-installed --path=/home/site/wwwroot --allow-root &&
+     wp option get blogname --path=/home/site/wwwroot --allow-root
+   ```
+
+   Keep the old site available. Once the checks pass, move the DNS record or CDN origin. **If the domain
+   has no live site**, connect it as soon as the app is ready. For either case, wait until the domain
+   routes to the new site before checking public TLS, the CDN, the installer and sign-in. Bind a certificate
+   first for a direct site on a custom domain.
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' "https://<custom-domain>/wp-includes/images/blank.gif"
+   ```
+
+   Expect 200 for the default health check path. Confirm the origin with a page unique to the new site
+   or a matching request in its HTTP logs. A cached image alone cannot identify the origin.
 
 2. The installer is closed on production and on the staging slot, if there is one
    ([how to check it](../getting-started.md#step-7-check-the-installer-then-sign-in)).
@@ -171,6 +186,8 @@ Run these for each environment. `curl` is the only tool needed beyond `az`.
 
 ## Rollback
 
+- **If a live move fails**, restore the saved DNS record or CDN origin and proxy setting. Check the
+  public domain serves the old content again. Retain the new app and reconcile any writes it received.
 - **Before the first successful apply:** close the pull request.
 - **After an apply:** remove the map entry. That destroys the site's database, storage, vault and the web app's
   files, so [back up first](backup-and-restore.md) and follow
