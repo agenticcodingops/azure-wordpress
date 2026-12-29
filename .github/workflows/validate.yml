@@ -68,6 +68,8 @@ jobs:
           - modules/cloudflare
           - modules/front-door
           - modules/monitoring
+          - examples/basic-site
+          - examples/multi-site
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -115,6 +117,8 @@ jobs:
           - modules/cloudflare
           - modules/front-door
           - modules/monitoring
+          - examples/basic-site
+          - examples/multi-site
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -143,7 +147,7 @@ jobs:
 
   # init and validate on the modules' declared floor, so a construct that needs a newer CLI fails
   # here. No test step: the suites use mock_provider, which needs Terraform 1.7 or later. A separate
-  # job for the same reason as above. Keep the three module lists identical.
+  # job for the same reason as above. Keep the three module lists identical. Only the two plan jobs also cover examples.
   validate-floor:
     name: Validate on floor Terraform
     runs-on: ubuntu-latest

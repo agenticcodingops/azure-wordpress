@@ -34,11 +34,12 @@ for dir in "${roots[@]}"; do
   compgen -G "${dir}test-suites/*.tftest.hcl" > /dev/null || { echo "Missing test suite: $module/$dir" >&2; exit 1; }
 done
 
-if [ "${module%/}" = modules/cloudflare ]; then
-  python3 "$root/scripts/tests/run_cloudflare_suite.py" --terraform "$terraform" --module .
-else
-  "$terraform" test -test-directory=test-suites
-fi
+case ${module%/} in
+  modules/cloudflare|examples/basic-site|examples/multi-site)
+    python3 "$root/scripts/tests/run_cloudflare_suite.py" --terraform "$terraform" --module .
+    ;;
+  *) "$terraform" test -test-directory=test-suites ;;
+esac
 
 # Start each root without an old provider lock, as CI does, and leave nothing behind.
 clean_roots() {
