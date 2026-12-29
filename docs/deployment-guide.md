@@ -532,10 +532,16 @@ domain at the web app. The web app answers 403 to everything except your Front D
      ([The administrator account](getting-started.md#the-administrator-account)).
    - The vault lets your runner in. Otherwise the first apply fails with a 403
      ([The two network inputs](getting-started.md#the-two-network-inputs)).
-2. If this is the first call to the module in the folder, write the lock file again, as in
+2. Before the first plan for this site, have the administrator [prepare its workload group and grant access](set-up-the-pipeline.md#prepare-the-workload-groups).
+   Add the group's import block at `module.wordpress_sites["<site-key>"].azurerm_resource_group.main`.
+   With subscription Contributor under the [shared management option](set-up-the-pipeline.md#option-a-shared-management-subscription),
+   omit this group bootstrap and import; Terraform creates the group instead.
+   If this is the first call to the module in the folder, write the lock file again, as in
    [Pin the versions](#pin-the-versions). Open a pull request.
 3. Read the plan. **Do not merge until both are true:**
-   - It adds only the resources of the new site.
+   - With the scoped-role default, it imports the prepared group and adds only the new site's resources.
+     The only update allowed is applying the module's intended tags to that imported group. With subscription Contributor,
+     expect creation of the group instead of an import. Stop on any other update, replacement or deletion.
    - It does not change or replace `azurerm_key_vault_access_policy.terraform` on any other site. If it does, look for a
      `depends_on` on the module call or for a change of identity ([step 4](#step-4-prepare-the-configuration)).
 
@@ -574,8 +580,9 @@ it, as [this example](../modules/wordpress-site/README.md#running-a-second-copy-
 **This is a production deployment.**
 
 1. Prepare DNS for the production domain as in step 6.
-2. Add the module call and the same entry to `infra/production/main.tf`, with `environment = "production"` and the production
-   values. Write the lock file again, as in [Pin the versions](#pin-the-versions), because the module needs more providers. Open a
+2. Prepare the production site's group and access as in step 7, using the production subscription and identity.
+   Add the module call and the same entry to `infra/production/main.tf`, with `environment = "production"` and the production
+   values. For the scoped-role default, include the matching group import. Write the lock file again, as in [Pin the versions](#pin-the-versions), because the module needs more providers. Open a
    pull request. Its plan is a nonprod plan, so expect `No changes.`
 3. Merge. The production job waits for a reviewer.
 4. The reviewer checks that the nonprod site works and that somebody who can stop the production web app is ready, then approves. The
