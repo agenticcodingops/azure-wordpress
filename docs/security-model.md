@@ -1,11 +1,11 @@
-# Security model
+# Check the security settings
 
 This page explains what the `wordpress-site` module protects, where its trust boundaries
 are, and what you must protect yourself. Read it before you deploy a site to production.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md). For the components, the request
 flows and the network layout, see [Architecture](architecture.md). To deploy, start with
-[Getting started](getting-started.md) and the [Deployment guide](deployment-guide.md).
+[Deploy a first test site](getting-started.md) and [Prepare for production](deployment-guide.md).
 
 > **Version.** This page describes v5.0.0, plus the audit-log inputs (`app_service_audit_logs_enabled`, `mysql_audit_log_enabled`) and `application_insights_local_authentication_enabled`, which need v5.1.0 or later. Every `file:line` reference is to the same revision of this repository as
 > this page. All were read at commit [`c82360b`](https://github.com/agenticcodingops/azure-wordpress/tree/c82360b26a5bb7cd588d0ca8d3bfb638ad86ace2);
@@ -208,7 +208,7 @@ What the module sets:
 
 Hardening SCM is therefore opt-in. The
 [app-service README](../modules/app-service/README.md#scmkudu-network-posture) and the v3-to-v4
-upgrade guide's [Hardening the SCM/Kudu endpoint](upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint)
+upgrade guide's [Close the SCM site](upgrading/v3-to-v4.md#close-the-scm-site)
 explain how to restrict it without losing the SSH console, and
 [Publishing Credentials](../modules/app-service/README.md#publishing-credentials) explains
 what breaks when you turn basic auth off.
@@ -253,7 +253,7 @@ what breaks when you turn basic auth off.
   scheduled App Service backup and the optional `MICROSOFT_AZURE_ACCOUNT_KEY` app
   setting both use the account key. `storage_key_secret_enabled = false` stops
   writing that key to Key Vault; it needs `app_service_storage_plugin_app_settings_enabled = false`
-  first. See [Retiring the `storage-key` secret](../README.md#retiring-the-storage-key-secret).
+  first. See [Retiring the `storage-key` secret](reference/secrets.md#retiring-the-storage-key-secret).
 - Infrastructure (double) encryption is on (`modules/storage/main.tf:32`).
 - The SAS expiry policy is 7 days with action `Log` (`modules/storage/main.tf:46-49`).
   With `Log`, "requests made with out-of-policy SAS are allowed"; they are only logged, and
@@ -302,7 +302,7 @@ The module stores up to three secrets of its own in the site's vault: `db-passwo
 beside them and cannot overwrite a module-owned name (`modules/wordpress-site/main.tf:568`).
 With the opt-out, `storage-key` is no longer module-owned, so a consumer
 `extra_secrets["storage-key"]` is written as given, and the vault then holds two module
-secrets. See [Retiring the `storage-key` secret](../README.md#retiring-the-storage-key-secret).
+secrets. See [Retiring the `storage-key` secret](reference/secrets.md#retiring-the-storage-key-secret).
 
 By default, Terraform does not write these values into the app's settings. It writes Key
 Vault references, which App Service resolves at run time:
@@ -662,10 +662,10 @@ access policies say.
 
 ### How to protect state
 
-The module does not configure a backend. Step 1 of the
-[Deployment guide](deployment-guide.md#step-1-create-the-state-store) creates a state store
+The module does not configure a backend.
+[Create the state store](set-up-the-pipeline.md#step-1-create-the-state-store) has the commands for a store
 along these lines, with one container per environment, and
-[Getting started](getting-started.md#the-configuration) shows the backend settings. The
+[the next steps](set-up-the-pipeline.md#step-4-create-the-folder-for-the-test-environment) show the backend settings. The
 principles:
 
 1. **Store state remotely**, never in a local file or in version control. HashiCorp
@@ -745,10 +745,14 @@ This repository:
 
 - [SECURITY.md](../SECURITY.md)
 - [Architecture](architecture.md)
-- [Getting started](getting-started.md)
-- [Deployment guide](deployment-guide.md)
+- [Deploy a first test site](getting-started.md)
+- [Prepare for production](deployment-guide.md)
 - [app-service module](../modules/app-service/README.md)
 - [key-vault module](../modules/key-vault/README.md)
 - [storage module](../modules/storage/README.md)
 - [networking module](../modules/networking/README.md)
 - [wordpress-site module](../modules/wordpress-site/README.md)
+
+## Next step
+
+[Prepare for production](deployment-guide.md).

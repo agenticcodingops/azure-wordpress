@@ -1,23 +1,24 @@
-# Operations runbooks
+# Look after your sites
 
-Task-sized procedures for running sites built with this repository's modules. Each runbook says when to use it,
-what you need first, the steps with exact commands, how to check the result, and how to back out.
+Find the guide for your task. Each one says what you need, gives the steps with the exact commands, and shows how to check the
+result and how to go back. Every name, ID and host name is a placeholder such as `<resource-group>`. The guides describe release
+**v5.1.0**.
 
-They are generic. Every name, ID and host name is a placeholder such as `<resource-group>`, and a command is shown
-only after its flags were checked against the tool's `--help` or documentation. The runbooks describe release
-**v5.1.0**. They do not repeat the long-form guides: where a guide already explains something they link to it, and
-the long-form guides stay the place for the reasoning.
-
-| Runbook | Use it to |
+| You want to | Guide |
 | --- | --- |
-| [Deploy a new site](deploy-a-new-site.md) | Add a site to an existing root configuration, nonprod first |
-| [Upgrade the module](upgrade-the-module.md) | Move the `?ref=` pin to a newer release |
-| [Rotate secrets](rotate-secrets.md) | Rotate the database password, Key Vault secrets, the storage key, the origin-header values and CDN API tokens |
-| [Backup and restore](backup-and-restore.md) | Check what protects a site, take a backup, and restore the database (point-in-time) or the app's files |
-| [Image-tag policy](image-tag-policy.md) | Choose a floating or dated image tag and prove which image runs |
-| [Alerting](alerting.md) | Turn alerts on, route them, and prove they fire |
-| [MySQL major-version upgrade](mysql-major-version-upgrade.md) | Move an existing server from MySQL 8.0 to 8.4 |
-| [Troubleshooting](troubleshooting.md) | Diagnose an origin 403, a Key Vault 403, a media 403, a soft-deleted vault, a lock, a deferred read |
+| Add a site to a configuration that you have | [Add another site](deploy-a-new-site.md) |
+| Run several sites on one App Service plan | [Share one plan between sites](share-a-plan.md) |
+| Move to a newer release of the modules | [Upgrade the modules](upgrade-the-module.md) |
+| Choose the image that runs WordPress, and prove which one runs | [Choose the container image](image-tag-policy.md) |
+| Get a PHP security fix | [Take a PHP security release](../upgrading/php-security-release.md) |
+| Move a database server from MySQL 8.0 to 8.4 | [Upgrade MySQL to 8.4](mysql-major-version-upgrade.md) |
+| Replace the database password, the storage key or an API token | [Replace passwords and keys](rotate-secrets.md) |
+| Schedule a file backup, or use the database without a password | [Turn on optional features](optional-features.md) |
+| Take a backup and restore it | [Back up and restore](backup-and-restore.md) |
+| Turn alerts on and prove that they work | [Set up alerts](alerting.md) |
+| Delete a site with its data | [Remove a site](remove-a-site.md) |
+| Repair the state after a bad write or a deletion | [Recover the Terraform state](recover-the-state.md) |
+| Find out why a site or a deployment fails | [Fix a hosting problem](troubleshooting.md) |
 
 ## Conventions
 
@@ -31,18 +32,18 @@ the long-form guides stay the place for the reasoning.
   `app-<project_name>-<site_name>-<np|prod>` and `<server-name>` is `mysql-<project_name>-<site_name>-<np|prod>`. The
   outputs `resource_group_name`, `app_service_name` and `database_server_name` give the real values; expose them from
   your root configuration if you want `terraform output` to print them.
-- **Plans.** Read every plan before you apply it. Where a runbook names what a plan must show, stop if it shows
+- **Plans.** Read every plan before you apply it. Where a guide names what a plan must show, stop if it shows
   more.
 - **Secrets.** Never paste a secret into a command line you keep in shell history or a log. Load values from a
   secret store or an environment variable, and treat read access to Terraform state as read access to every secret
   the module generated ([Security model](../security-model.md#terraform-state-holds-generated-secrets)).
-- **Locks.** A `CanNotDelete` lock turns any replacement or removal into a failed apply. The runbooks say where
+- **Locks.** A `CanNotDelete` lock turns any replacement or removal into a failed apply. The guides say where
   that matters; see [Troubleshooting](troubleshooting.md#a-resource-lock-blocks-a-change).
 
 ## Related guides
 
-- [Getting started](../getting-started.md) and the [deployment guide](../deployment-guide.md): the first
-  deployment and the production pipeline.
-- [Upgrade guide](../upgrading/README.md): what changed in each release.
+- [Set up the pipeline](../set-up-the-pipeline.md), [Deploy a first test site](../getting-started.md) and
+  [Prepare for production](../deployment-guide.md): the first deployment and the production pipeline.
+- [Which notes to read](../upgrading/README.md): what changed in each release.
 - [Architecture](../architecture.md) and the [security model](../security-model.md): how the parts fit and what is
   enforced.

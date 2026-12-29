@@ -445,6 +445,43 @@ get_staged_files() {
     rm -f -- "$listing"
 }
 
+# Print a file name with every control character shown as `?`. In UTF-8 the characters U+0080 to U+009F are
+# the byte C2 and one byte from 80 to 9F; replacing that byte alone would damage ordinary names.
+printable_name() {
+    local LC_ALL=C name="$1"
+    name="${name//[[:cntrl:]]/?}"
+    printf '%s' "${name//$'\xc2'[$'\x80'-$'\x9f']/?}"
+}
+
+# Print the staged files Semgrep must scan: get_staged_files without the files that
+# languages.<name>.semgrep_hook_exclude names. Each excluded file is logged, and
+# SEMGREP_EXCLUDED holds their number.
+# Usage: read_nul_paths files get_semgrep_staged_files csharp cs
+get_semgrep_staged_files() {
+    local language="$1" cfg="${SCAN_CONFIG_FILE:-scan-config.yaml}" listing positions='' index=0 path py
+    shift
+    SEMGREP_EXCLUDED=0
+    listing="$(mktemp)" || return 1
+    get_staged_files "$@" > "$listing" || { rm -f -- "$listing"; return 1; }
+    if [[ -s "$listing" && -f "$cfg" ]]; then
+        py="$(find_python)" || { rm -f -- "$listing"; hook_error 'Python is required to read scan-config.yaml'; return 1; }
+        positions="$("$py" -B -E -P "$(dirname -- "${BASH_SOURCE[0]}")/semgrep_exclude.py" "$language" "$cfg" "$listing")" ||
+            { rm -f -- "$listing"; return 1; }
+    fi
+    positions=" ${positions//[$'\r\n']/ } "
+    while IFS= read -r -d '' path; do
+        if [[ "$positions" == *" $index "* ]]; then
+            SEMGREP_EXCLUDED=$((SEMGREP_EXCLUDED + 1))
+            # stdout carries the selected paths.
+            hook_log "NOT SCANNED: $(printable_name "$path") (excluded by languages.${language}.semgrep_hook_exclude)" >&2
+        else
+            printf '%s\0' "$path"
+        fi
+        index=$((index + 1))
+    done < "$listing"
+    rm -f -- "$listing"
+}
+
 # Export the given staged files (from the git index, not the working tree) into a
 # fresh temp dir, preserving relative paths. Prints the temp dir path; caller must
 # rm -rf it (and should set a trap).
@@ -528,12 +565,41 @@ read_scan_config() {
 
 # Python helper source (single-quoted -c arg avoids fragile heredocs-in-$()).
 # Semgrep is a Python package, so python is available wherever semgrep runs.
+# Get-SemgrepCounts in common.ps1 applies the same rules to the errors list.
 _SEMGREP_COUNT_PY='
-import sys, json
+import sys, json, re
+PARTIAL = ("PartialParsing", "Syntax error", "Internal matching error")
+def say(level, text):
+    text = re.sub("[\\x00-\\x1f\\x7f-\\x9f]", "?", text)
+    print("[%s] %s: %s" % (sys.argv[2], level, text), file=sys.stderr)
 try:
     with open(sys.argv[1], encoding="utf-8") as f:
         d = json.load(f)
-    if not isinstance(d, dict) or not isinstance(d.get("results"), list) or d.get("errors"):
+    if not isinstance(d, dict) or not isinstance(d.get("results"), list):
+        raise ValueError("Incomplete scanner report")
+    errors = d.get("errors")
+    if errors is not None and not isinstance(errors, list):
+        raise ValueError("Incomplete scanner report")
+    warnings = blocking = 0
+    for e in errors or []:
+        kind = e.get("type")
+        if isinstance(kind, list) and kind: kind = kind[0]
+        if not isinstance(kind, str) or not kind: kind = "unknown error"
+        path = e.get("path")
+        named = isinstance(path, str) and path != ""
+        # Semgrep reports most parse errors without rule_id; a rule may be named in the message.
+        rule = e.get("rule_id")
+        if not isinstance(rule, str) or not rule:
+            found = re.search("in rule \x27([^\x27]+)\x27", str(e.get("message") or ""))
+            rule = found.group(1) if found else "not given by Semgrep"
+        text = "Semgrep %s in %s (rule: %s)" % (kind, path if named else "an unnamed file", rule)
+        if kind in PARTIAL and named:
+            warnings += 1
+            say("WARNING", text + "; this file may be only partly scanned, or not at all")
+        else:
+            blocking += 1
+            say("ERROR", text)
+    if blocking:
         raise ValueError("Incomplete scanner report")
     h = m = l = 0
     for r in d["results"]:
@@ -541,7 +607,7 @@ try:
         if sev == "ERROR": h += 1
         elif sev == "WARNING": m += 1
         else: l += 1
-    print(h, m, l, h + m + l)
+    print(h, m, l, h + m + l, warnings)
 except Exception:
     sys.exit(3)
 '
@@ -560,20 +626,30 @@ except Exception:
 '
 
 # Count Semgrep findings by severity from a --json output file.
-# Prints "<high> <medium> <low> <total>" (ERROR->HIGH, WARNING->MEDIUM, INFO->LOW).
+# Prints "<high> <medium> <low> <total> <warnings>" (ERROR->HIGH, WARNING->MEDIUM, INFO->LOW).
+# PartialParsing, Syntax error and Internal matching error entries that name a file are
+# warnings on stderr. Any other error entry makes the report invalid.
 count_semgrep_severities() {
     local json="${1:?json file required}"
     [[ -f "${json}" ]] || return 2
     local py result
     py="$(find_python 2>/dev/null)" || py=""
     if [[ -n "${py}" ]]; then
-        result="$("${py}" -I -c "${_SEMGREP_COUNT_PY}" "${json}" 2>/dev/null)"
+        result="$("${py}" -I -c "${_SEMGREP_COUNT_PY}" "${json}" "${SCAN_HOOK_ID}")"
         if [[ $? -eq 0 && -n "${result}" ]]; then
+            result="${result//$'\r'/}"
             echo "${result}"
             return 0
         fi
     fi
     return 2
+}
+
+# Text for a pass message, so that a pass never hides files Semgrep did not fully scan.
+# Usage: semgrep_scan_note "$warnings"
+semgrep_scan_note() {
+    if [[ "${1:-0}" -gt 0 ]]; then printf '; %s Semgrep warning(s), scan may be partial or missing' "$1"; fi
+    if [[ "${SEMGREP_EXCLUDED:-0}" -gt 0 ]]; then printf '; %s staged file(s) excluded, not scanned' "$SEMGREP_EXCLUDED"; fi
 }
 
 # Print a concise list of Semgrep findings from a --json output file.

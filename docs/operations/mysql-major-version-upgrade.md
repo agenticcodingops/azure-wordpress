@@ -1,4 +1,4 @@
-# MySQL major-version upgrade
+# Upgrade MySQL to 8.4
 
 ## When to use
 
@@ -47,7 +47,7 @@ What the sources say:
   Burstable section). Delete the copy afterwards. Finish the rehearsal before you touch the site's configuration.
 - The server's SKU tier. `database.sku_name` defaults by environment: nonprod is `B_Standard_B2s` (Burstable) and
   production is `GP_Standard_D2ds_v4` (General Purpose) when you set nothing
-  ([README](../../README.md#environment-aware-defaults)).
+  ([Environment-aware defaults](../reference/defaults-and-versions.md#environment-aware-defaults)).
 - A way to run client tools inside the VNet. The server has no public endpoint and admits port 3306 only from the app
   subnet, so the checks below run from the app's SSH console. Whether MySQL Shell can be installed in the app's
   container was not verified here. If it cannot, plan another host, and plan its access too: the database subnet's network security
@@ -162,7 +162,7 @@ to Burstable, defaulting to `B2S`. That is a different path from the one above a
   wp db query "SELECT VERSION();" --path=/home/site/wwwroot --allow-root
   ```
 
-  WP-CLI is used the same way in [deployment guide step 12](../deployment-guide.md#step-12-remove-a-site); expect a version
+  WP-CLI is used the same way in [Remove a site](remove-a-site.md#step-1-back-up-and-check-each-copy); expect a version
   that starts with `8.4`.
 - A re-plan reports no changes. The tables the schema check flagged behave as expected in the application.
 - The slow query log and the MySQL alert rules still exist (`alert-mysql-*`) if you use them.

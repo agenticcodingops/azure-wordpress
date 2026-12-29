@@ -1,4 +1,8 @@
-# Cost guide
+# Understand the Azure cost
+
+In the [price table](#price-table), row 20 is the total for the [first test site](getting-started.md) and row 21 is the total
+for a production site that keeps every default. Both leave out row 8, whose cost is not known exactly, and everything that
+depends on use, such as logs and stored files.
 
 ## Purpose
 
@@ -34,7 +38,7 @@ None. To re-price for another region or date, you need `curl` and `jq`.
 | # | Component | What the module creates by default | Unit price (East US, USD) | Monthly |
 |---|---|---|---|---|
 | 1 | App Service plan, Linux **B1** | Default SKU of the shared plan (`modules/shared-infrastructure/variables.tf:28-31`) | $0.017 per hour | **$12.41** |
-| 2 | App Service plan, Linux **S1** | The SKU used by [getting started](getting-started.md) | $0.095 per hour, per instance | **$69.35** per instance; up to $346.75 at 5 instances (see note 5) |
+| 2 | App Service plan, Linux **S1** | The SKU used by [the first test site](getting-started.md) | $0.095 per hour, per instance | **$69.35** per instance; up to $346.75 at 5 instances (see note 5) |
 | 3 | App Service plan, Linux **P1v3** | Default `app_service.sku_name` for a dedicated plan (`modules/wordpress-site/variables.tf:410`) | $0.155 per hour, per instance | **$113.15** per instance; up to $565.75 at 5 instances (see note 5) |
 | 4 | Staging slot | One slot on S\* and P\* plans unless `app_service.staging_slot_enabled = false` (`modules/app-service/main.tf:24`, `:28`, `:472-473`) | No extra charge ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots)) | $0.00 |
 | 5 | MySQL Flexible Server, Burstable **B2s** | Nonprod default `database.sku_name` (`modules/wordpress-site/main.tf:100`) | $0.068 per hour | **$49.64** |
@@ -52,7 +56,7 @@ None. To re-price for another region or date, you need `curl` and `jq`.
 | 17 | Standard availability test (opt-in) | Every 300 s from 5 locations by default (`modules/wordpress-site/variables.tf:899-901`) | $0.0005 per test run | $21.90 per test (43,800 runs) |
 | 18 | Azure Front Door **Standard** | **Not usable with this module at v5.0.0** (see note 4) | $35.00 per month base fee, plus requests and data transfer | n/a |
 | 19 | Azure Front Door **Premium** | The module's default Front Door SKU (`modules/wordpress-site/variables.tf:523`), and the only one that works (note 4) | $330.00 per month base fee, plus requests and data transfer | **$330.00** + usage |
-| 20 | **Total, getting started** (nonprod, S1 dedicated plan at 1 instance, no CDN) | Rows 2 + 5 + 7 + 10 | | **$130.99** + row 8 + usage |
+| 20 | **Total, first test site** (nonprod, S1 dedicated plan at 1 instance, no CDN) | Rows 2 + 5 + 7 + 10 | | **$130.99** + row 8 + usage |
 | 21 | **Total, production defaults** (P1v3 dedicated plan at 1 instance, no CDN) | Rows 3 + 6 + 7 + 10 | | **$249.98** + row 8 + usage |
 | 22 | App Service backup storage (opt-in) | Blobs in the site's account when `app_service_backup_enabled = true`: one backup per `frequency_interval` (daily by default), each at most 10 GB, kept `retention_period_days` (30 by default), with previous versions expired by a lifecycle rule ([Backup & Recovery](../modules/wordpress-site/README.md#backup--recovery)) | Row 12's storage and operation prices; the backups are ordinary blobs | Usage; at most 30 × 10 GB × $0.0208 = **$6.24** at the defaults (see note 6) |
 
@@ -106,18 +110,14 @@ Notes:
 
 ### 1. Estimate a dedicated plan per site
 
-**Who:** operator. **STOP:** no.
-
 Add one App Service row, one MySQL compute row, row 7 and row 10, for each site. Then add the opt-in rows you
-enable. Row 20 is the getting-started configuration. Row 21 is a production site that keeps every default.
+enable. Row 20 is the configuration of the first test site. Row 21 is a production site that keeps every default.
 
 ### 2. Estimate a shared plan
 
-**Who:** operator. **STOP:** no.
-
 A shared plan is paid once. Every site still pays for its own MySQL server, storage, Key Vault and DNS zone,
-because the site module creates those per site (`modules/wordpress-site/main.tf:351-363`, `:405-578`). The
-[deployment guide](deployment-guide.md#step-11-host-several-sites-on-a-shared-plan) explains the shared plan.
+because the site module creates those per site (`modules/wordpress-site/main.tf:351-363`, `:405-578`).
+[Share one plan between sites](operations/share-a-plan.md) explains the shared plan.
 
 Worked example: three nonprod sites, each on Burstable B2s with 100 GB, with every plan at one instance,
 excluding row 8 and usage.
@@ -135,8 +135,6 @@ sets `PHP_MEMORY_LIMIT = 256M` on every site and its staging slot, on a dedicate
 a module choice, not a limit of the shared plan. Watch the plan's CPU and memory metrics after each site you add.
 
 ### 3. Re-price for another region or date
-
-**Who:** operator. **STOP:** no.
 
 Query the Retail Prices API. For example, Linux App Service in West Europe:
 
@@ -164,8 +162,6 @@ API returns at most 1,000 items per page.
 
 ## Verify
 
-**Who:** operator. **STOP:** no.
-
 After a full month, compare the table with **Cost Management → Cost analysis** for the site's resource groups,
 grouped by meter. If a figure differs by more than rounding, re-run step 3 and update this page.
 
@@ -183,3 +179,7 @@ Not applicable. This page changes nothing in Azure.
 - [Azure DNS pricing](https://azure.microsoft.com/en-us/pricing/details/dns/)
 - [Storage IOPS in Azure Database for MySQL Flexible Server](https://learn.microsoft.com/en-us/azure/mysql/flexible-server/concepts-service-tiers-storage)
 - [Set up staging environments in Azure App Service](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots)
+
+## Next step
+
+[Set up the pipeline](set-up-the-pipeline.md).

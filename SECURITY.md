@@ -62,7 +62,7 @@ to you, and the code behind each control.
 - **Never commit secrets** to version control
 - Use **Azure Key Vault** for all sensitive values (enabled by default)
 - Authenticate the `azurerm` provider without a stored secret: use OpenID Connect (workload identity federation)
-  in CI, as in [step 2 of the deployment guide](docs/deployment-guide.md#step-2-create-the-ci-identities). Where a
+  in CI, as in [Create the sign-in identity](docs/set-up-the-pipeline.md#step-2-create-the-sign-in-identity). Where a
   provider needs a secret, such as the Cloudflare API token, prefer the provider's own environment variable
   (`CLOUDFLARE_API_TOKEN`, or `ARM_CLIENT_SECRET` only if OIDC is not possible) over a Terraform variable. A value
   set through `terraform.tfvars`, a `TF_VAR_` variable or `-var` is stored in clear text in every saved plan file:
@@ -98,7 +98,7 @@ to you, and the code behind each control.
   `app_service_scm_ip_restrictions`, then set `app_service_scm_ip_restriction_default_action = "Deny"`. A `Deny`
   with no allow rule that covers you also cuts off the Kudu SSH console, which is how you run WP-CLI in the
   container. Terraform is unaffected, because it manages the app through the Azure Resource Manager control plane.
-  Read [Hardening the SCM/Kudu endpoint](docs/upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint) first
+  Read [Close the SCM site](docs/upgrading/v3-to-v4.md#close-the-scm-site) first
 - **TLS 1.2 minimum** is enforced on the web app, the storage account and the Front Door custom domain. MySQL
   does not require TLS by default. Set `mysql_require_secure_transport = true` to refuse connections without it, after
   you check that the app and any other client use TLS (see
@@ -138,8 +138,9 @@ to you, and the code behind each control.
 
 Keep state in Azure Storage, with one container per environment and Microsoft Entra ID authentication
 (`use_azuread_auth = true`). Give each deployment identity a data role on its own container only.
-[Step 1 of the deployment guide](docs/deployment-guide.md#step-1-create-the-state-store) creates the store, and
-[Getting started](docs/getting-started.md#the-configuration) shows the `backend.hcl`.
+[Create the state store](docs/set-up-the-pipeline.md#step-1-create-the-state-store) has the commands, and
+[Create the folder for the test environment](docs/set-up-the-pipeline.md#step-4-create-the-folder-for-the-test-environment)
+shows the `backend.hcl`.
 
 ## Security Updates
 

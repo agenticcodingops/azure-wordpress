@@ -1,4 +1,4 @@
-# Upgrade the module
+# Upgrade the modules
 
 ## When to use
 
@@ -9,13 +9,13 @@ minor and a major release; a major release needs the extra reading in step 1.
 
 - The release you run now, and the one you want. Releases are cut by release-please from conventional commits, so
   `fix:` is a patch, `feat:` a minor and `feat!:` or a `BREAKING CHANGE:` footer a major
-  ([Version guarantees](../../README.md#version-guarantees)).
+  ([Version guarantees](../reference/defaults-and-versions.md#version-guarantees)).
 - Terraform at the version your CI uses. This repository validates with Terraform 1.17.2 and with 1.9.8, the
-  version the deployment guide pins for consumers; the modules accept 1.6.0 or later. For OpenTofu, see
+  version that [Set up the pipeline](../set-up-the-pipeline.md) uses; the modules accept 1.6.0 or later. For OpenTofu, see
   [Limits](../../README.md#limits).
 - Providers pinned exactly in the root and a committed `.terraform.lock.hcl`
-  ([deployment guide step 3](../deployment-guide.md#step-3-pin-providers-exactly-and-commit-the-lock-file)).
-- The pipeline from the [deployment guide](../deployment-guide.md): nonprod applies first, production waits for a
+  ([Pin the versions](../deployment-guide.md#pin-the-versions)).
+- The [pipeline](../set-up-the-pipeline.md), with its [production part](../deployment-guide.md#step-5-add-production-to-the-pipeline): nonprod applies first, production waits for a
   reviewer.
 - No `depends_on` on the module call, and the lock state of the resource groups known (a `CanNotDelete` lock turns
   any replacement into a failed apply).
@@ -55,7 +55,7 @@ minor and a major release; a major release needs the extra reading in step 1.
    terraform providers lock -platform=linux_amd64 -platform=windows_amd64 -platform=darwin_arm64
    ```
 
-4. **Plan nonprod and read it.** Compare it with the "Expected plan" section of the upgrade page.
+4. **Plan nonprod and read it.** Compare it with what the upgrade note says that the plan must show.
 
    ```bash
    terraform plan -input=false -lock-timeout=10m -no-color > plan.txt
@@ -72,16 +72,16 @@ minor and a major release; a major release needs the extra reading in step 1.
 5. **Merge and apply nonprod, then check the site** ([Verify](#verify)).
 
 6. **Repeat for production** in a second pull request. Read the production plan before you approve the apply (the
-   pipeline in the deployment guide plans and applies in one job unless you split it, see
-   [step 5](../deployment-guide.md#step-5-write-the-pipeline)).
+   production job plans and applies in one run unless you
+   [split it](../deployment-guide.md#if-reviewers-must-read-the-plan-first)).
 
 7. **Turn on new opt-ins separately.** A pin bump and an opt-in are different changes: do each opt-in in its own pull
-   request ([deployment guide step 13](../deployment-guide.md#step-13-turn-on-the-v430-opt-ins-one-at-a-time)).
+   request ([Turn on optional features](optional-features.md)).
 
 ## Verify
 
 - A re-plan as the environment's CI identity reports no changes. From v4.3.5 that includes `azure_front_door`
-  (see [deployment guide Verify item 1](../deployment-guide.md#verify)).
+  (see [Check the result](../deployment-guide.md#step-11-check-the-result)).
 - `azurerm_key_vault_access_policy.terraform` was not updated or replaced in any plan.
 - The site answers and the health check is green (`curl -sS -o /dev/null -w '%{http_code}\n' https://<custom-domain>/wp-includes/images/blank.gif` prints `200`).
 - `terraform version` and the lock file match what CI runs.
@@ -89,7 +89,7 @@ minor and a major release; a major release needs the extra reading in step 1.
 ## Rollback
 
 Decide per environment, because nonprod applies before production
-([deployment guide, Rollback](../deployment-guide.md#rollback)):
+([Undo a module upgrade](../deployment-guide.md#undo-a-module-upgrade)):
 
 - **No apply has run there with the new providers:** set the previous `?ref=`, the previous provider pins and the
   previous lock file, then plan.
@@ -105,9 +105,13 @@ Decide per environment, because nonprod applies before production
 
 Some changes cannot be undone by reverting a pin: Key Vault purge protection, the soft-delete retention period,
 `geo_redundant_backup`, a MySQL major-version upgrade, removing a site, and a provider upgrade that raised a schema
-version. The deployment guide lists them.
+version. [What you cannot undo](../deployment-guide.md#what-you-cannot-undo) lists them all.
 
 ## Sources
 
-[Upgrade guide](../upgrading/README.md), [deployment guide](../deployment-guide.md), `CHANGELOG.md`,
+[Which notes to read](../upgrading/README.md), `CHANGELOG.md`,
 `.github/workflows/validate.yml` (`TERRAFORM_VERSION`, `TERRAFORM_VERSION_CONSUMER`).
+
+## Next step
+
+Go back to [the guides for running your sites](README.md).

@@ -1,18 +1,20 @@
-# Deploy a new site
+# Add another site
 
 ## When to use
 
 You already run this module in production (remote state, CI that plans pull requests and applies from `main`, one
 root per environment) and want to add one more WordPress site. For a first deployment use
-[Getting started](../getting-started.md); for the pipeline itself use the [deployment guide](../deployment-guide.md).
-This runbook is the short, repeatable version of [deployment guide step 10](../deployment-guide.md#step-10-onboard-a-site).
+[Deploy a first test site](../getting-started.md); for the pipeline itself use
+[Set up the pipeline](../set-up-the-pipeline.md). This guide is the short, repeatable version of steps 6 to 9 of
+[Prepare for production](../deployment-guide.md#step-6-prepare-dns).
 
 ## Prerequisites
 
-- A working root configuration per environment, with the pipeline from deployment guide steps 1 to 5, and the module
+- A working root configuration per environment, with the [pipeline](../set-up-the-pipeline.md) and its
+  [production part](../deployment-guide.md#step-5-add-production-to-the-pipeline), and the module
   source pinned with `?ref=v5.1.0` (or the release you run).
 - No `depends_on` on the `wordpress-site` module call, and `deployer_object_id`/`deployer_tenant_id` set if plan
-  and apply run as different identities ([deployment guide steps 6 and 7](../deployment-guide.md#step-6-decide-whether-to-set-the-deployer-id-inputs)).
+  and apply run as different identities ([the two cases that need them](../deployment-guide.md#if-plan-and-apply-use-different-identities)).
   Both are read from `modules/wordpress-site/main.tf`.
 - Rights to change DNS for the site's domain, if the module does not manage it (see step 2).
 - The inputs with no default: `project_name`, `site_name`, `environment`, `location`, `tenant_id` and
@@ -51,12 +53,12 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
    ```
 
    Expect `true`. A clash on another name shows only at apply, as "name already in use"; see
-   [Getting started, step 1](../getting-started.md#step-1-choose-the-names) for how to recover.
+   [If a name is already in use](../getting-started.md#if-a-name-is-already-in-use) for how to recover.
 
 2. **Prepare DNS.** What you create depends on `cdn_provider`:
 
    - `cloudflare` with `cloudflare.enabled = true`: the module creates the records and binds the domain. Give the
-     pipeline a Cloudflare token first (see [Rotate secrets](rotate-secrets.md#cloudflare-api-tokens)). Leave
+     pipeline a Cloudflare token first (see [Replace passwords and keys](rotate-secrets.md#cloudflare-api-tokens)). Leave
      `cloudflare.enable_page_rules` on for exactly one site per zone.
    - `azure_front_door`, `direct`, or `cloudflare` with `cloudflare.enabled = false`: create the TXT record
      `asuid.<subdomain>` holding the app's domain verification ID, before the first apply. The ID can be read only from
@@ -81,7 +83,7 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
      default host name.
 
    Treat every DNS change on a live domain as its own reviewed change. The exact records are in
-   [deployment guide step 10](../deployment-guide.md#step-10-onboard-a-site), item 2.
+   [Prepare DNS](../deployment-guide.md#step-6-prepare-dns).
 
 3. **Decide the Key Vault and storage network inputs.** Both deny public data-plane access by default. Terraform
    is not a trusted Azure service, so the first apply fails at the Key Vault secrets unless the runner can reach the
@@ -94,7 +96,7 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
 4. **Add the site and open a pull request.** Add one entry to the map your root passes to the module, or a new
    `module` block, based on `examples/multi-site/main.tf` (shared plan) or `examples/basic-site/main.tf` (dedicated
    plan). If the site joins a shared plan, set `app_service.use_shared_plan = true` and pass
-   `shared_resource_group_name` ([deployment guide step 11](../deployment-guide.md#step-11-host-several-sites-on-a-shared-plan)).
+   `shared_resource_group_name` ([Share one plan between sites](share-a-plan.md)).
    To defer the binding (step 2), set `custom_hostname_binding_enabled = false` in the same entry.
    Give the new site MySQL 8.4 (`database = { mysql_version = "8.4" }`, or `mysql_version` in the
    `examples/multi-site` map): MySQL 8.0 leaves standard support on 2027-01-31, and a later move to 8.4 cannot be undone.
@@ -139,7 +141,7 @@ This runbook is the short, repeatable version of [deployment guide step 10](../d
 
 7. **Repeat steps 1 to 6 for production** in its own pull request, after nonprod is verified. Production has its own
    app, so read its verification ID from that app. The production job waits for its reviewers; read its plan with the
-   plan-only job from [deployment guide Verify item 1](../deployment-guide.md#verify) if your pipeline has one.
+   [weekly check](../deployment-guide.md#add-a-weekly-check) if your pipeline has one.
 
 ## Verify
 
@@ -162,17 +164,17 @@ Run these for each environment. `curl` is the only tool needed beyond `az`.
    `/wp-includes/images/blank.gif` (`modules/wordpress-site/main.tf`, the `app_service.health_check_path` default).
 
 2. The installer is closed on production and on the staging slot, if there is one
-   ([Getting started, Verify item 4](../getting-started.md#verify)).
+   ([how to check it](../getting-started.md#step-7-check-the-installer-then-sign-in)).
 3. A re-plan reports no changes.
-4. Alerts are routed ([Alerting](alerting.md)) and a backup is scheduled if you use one
-   ([Backup and restore](backup-and-restore.md)).
+4. Alerts are routed ([Set up alerts](alerting.md)) and a backup is scheduled if you use one
+   ([Back up and restore](backup-and-restore.md)).
 
 ## Rollback
 
 - **Before the first successful apply:** close the pull request.
 - **After an apply:** remove the map entry. That destroys the site's database, storage, vault and the web app's
   files, so [back up first](backup-and-restore.md) and follow
-  [deployment guide step 12](../deployment-guide.md#step-12-remove-a-site) (locks, DNS, the production plan,
+  [Remove a site](remove-a-site.md) (locks, DNS, the production plan,
   platform-created alert rules). Removing a site is not undoable.
 - A site that applied but misbehaves is better stopped than removed: `az webapp stop --subscription <subscription-id>
   --resource-group <app-resource-group> --name <app-name>` (add `--slot staging` for the slot), then fix and
@@ -181,4 +183,8 @@ Run these for each environment. `curl` is the only tool needed beyond `az`.
 ## Sources
 
 `modules/wordpress-site/variables.tf`, `modules/wordpress-site/main.tf`, `examples/basic-site/main.tf`,
-`examples/multi-site/main.tf`, [deployment guide](../deployment-guide.md), [Getting started](../getting-started.md).
+`examples/multi-site/main.tf`.
+
+## Next step
+
+[Set up alerts](alerting.md) for the new site.

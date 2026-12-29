@@ -111,7 +111,7 @@ On Windows the checkout is CRLF. Run the commands on an LF copy: `tmp=$(mktemp -
 terraform-docs --output-check fails on the default branch when measured on a Windows machine on 2026-10-11 because modules/wordpress-site/README.md is out of date.
 
 - semgrep.yml: runs in CI only: `semgrep ci` needs SEMGREP_APP_TOKEN (semgrep 1.185.0).
-- terraform-scan.yml: runs in CI only: the shared scan workflow at v3.1.7 (Trivy IaC, Checkov, tflint) uploads SARIF.
+- terraform-scan.yml: runs in CI only: the shared scan workflow at v3.2.0 (Trivy IaC, Checkov, tflint) uploads SARIF.
 - validate.yml "Required guards": its verdict runs in CI only, because it reads the other jobs' results and the Commit Hygiene run. Its tests run anywhere, the polling tests on Linux only: `python3 -m unittest discover -s scripts/tests -p 'test_required_guards.py' -v` and `python3 -B scripts/tests/mutate_required_guards.py`.
 - commit-hygiene.yml "Commit Metadata (push)" and "Commit Metadata (pull_request_target)": run in CI only: they read the event. The same checks are `.githooks/branding-guard.sh`, installed with `sh .githooks/install.sh`.
 - the automated review workflows: runs in CI only: they post a review and need a token.
@@ -244,7 +244,7 @@ Copied word for word from the files in the index above, so they are always loade
 - Required guards is a required check, so a red Review guard, Scan configuration or Commit Hygiene run blocks the merge button.
 - Keep `if: always()` on the Required guards job: without it a failed need skips the job, and GitHub counts a skipped job as passing.
 - Do not remove the event policy that allows `pull_request_target` while Required guards or `Commit Metadata (pull_request_target)` is a required check, because every merge would be blocked.
-- Move the `uses:` pin and `scanning-repo-ref` together at v3.1.7: the setup job copies a helper from `scanning-repo-ref`, so a `uses:`-only bump fails it.
+- Move the `uses:` pin and `scanning-repo-ref` together at v3.2.0: the setup job copies a helper from `scanning-repo-ref`, so a `uses:`-only bump fails it.
 - Do not add a third skip-list source, and keep `skip_check` in the format "Checkov skip_check Format" requires: the job strips spaces and drops duplicates before it passes the list on, but the Checkov action's own handling of a folded block is what has misled before.
 - `validate.yml` triggers **only on pushes and PRs targeting `main`**. A stacked PR (base = another feature branch) runs none of Format/Validate/Checkov/Documentation — only Semgrep and the reusable scan. Verify stacked work locally (below) and retarget to `main` before relying on CI.
 

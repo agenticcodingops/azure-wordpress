@@ -1,4 +1,4 @@
-# Rotate secrets
+# Replace passwords and keys
 
 ## When to use
 
@@ -15,7 +15,7 @@ plainly which ones have a procedure that was exercised and which do not.
 | Cloudflare API tokens | CI secrets | Create, replace, verify, revoke | [Cloudflare API tokens](#cloudflare-api-tokens) |
 | `appinsights-connection` | Key Vault secret | The module has no rotation procedure for it | |
 
-The pipeline signs in to Azure with OIDC ([deployment guide](../deployment-guide.md)), so there is no Azure secret to
+The pipeline signs in to Azure with OIDC ([Set up the pipeline](../set-up-the-pipeline.md)), so there is no Azure secret to
 rotate. The Cloudflare token row applies only with `cdn_provider = "cloudflare"` and `cloudflare.enabled = true`.
 
 ## Prerequisites
@@ -63,7 +63,7 @@ configuration change to the app also restarts it and refetches at once
 ## Key Vault secrets you supply
 
 For values passed through `extra_secrets` and surfaced with `extra_secret_app_settings`
-([README, Custom Secrets](../../README.md#custom-secrets)). The module builds an unversioned
+([Custom secrets](../reference/secrets.md#custom-secrets)). The module builds an unversioned
 `@Microsoft.KeyVault(SecretUri=...)` reference, so a new secret version is picked up without changing the app's
 configuration.
 
@@ -148,10 +148,10 @@ and expect a short outage between steps 3 and 5.
 If the site cannot connect afterwards, the server and the secret disagree. The repair is step 3 again (set the server
 to the secret's current value): Terraform state now holds the new value, so going back to the old one is more work, not
 less. The staging slot keeps `DATABASE_PASSWORD` even after the production app drops it
-([deployment guide step 13](../deployment-guide.md#step-13-turn-on-the-v430-opt-ins-one-at-a-time)); refresh it too.
+([Turn on optional features](optional-features.md#use-the-database-without-a-password)); refresh it too.
 
 The WordPress administrator password is separate: the `WORDPRESS_ADMIN_*` settings only create the first user, so
-change that password inside WordPress after you sign in ([Getting started](../getting-started.md#the-administrator-account)).
+change that password inside WordPress after you sign in ([The administrator account](../getting-started.md#the-administrator-account)).
 
 ## Storage account key
 
@@ -190,7 +190,7 @@ the backup stops. The SAS lasts `sas_validity_days` (default 365) from the day i
 rotation falls due, so the defaults leave about 185 days for the apply. Schedule a plan-only run and read the dates
 from the module outputs
 `app_service_backup_sas_rotation_rfc3339` and `app_service_backup_sas_expiry_rfc3339`
-([deployment guide Verify item 7](../deployment-guide.md#verify)).
+([Renew the access in time](optional-features.md#renew-the-access-in-time)).
 
 ## Origin-header values
 
@@ -213,11 +213,11 @@ switch the edge. To roll back the whole filter, remove the origin filter before 
 
 Applies with `cdn_provider = "cloudflare"` and `cloudflare.enabled = true`. The provider reads `CLOUDFLARE_API_TOKEN`
 from the job's environment; do not pass it as a Terraform variable
-([deployment guide step 4](../deployment-guide.md#step-4-lay-out-one-root-configuration-per-environment)). Plans need a
+([why](../deployment-guide.md#set-up-the-azure-and-cloudflare-providers)). Plans need a
 token as well as applies, because the module looks the zone up on every plan.
 
 1. **Create the replacement** in Cloudflare with the same permissions and the same zone scope as the old token
-   ([deployment guide step 5](../deployment-guide.md#step-5-write-the-pipeline) lists the permissions). Use a separate,
+   ([Add the Cloudflare tokens](../deployment-guide.md#add-the-cloudflare-tokens) lists the permissions). Use a separate,
    read-only token for pull-request plans and a write token for applies.
 2. **Store it** without echoing it. `gh secret set` reads the value from standard input when `--body` is omitted:
 
@@ -230,7 +230,7 @@ token as well as applies, because the module looks the zone up on every plan.
 3. **Prove it.** Run a plan with the new token, as the pipeline does; a permission failure may name the missing permission, though a plan can also fail for other reasons,
    such as an invalid token or a configuration error. A plan, or an
    apply that changes nothing, sends no writes, so it does not prove that a write token can write. Compare the new token's
-   permissions in Cloudflare's token settings with the list in [deployment guide step 5](../deployment-guide.md#step-5-write-the-pipeline), and keep the old token until an apply that
+   permissions in Cloudflare's token settings with [that list](../deployment-guide.md#add-the-cloudflare-tokens), and keep the old token until an apply that
    changes a Cloudflare-managed resource (a DNS record or a rule) has succeeded with the new one. An apply that changes
    only Azure resources performs reads against Cloudflare and exercises none of the write permissions.
 4. **Revoke the old token** in Cloudflare only after step 3 passed.
@@ -249,4 +249,4 @@ new one.
 
 `modules/wordpress-site/main.tf` (`random_password.db`, `module_secrets`), `modules/database/main.tf`
 (`ignore_changes`), `modules/wordpress-site/backup.tf`, `modules/wordpress-site/variables.tf`,
-[security model](../security-model.md), [deployment guide](../deployment-guide.md).
+[Check the security settings](../security-model.md).

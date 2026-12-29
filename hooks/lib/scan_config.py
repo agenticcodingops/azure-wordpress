@@ -1,6 +1,15 @@
 """Validate configuration shapes before hook code reads optional values."""
 from pathlib import Path
+import re
 import sys
+
+EXCLUDE_KEY = 'semgrep_hook_exclude'
+# A path from the repository root, where a name may hold single `*` wildcards or be `**`.
+# Forms with another meaning elsewhere (`!`, `\\`, a leading or trailing `/`, `.`, `..`,
+# `a**b`) are refused, not guessed. schemas/scan-config.schema.json holds the same text.
+# More wildcards in one name than MAX_STARS can make one match take minutes.
+MAX_STARS = 3
+EXCLUDE_PATTERN = r'^(?!!)(?:(?!\.{1,2}(?:/|$))(?!(?:[^/*]*\*){4})(?:\*\*(?=/|$)|(?:[^/*\\]|\*(?!\*))+)(?:/(?!$)|$))+$'
 
 
 def require(value, kind, key):
@@ -38,6 +47,13 @@ def load_scan_config(path):
         for field in ('working_dir', 'solution'):
             if field in build:
                 require(build[field], str, key + '.build.' + field)
+        for pattern in require(language.get(EXCLUDE_KEY, []), list, f'{key}.{EXCLUDE_KEY}'):
+            require(pattern, str, f'{key}.{EXCLUDE_KEY} entry')
+            if any(part.count('*') > MAX_STARS for part in pattern.split('/')):
+                raise ValueError(f"{key}.{EXCLUDE_KEY}: at most {MAX_STARS} '*' in one name, pattern {pattern!r}")
+            if not re.fullmatch(EXCLUDE_PATTERN, pattern):
+                raise ValueError(f'{key}.{EXCLUDE_KEY}: unsupported pattern {pattern!r}; use a path from the '
+                                 'repository root with / separators, * inside a name and ** for directories')
     return config
 
 

@@ -1,4 +1,4 @@
-# Architecture
+# How it fits together
 
 This page shows what one call to `modules/wordpress-site` deploys, the order Terraform creates it in, and how
 requests, secrets and telemetry move between the parts. Read it before you choose a `cdn_provider` or change
@@ -10,6 +10,7 @@ code nor Microsoft's documentation settles a question, the text says **UNKNOWN**
 
 - [At a glance](#at-a-glance)
 - [Container view](#container-view)
+- [Modules](#modules)
 - [Deployment order](#deployment-order)
 - [Request flow: Cloudflare](#request-flow-cloudflare)
 - [Request flow: Azure Front Door](#request-flow-azure-front-door)
@@ -24,8 +25,8 @@ code nor Microsoft's documentation settles a question, the text says **UNKNOWN**
 ## At a glance
 
 One site, and the way a request reaches WordPress. Dashed lines lead to or from parts that work only when you set them
-up. The [repository README](../README.md#architecture) shows the same diagram and explains its groups. Change both
-together: `scripts/check-doc-anchors.py` fails when they differ. The sections below give the detail.
+up. The [repository README](../README.md#architecture) shows the same diagram. Change both together:
+`scripts/check-doc-anchors.py` fails when they differ. The sections below give the detail.
 
 ```mermaid
 %%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"nodeSpacing": 16, "rankSpacing": 30, "padding": 10, "wrappingWidth": 300, "subGraphTitleMargin": {"top": 4, "bottom": 10}}}}%%
@@ -87,28 +88,46 @@ flowchart TB
     class rg,web,vnet,snetapp,snetdb group
 ```
 
-- One call to `modules/wordpress-site` deploys one site.
-- `cdn_provider` chooses the edge: `cloudflare`, `azure_front_door` or `direct`. The default is `direct`. Only one
-  edge is created.
-- WordPress runs as a Linux web app from the `mcr.microsoft.com/appsvc/wordpress-debian-php` image. A staging slot
-  exists on S\* and P\* SKUs unless `app_service.staging_slot_enabled = false`.
-- MySQL Flexible Server uses private access (virtual network integration): a delegated subnet and a private DNS
-  zone. No module in this repository creates a private endpoint.
-- Key Vault holds the database password, the storage account key (unless `storage_key_secret_enabled = false`) and
-  the Application Insights connection string. The web app reads them through Key Vault references, as its managed
-  identity. By default WordPress logs in to MySQL as `wpadmin` with that password; the opt-in passwordless path
-  replaces the login with the app's managed identity, one stage per apply.
-- `app_service_backup_enabled` schedules a custom App Service backup of the production app to a private container in
-  the site's storage account, with a container SAS the module generates and rotates. Off by default.
-- Key Vault and Storage deny public data-plane access by default. The App Service subnet reaches both through
-  service endpoints.
-- Media stays on the web app's `/home` storage by default; the module installs no plugin. The `MICROSOFT_AZURE_*`
-  app settings are optional and exist so you can configure a Blob offload plugin yourself. Only if you install one
-  that points media URLs at the storage account's blob endpoint do browsers fetch media from Azure directly, not
-  through the CDN. Those requests must then pass the storage firewall (`Deny` by default) and carry their own
-  authorization, because the account disallows anonymous blob reads and no input changes that. The Microsoft
-  Azure Storage for WordPress plugin writes unsigned URLs, so media does not load with it. See [Media](#media).
-- The composition creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
+What each part is for:
+
+- **`cdn_provider`:** you choose one of the three ways in. `direct`, the default, admits every address. `cloudflare`
+  admits only Cloudflare's addresses, which every Cloudflare account shares. The module creates the Cloudflare DNS records
+  only if you also set `cloudflare.enabled = true`. `azure_front_door` admits only your own Front Door
+  profile, which is created in the site resource group although it is drawn outside.
+- **App Service plan:** the servers. The web app keeps uploads on its own `/home` storage. The staging slot is a second
+  copy with its own address, for testing a change before you swap it into production. It uses the same network, database
+  and vault as the web app, and it needs a Standard (S) or Premium (P) plan, as the default is.
+- **Shared plan:** several sites can share one plan. The plan, the web apps and their slots are then in a shared resource
+  group, and everything else stays in each site's own group.
+- **Virtual network:** MySQL has no public address and accepts connections only from the app subnet. A third subnet, for
+  private endpoints, is created but empty. The private DNS zone lets the web app find MySQL by name.
+- **Key Vault:** holds the database password and the other secrets. The web app and the slot each have their own managed
+  identity, which is an Azure login without a password.
+- **Monitoring:** Log Analytics keeps the logs and metrics of the web app and the metrics of MySQL. Application Insights
+  gets no request data until WordPress runs a plugin or code that sends it.
+- **Storage:** a private container. Nothing is written to it until you turn on backups of the web app or set up an upload
+  plugin. The slot is not backed up.
+
+Not drawn: the web app and the slot each have a deployment endpoint (SCM or Kudu). It skips the CDN and is
+[open to every address by default](security-model.md#scm-is-open-by-default).
+
+More facts about the design:
+
+- One call to `modules/wordpress-site` deploys one site, with at most one CDN.
+- WordPress runs from the image `mcr.microsoft.com/appsvc/wordpress-debian-php`.
+- `app_service.staging_slot_enabled = false` leaves out the slot.
+- No module in this repository creates a private endpoint. MySQL uses a delegated subnet instead.
+- Key Vault holds three secrets: the database password, the storage account key (unless
+  `storage_key_secret_enabled = false`) and the Application Insights connection string. The web app reads them through
+  Key Vault references. By default WordPress logs in to MySQL as `wpadmin` with that password. You can
+  [replace the password with an identity](operations/optional-features.md#use-the-database-without-a-password).
+- Key Vault and Storage deny public data-plane access by default. The app subnet reaches both through service endpoints.
+- `app_service_backup_enabled` turns on the backup of the production app. The module makes the signed address (SAS) that the
+  backup uses. [A later plan renews it](operations/optional-features.md#renew-the-access-in-time), and you must apply that plan.
+- The module installs no plugin for uploads. If you install one that points media at the storage account, browsers must pass
+  the storage firewall and have a signed address. The plugin Microsoft Azure Storage for WordPress writes addresses with no
+  signature, so media does not load with it. See [Media](#media).
+- `wordpress-site` creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
 
 Sources: `modules/wordpress-site/variables.tf:532-541` (`cdn_provider`), `modules/app-service/main.tf:24`,
 `:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-396`, `:516-522`. For the
@@ -195,6 +214,39 @@ Sources: `modules/wordpress-site/main.tf:81`, `:181`, `:187-188`, `:199`, `:230-
 `:194-229`, `:472-498`, `:592-596`, `:614-629`; `modules/database/main.tf:35-111`, `:211-217`;
 `modules/key-vault/main.tf:29-68`; `modules/storage/main.tf:15-24`, `:95-99`; `modules/storage/variables.tf:110-114`;
 `modules/front-door/main.tf:17-25`; `modules/cloudflare/main.tf:16-18`.
+
+## Modules
+
+The repository has these modules. They are versioned together.
+
+| Module | Description |
+|--------|-------------|
+| [wordpress-site](../modules/wordpress-site/) | Complete WordPress deployment composition |
+| [shared-infrastructure](../modules/shared-infrastructure/) | Shared App Service Plan for multi-site |
+| [app-service](../modules/app-service/) | Azure App Service for WordPress |
+| [database](../modules/database/) | Azure MySQL Flexible Server |
+| [storage](../modules/storage/) | Storage account: private uploads container, backup target |
+| [key-vault](../modules/key-vault/) | Azure Key Vault for secrets |
+| [networking](../modules/networking/) | VNet and subnets |
+| [dns-zones](../modules/dns-zones/) | Private DNS zones |
+| [cloudflare](../modules/cloudflare/) | Cloudflare DNS and CDN |
+| [front-door](../modules/front-door/) | Azure Front Door CDN + WAF |
+| [monitoring](../modules/monitoring/) | Standalone Application Insights and alerts. `wordpress-site` does not call it |
+
+### Module composition
+
+- Your configuration calls `wordpress-site` once per site, and `shared-infrastructure` once if sites share a plan.
+- `wordpress-site` calls `networking` and `dns-zones` (Layer 1), then `database`, `storage`, `key-vault` and
+  `app-service` (Layer 2). It also calls `front-door` (with `cdn_provider = "azure_front_door"` and
+  `front_door.enabled`, default true) or `cloudflare` (with `cdn_provider = "cloudflare"` and
+  `cloudflare.enabled = true`; the default is false). Front Door and the Cloudflare DNS records wait for the web app.
+- `wordpress-site` creates Log Analytics, Application Insights, diagnostic settings, alerts and the action group
+  itself. `monitoring` is a standalone module that it does not call.
+
+The order, and the reason for it, is in [Deployment order](#deployment-order).
+
+Sources: `modules/wordpress-site/main.tf:333-334`, `:351-352`, `:405-406`, `:455-456`, `:528-529`, `:593-594` (the calls),
+`:187` (`front_door.enabled`), `:199` (`cloudflare.enabled`), `:972-974` (`front_door`), `:1030-1032` (`cloudflare`).
 
 ## Deployment order
 
@@ -459,7 +511,7 @@ Sources: `modules/wordpress-site/main.tf:186-192`, `:649-656`, `:971-994`, `:103
 - With a custom domain that is not an `azurewebsites.net` name, the composition creates the hostname binding in the
   same apply, and Azure checks domain ownership then. Create the CNAME (or the `asuid` TXT record) before the first
   apply, or start with `custom_hostname_binding_enabled = false`; see
-  [step 10 of the deployment guide](deployment-guide.md#step-10-onboard-a-site). The module binds no certificate;
+  [Prepare DNS](deployment-guide.md#step-6-prepare-dns). The module binds no certificate;
   bind one yourself.
 - Media comes from the web app's `/home` storage, like every other response. Only a Blob offload plugin you install
   makes browsers fetch it from the blob endpoint instead. See [Media](#media).
@@ -485,7 +537,7 @@ With such a plugin installed and set as the default upload target:
    configure such a plugin (Microsoft Azure Storage for WordPress reads them as `wp-config.php` constants). The
    container image does not read them, and this module installs no plugin. With the settings off,
    `storage_key_secret_enabled = false` also stops writing the `storage-key` secret (`modules/wordpress-site/main.tf:516-522`);
-   see [Retiring the `storage-key` secret](../README.md#retiring-the-storage-key-secret).
+   see [Retiring the `storage-key` secret](reference/secrets.md#retiring-the-storage-key-secret).
 2. **Uploads.** The web app writes to the account through the App Service subnet, which carries the
    `Microsoft.Storage` service endpoint and is always on the account's allow-list.
 3. **Reads.** The plugin rewrites media URLs to the account's own blob endpoint,
@@ -522,7 +574,7 @@ go live.
 
 Sources: `modules/app-service/main.tf:85`, `:124-132`, `:375-377`;
 `modules/wordpress-site/variables.tf:273-282`, `:369-374`; `modules/wordpress-site/main.tf:491-500`;
-`modules/storage/main.tf:26-43`, `:95-99`; `docs/upgrading/v1-to-v2.md:116-141` (the v2.0.0 media note); `modules/storage/README.md:76-120`;
+`modules/storage/main.tf:26-43`, `:95-99`; `docs/upgrading/v1-to-v2.md` (step 2); `modules/storage/README.md:76-120`;
 plugin source: `plugins.svn.wordpress.org/windows-azure-storage/tags/4.5.2/`.
 
 ## Secrets
@@ -661,7 +713,7 @@ inbound requests is the web app's access restriction list:
 **The SCM (Kudu) endpoint is a separate gate.** The web app and the slot each have one. Their rules come from
 `app_service_scm_ip_restrictions`, which is empty by default, and the default action is `Allow`. The network gate
 and Kudu's authentication are independent, and both must pass. To restrict it, read
-[Hardening the SCM/Kudu endpoint](upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint) in the v3-to-v4 upgrade guide
+[Close the SCM site](upgrading/v3-to-v4.md#close-the-scm-site) in the v3-to-v4 upgrade guide
 first: a
 `Deny` without an allow rule for your address also cuts off the Kudu SSH console.
 
@@ -676,7 +728,7 @@ NSGs `:87-171`); `modules/dns-zones/main.tf:7-27`; `modules/database/main.tf:65-
 `modules/wordpress-site/main.tf:218-223`, `:333-348`, `:491-500`, `:558-563`, `:667-671`;
 `modules/wordpress-site/variables.tf:319-355`, `:995-1004`; `modules/app-service/main.tf:89`, `:215`, `:239`,
 `:261-344`, `:572-588`; v3-to-v4 upgrade guide,
-[Hardening the SCM/Kudu endpoint](upgrading/v3-to-v4.md#hardening-the-scmkudu-endpoint); app-service module README,
+[Close the SCM site](upgrading/v3-to-v4.md#close-the-scm-site); app-service module README,
 [SCM/Kudu Network Posture](../modules/app-service/README.md#scmkudu-network-posture). Microsoft:
 [Integrate your app with an Azure virtual network](https://learn.microsoft.com/azure/app-service/overview-vnet-integration),
 [Private network access for Azure Database for MySQL](https://learn.microsoft.com/azure/mysql/flexible-server/concepts-networking-vnet).
@@ -793,7 +845,7 @@ What changes for that site:
 Do not switch an existing site to `use_shared_plan = true`: its web app would change resource group, which replaces
 it, and the module is expected to fail partway (read from the code, not run). Create a new `site_name` on the shared
 plan and migrate instead; see
-[step 11 of the deployment guide](deployment-guide.md#step-11-host-several-sites-on-a-shared-plan).
+[Share one plan between sites](operations/share-a-plan.md).
 
 Sources: `modules/shared-infrastructure/main.tf:43-71`, `:160-167`; `modules/wordpress-site/main.tf:162-181`, `:600`;
 `modules/wordpress-site/monitoring.tf:390`, `:403-406`; `modules/app-service/main.tf:16-17`, `:179`, `:615`.

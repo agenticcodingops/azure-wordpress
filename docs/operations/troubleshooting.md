@@ -1,4 +1,4 @@
-# Troubleshooting
+# Fix a hosting problem
 
 ## When to use
 
@@ -62,7 +62,7 @@ fault.
 4. **Front Door:** the custom domain is not validated yet, or a restriction list was changed outside Terraform. Check
    that `AllowFrontDoor` carries your profile's ID. From v4.3.5 the app and the slot each own their whole list, so a
    restriction change that comes back in every plan is not expected: find what changes it
-   ([deployment guide Verify item 1](../deployment-guide.md#verify)).
+   ([Check the result](../deployment-guide.md#step-11-check-the-result)).
 
 **Do not** switch to `direct` or add an allow rule to "fix" a 403 from the app's own host. To reach the container for
 debugging, use the SSH console, which goes through the SCM site (`az webapp ssh --resource-group <app-resource-group> --name <app-name>`).
@@ -77,7 +77,7 @@ module's secrets (`db-password`, `storage-key`, `appinsights-connection`, and yo
 `403` unless the runner is allowed. The site's own app subnet is allowed automatically, so Key Vault references keep
 working. A second cause is the identity: the vault uses access policies, and only the deploying identity and the app
 identities get secret access, so a different planning identity fails on refresh
-(`modules/key-vault/main.tf`, [deployment guide step 6](../deployment-guide.md#step-6-decide-whether-to-set-the-deployer-id-inputs)).
+(`modules/key-vault/main.tf`, [If plan and apply use different identities](../deployment-guide.md#if-plan-and-apply-use-different-identities)).
 
 **Confirm.** Which of the two is it:
 
@@ -209,7 +209,7 @@ an unrelated change made the plan replace `azurerm_key_vault_access_policy.terra
 fails with "already exists", and a retry plans the replacement again. Since v4.0.2 the composition reads the identity in a
 scope without `depends_on` and passes it in. Two things still cause it: a `depends_on` on your call to `wordpress-site`,
 and a planning identity that differs from the applying one. Sources: `modules/wordpress-site/main.tf`,
-[4.0 to 4.1](../upgrading/v4.0-to-v4.1.md), [deployment guide steps 6 and 7](../deployment-guide.md#step-6-decide-whether-to-set-the-deployer-id-inputs).
+[4.0 to 4.1](../upgrading/v4.0-to-v4.1.md), [If plan and apply use different identities](../deployment-guide.md#if-plan-and-apply-use-different-identities).
 
 **Confirm.** Plan and look for the policy and the deferred lines:
 
@@ -254,5 +254,5 @@ request originates, not from where it is easy.
 ## Sources
 
 `modules/app-service/main.tf`, `modules/key-vault/main.tf`, `modules/storage/main.tf`, `modules/wordpress-site/main.tf`,
-[security model](../security-model.md), [architecture](../architecture.md), [deployment guide](../deployment-guide.md),
+[security model](../security-model.md), [architecture](../architecture.md), [Prepare for production](../deployment-guide.md),
 the provider documentation for `azurerm_key_vault_access_policy`.

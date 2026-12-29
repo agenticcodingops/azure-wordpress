@@ -200,6 +200,7 @@ function New-TrivyBaseline {
                             line = $misconfig.CauseMetadata.StartLine
                             end_line = $misconfig.CauseMetadata.EndLine
                             resource = $misconfig.CauseMetadata.Resource
+                            code = $misconfig.CauseMetadata.Code
                             tool = "trivy"
                             severity = $misconfig.Severity
                             baselined_date = $dateStamp
