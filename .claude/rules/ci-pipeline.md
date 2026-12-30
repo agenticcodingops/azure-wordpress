@@ -23,6 +23,8 @@ Why two versions: a construct that needs a newer CLI passes on 1.17.2 and fails 
 the log and job summary. Since #211 gave all 11 modules a suite, a zero-run module is a failure. The script's
 default CLI mode only reports; CI enables enforcement explicitly. Its scoped tests exercise direct and alternate
 targets, local wrappers, configuration overrides, cache exclusion, and the actual summary command's exit status.
+The inventory uses consumer Terraform 1.9.8 filename discovery: dot-prefixed test files are not credited even
+though Terraform 1.17.2 loads them. Hidden test directories are still traversed.
 
 Since 2026-12-26 the `required-PR` ruleset requires both Required guards and `Commit Metadata (pull_request_target)`. Both depend on the Actions event policy described under "The PR check needs an Actions policy" in [commit-guard](commit-guard.md). Do not remove the event policy that allows `pull_request_target` while Required guards or `Commit Metadata (pull_request_target)` is a required check, because every merge would be blocked.
 

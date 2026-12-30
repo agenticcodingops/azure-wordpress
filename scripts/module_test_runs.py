@@ -1,4 +1,7 @@
-"""Report Terraform test runs that target each local module."""
+"""Report Terraform test runs that target each local module.
+
+Use the consumer's Terraform 1.9.8 test-filename discovery rules.
+"""
 
 import argparse
 import json
@@ -75,7 +78,9 @@ def counts(root):
             ancestors.append(directory)
             if (directory != root and directory not in totals
                     and directory.name in {"tests", "test-suites"}):
-                return directory.parent
+                parent = directory.parent
+                if parent in totals or configuration_files(parent):
+                    return parent
             if directory == root:
                 break
         # For another nested -test-directory, retain nearest-config fallback.
@@ -88,7 +93,9 @@ def counts(root):
         dirs[:] = [d for d in dirs if d not in {".terraform", ".git", "node_modules", ".claude"}]
         suite = Path(folder)
         for name in files:
-            if not name.endswith(".tftest.hcl"):
+            # Terraform 1.9.8 ignores dot-prefixed tests; 1.17.2 also loads
+            # them. Do not credit tests the consumer's suite will not execute.
+            if name.startswith(".") or not name.endswith(".tftest.hcl"):
                 continue
             config = configuration_root(suite)
             for _, run in named_blocks(suite / name, "run"):

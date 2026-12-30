@@ -120,6 +120,27 @@ class ModuleTestRuns(unittest.TestCase):
                 self.assertEqual(result.stdout.splitlines()[2:],
                                  ["| a | 0 |", "| b | 0 |", f"| {module} | 1 |"])
 
+    def test_nested_conventional_directories_skip_empty_parent(self):
+        root = self.fixture({
+            "modules/a/main.tf": 'output "id" { value = "a" }',
+            "modules/a/test-suites/tests/check.tftest.hcl": 'run "root_a" {}',
+        })
+        self.assert_counts(root, 1, 0)
+
+    def test_hidden_files_are_not_credited_by_consumer_inventory(self):
+        root = self.fixture({
+            "modules/a/tests/.hidden.tftest.hcl": 'run "native_only" {}',
+            "modules/b/tests/.hidden.tftest.hcl": 'run "native_only" {}',
+        })
+        self.assert_counts(root, 0, 0)
+        self.assertEqual(self.report(root, "--require-tests").returncode, 1)
+        for module in ("a", "b"):
+            (root / f"modules/{module}/tests/visible.tftest.hcl").write_text('run "consumer_visible" {}')
+        self.assert_counts(root, 1, 1)
+        self.assertEqual(self.report(root, "--require-tests").returncode, 0)
+        (root / "modules/a/tests/.invalid.tftest.hcl").write_text("invalid HCL")
+        self.assertEqual(self.report(root, "--require-tests").returncode, 0)
+
     def test_cached_modules_are_not_public_inventory(self):
         root = self.fixture({
             "modules/a/tests/run.tftest.hcl": 'run "real" {}',
