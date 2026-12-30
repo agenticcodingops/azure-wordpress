@@ -26,3 +26,16 @@ run "documented_defaults" {
     error_message = "Key Vault must deny network access by default."
   }
 }
+
+run "production_vault_at_24_characters" {
+  command = plan
+  variables {
+    site_name   = "abc-defghijklmnopqrstu"
+    environment = "production"
+    name_suffix = "10"
+  }
+  assert {
+    condition     = output.name == "kv-abcdefghijklmn-prod10"
+    error_message = "Strip hyphens before taking 14 characters. Keep the environment and suffix intact."
+  }
+}
