@@ -1,14 +1,14 @@
 """Record and check the declared Terraform module interfaces."""
 
 import argparse
-import json
+from decimal import Decimal
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 
-import hcl2
+import simplejson as json
 
 
 SNAPSHOT = Path("modules/contract.json")
@@ -71,60 +71,27 @@ def normalise_type(value):
     return " ".join(tokens)
 
 
-def declarations(module):
-    fields = {"variable": {}, "output": {}}
-    for path in sorted(module.glob("*.tf*")):
-        if path.name.endswith(".tf.json"):
-            document = json.loads(path.read_text())
-            blocks = {}
-            for kind in fields:
-                declared_blocks = document.get(kind, {})
-                if not isinstance(declared_blocks, list):
-                    declared_blocks = [declared_blocks]
-                blocks[kind] = []
-                for block in declared_blocks:
-                    for name, bodies in block.items():
-                        if not isinstance(bodies, list):
-                            bodies = [bodies]
-                        for body in bodies:
-                            blocks[kind].append({name: body})
-        elif path.suffix == ".tf":
-            with path.open() as stream:
-                blocks = hcl2.load(stream)
-        else:
-            continue
-        for kind, entries in fields.items():
-            for block in blocks.get(kind, []):
-                entries.update(block)
-    return fields
+def normalise_zero(value):
+    """Give Terraform's equivalent signed numeric zeros one JSON representation."""
+    if isinstance(value, Decimal) and value.is_zero():
+        return Decimal(0)
+    if isinstance(value, dict):
+        return {key: normalise_zero(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [normalise_zero(item) for item in value]
+    return value
 
 
 def generate(directory):
-    modules = {}
-    for module in sorted(directory.iterdir()):
-        if not module.is_dir() or module.name.startswith("."):
-            continue
-        data = json.loads(subprocess.check_output([
-            "terraform-docs", "json", "--show", "inputs", "--show", "outputs", module,
-        ]))
-        declared = declarations(module)
-        inputs = {}
-        for item in data["inputs"] or []:
-            name = item["name"]
-            inputs[name] = {
-                "type": normalise_type(item["type"]),
-                "required": item["required"],
-                "default": item["default"],
-                "sensitive": declared["variable"][name].get("sensitive", False),
-            }
-        outputs = {}
-        for item in data["outputs"] or []:
-            name = item["name"]
-            output = declared["output"][name]
-            outputs[name] = {"sensitive": output.get("sensitive", False)}
-            if "type" in output:
-                outputs[name]["type"] = output["type"]
-        modules[module.name] = {"inputs": inputs, "outputs": outputs}
+    modules = normalise_zero(json.loads(subprocess.check_output([
+        "contract-reader", str(directory),
+    ]), use_decimal=True, parse_int=Decimal))
+    for interface in modules.values():
+        for fields in interface["inputs"].values():
+            fields["type"] = normalise_type(fields["type"])
+        for fields in interface["outputs"].values():
+            if "type" in fields:
+                fields["type"] = normalise_type(fields["type"])
     return modules
 
 
@@ -144,8 +111,8 @@ def breaking_changes(base, current):
                 else:
                     for key in sorted(fields.keys() | after.keys()):
                         if key not in fields or key not in after or json.dumps(
-                            fields[key], sort_keys=True
-                        ) != json.dumps(after[key], sort_keys=True):
+                            fields[key], sort_keys=True, use_decimal=True
+                        ) != json.dumps(after[key], sort_keys=True, use_decimal=True):
                             yield f"Changed {module}.{kind}.{name}.{key}"
 
 
@@ -156,7 +123,7 @@ def main():
     mode.add_argument("--base-modules", type=Path)
     args = parser.parse_args()
     current = generate(SNAPSHOT.parent)
-    rendered = json.dumps(current, sort_keys=True, indent=2) + "\n"
+    rendered = json.dumps(current, sort_keys=True, indent=2, use_decimal=True) + "\n"
     if args.write:
         SNAPSHOT.write_text(rendered)
         return 0

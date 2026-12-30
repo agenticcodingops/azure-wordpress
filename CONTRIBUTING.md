@@ -12,6 +12,7 @@ pull request.
    - Terraform 1.17.2 (the version CI formats and validates with). CI also validates every module on 1.9.8,
      the version the consumer's CI runs, and on 1.6.6, the modules' floor, so a change must validate on all three
    - terraform-docs 0.20.0
+   - Go 1.27.5 to build the module contract reader
    - Checkov 3.4.17
    - Trivy
    - Python 3.11 or newer, with PyYAML 6.0.3 and jsonschema 4.26.0
@@ -80,10 +81,51 @@ Review the resulting diff and ensure a second run is idempotent.
 
 ## Check the module contract
 
-Install terraform-docs 0.20.0 and run `python3 -m pip install python-hcl2==7.3.1`.
-From the repository root, run `python3 scripts/module_contract.py --write` after changing
-a module interface. Review and commit `modules/contract.json` in the same change.
-Run `python3 scripts/module_contract.py` to check freshness.
+Build the static contract reader once with Go 1.27.5, and install simplejson 4.3.0 in
+your Python environment. The reader pins HCL 2.24.0 and cty 1.18.1, matching Terraform
+1.17.2. Its `go.mod` and `go.sum` record the dependency versions and checksums.
+From the repository root on Linux or macOS:
+
+```bash
+contract_bin="$(mktemp -d)"
+(cd scripts/module_contract_reader &&
+  CGO_ENABLED=0 go build -mod=readonly -trimpath -o "$contract_bin/contract-reader" .)
+export PATH="$contract_bin:$PATH"
+python3 -m pip install simplejson==4.3.0
+```
+
+On Windows, build `contract-reader.exe` into a directory outside the checkout and
+add that directory to PATH; for example, in PowerShell:
+
+```powershell
+$contractBin = Join-Path $env:TEMP 'azure-wordpress-contract-bin'
+New-Item -ItemType Directory -Path $contractBin -Force | Out-Null
+Push-Location scripts/module_contract_reader
+go build -mod=readonly -trimpath -o "$contractBin\contract-reader.exe" .
+Pop-Location
+$env:PATH = "$contractBin;$env:PATH"
+python -m pip install simplejson==4.3.0
+```
+
+Rebuild after changing the reader. The Python commands use the executable on PATH;
+they do not compile it. Run these commands from the repository root (use `python`
+instead of `python3` on Windows):
+
+```bash
+python3 scripts/tests/test_module_contract.py
+python3 scripts/module_contract.py --write
+python3 scripts/module_contract.py
+```
+
+Regenerate and commit `modules/contract.json` after changing an interface. The reader
+loads all public inputs and outputs from `.tf` and `.tf.json` files, including partial
+overrides in Terraform's normal-file-then-override order. Documentation ignore comments
+cannot hide declarations. Input types come from their declared constraints, with `any`
+when absent; defaults are evaluated constant values, retained as exact JSON numbers,
+objects or other JSON values. An explicit null default is optional. Python preserves
+the numbers with Decimal rather than converting them to floating point. These static
+checks read local files and need no Azure credentials. README generation still uses
+terraform-docs 0.20.0 as described above.
 
 The Module contract workflow compares the proposed merge with the base revision.
 Adding optional inputs, new outputs or entirely new modules passes once the snapshot
@@ -92,7 +134,7 @@ or output, or changing an existing input's type, default, required status or sen
 needs a breaking marker. Changing an output's declared type or sensitivity also needs
 a marker. Terraform infers most output types. The snapshot records only declared types.
 Use a conventional title such as `feat(storage)!: rename the share output` on the
-pull request or a commit. A marker still requires a current snapshot.
+pull request or a commit, including a merge commit. A marker still requires a current snapshot.
 
 ## Run the compliance scan
 
