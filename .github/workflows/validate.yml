@@ -26,6 +26,26 @@ env:
   OPENTOFU_VERSION_FLOOR: "1.6.3"
 
 jobs:
+  module-test-runs:
+    name: Module test run report
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install HCL parser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/report-env"
+          "$RUNNER_TEMP/report-env/bin/pip" install python-hcl2==7.3.1
+          echo "$RUNNER_TEMP/report-env/bin" >> "$GITHUB_PATH"
+      - name: Test report script
+        run: python3 scripts/tests/test_module_test_runs.py
+      - name: Report run blocks by module
+        shell: bash
+        run: python3 scripts/module_test_runs.py --require-tests | tee -a "$GITHUB_STEP_SUMMARY"
+
   format:
     name: Format Check
     runs-on: ubuntu-latest
@@ -318,7 +338,7 @@ jobs:
   required-guards:
     name: Required guards
     if: always()
-    needs: [review-guard, scan-config]
+    needs: [review-guard, scan-config, module-test-runs]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

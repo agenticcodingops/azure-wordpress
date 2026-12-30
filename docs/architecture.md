@@ -870,3 +870,13 @@ Sources: `modules/shared-infrastructure/main.tf:43-71`, `:160-167`; `modules/wor
 
 Sources: `modules/networking/main.tf:76-84`; `modules/cloudflare/main.tf:16-26`;
 `modules/wordpress-site/main.tf:199`, `:1030-1032`, `:1113-1116`; `modules/app-service/main.tf:124-130`.
+
+## Module test inventory
+
+The Validate workflow prints a per-module run-block table to its log and job summary on pull requests and
+pushes to `main`. `python3 scripts/module_test_runs.py` counts `.tftest.hcl` runs in each module
+and in local test wrappers, including alternate run sources. Wrapper sources follow Terraform's HCL/JSON
+configuration and override order; nested test directories use their nearest enclosing configuration.
+Each run counts once per target module. This is a static inventory, not a measure of executed assertions
+or line coverage. All 11 modules have tests after #211, so CI uses `--require-tests` to fail on zero-count
+modules and Required guards gates its result. Omit that flag for a local report without enforcement.

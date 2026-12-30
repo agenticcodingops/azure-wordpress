@@ -31,7 +31,7 @@ spec.loader.exec_module(guards)
 SHA = "0123456789abcdef0123456789abcdef01234567"
 OTHER_SHA = "89abcdef0123456789abcdef0123456789abcdef"
 EVENT = "pull_request_target"
-NEEDS = ("review-guard", "scan-config")
+NEEDS = ("review-guard", "scan-config", "module-test-runs")
 
 
 def read(path):
@@ -85,21 +85,21 @@ class NeedsTests(JudgeCase):
     def test_all_success_passes(self):
         code, output = self.judge(runs=[hygiene_run()])
         self.assertEqual(code, 0, output)
-        self.assertIn("Required guards: 3 succeeded of 3 expected, 0 drift", output)
+        self.assertIn("Required guards: 4 succeeded of 4 expected, 0 drift", output)
 
     def test_a_guard_that_did_not_succeed_fails(self):
         for guard in NEEDS:
             for result in ("failure", "cancelled", "skipped", ""):
                 with self.subTest(guard=guard, result=result):
                     needs = needs_context(**{guard.replace("-", "_"): result})
-                    self.assert_red(self.judge(needs, [hygiene_run()]), f"FAIL {guard}: {result}", "2 succeeded of 3 expected")
+                    self.assert_red(self.judge(needs, [hygiene_run()]), f"FAIL {guard}: {result}", "3 succeeded of 4 expected")
 
     def test_a_missing_guard_fails(self):
         for guard in NEEDS:
             with self.subTest(guard):
                 needs = needs_context()
                 del needs[guard]
-                self.assert_red(self.judge(needs, [hygiene_run()]), f"FAIL {guard}: missing", "2 succeeded of 3 expected")
+                self.assert_red(self.judge(needs, [hygiene_run()]), f"FAIL {guard}: missing", "3 succeeded of 4 expected")
 
     def test_input_it_cannot_read_fails(self):
         self.assert_red(self.judge({"review-guard": {}, "scan-config": {}}, [hygiene_run()]), "could not judge")
@@ -111,7 +111,7 @@ class HygieneRunTests(JudgeCase):
     def test_no_run_fails(self):
         for runs in (None, []):
             with self.subTest(runs=runs):
-                self.assert_red(self.judge(runs=runs), "FAIL commit-hygiene: absent", "2 succeeded of 3 expected")
+                self.assert_red(self.judge(runs=runs), "FAIL commit-hygiene: absent", "3 succeeded of 4 expected")
 
     def test_a_run_that_did_not_succeed_fails(self):
         for conclusion in ("startup_failure", "failure", "cancelled", "skipped", "neutral", "timed_out", "action_required", "stale"):
@@ -159,14 +159,14 @@ class HygieneRunTests(JudgeCase):
 
 
 class DriftTests(JudgeCase):
-    LINE = "    needs: [review-guard, scan-config]\n"
+    LINE = "    needs: [review-guard, scan-config, module-test-runs]\n"
 
     def test_a_different_needs_list_in_the_workflow_fails(self):
-        for line in ("    needs: [review-guard]\n", "    needs: [review-guard, scan-config, docs]\n",
-                     "    needs: [review-guard, review-guard, scan-config]\n"):
+        for line in ("    needs: [review-guard]\n", "    needs: [review-guard, scan-config, module-test-runs, docs]\n",
+                     "    needs: [review-guard, review-guard, scan-config, module-test-runs]\n"):
             with self.subTest(line):
                 self.assert_red(self.judge(runs=[hygiene_run()], workflow=read(VALIDATE).replace(self.LINE, line)),
-                                "DRIFT validate.yml lists", "3 succeeded of 3 expected, 1 drift")
+                                "DRIFT validate.yml lists", "4 succeeded of 4 expected, 1 drift")
 
     def test_an_unexpected_job_in_the_context_fails(self):
         needs = {**needs_context(), "docs": {"result": "success", "outputs": {}}}
