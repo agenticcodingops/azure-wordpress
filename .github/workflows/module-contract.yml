@@ -1,0 +1,42 @@
+name: Module contract
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install contract tools
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 -m venv contract-env
+          contract-env/bin/pip install python-hcl2==7.3.1
+          echo "$RUNNER_TEMP/contract-env/bin" >> "$GITHUB_PATH"
+          archive=terraform-docs-v0.20.0-linux-amd64.tar.gz
+          curl -fsSLO "https://github.com/terraform-docs/terraform-docs/releases/download/v0.20.0/$archive"
+          echo "34ae01772412bb11474e6718ea62113e38ff5964ee570a98c69fafe3a6dff286  $archive" | sha256sum -c -
+          mkdir contract-bin
+          tar -xzf "$archive" -C contract-bin terraform-docs
+          echo "$RUNNER_TEMP/contract-bin" >> "$GITHUB_PATH"
+      - name: Test contract rules
+        run: python3 scripts/tests/test_module_contract.py
+      - name: Check freshness and compare with the base revision
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/contract-base"
+          git archive "$BASE_SHA" modules | tar -x -C "$RUNNER_TEMP/contract-base"
+          git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA" > "$RUNNER_TEMP/contract-subjects"
+          python3 scripts/module_contract.py --base-modules "$RUNNER_TEMP/contract-base/modules" < "$RUNNER_TEMP/contract-subjects"

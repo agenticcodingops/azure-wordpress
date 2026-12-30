@@ -78,6 +78,21 @@ terraform-docs markdown table --indent 2 --output-mode inject --output-file READ
 
 Review the resulting diff and ensure a second run is idempotent.
 
+## Check the module contract
+
+Install terraform-docs 0.20.0 and run `python3 -m pip install python-hcl2==7.3.1`.
+From the repository root, run `python3 scripts/module_contract.py --write` after changing
+a module interface. Review and commit `modules/contract.json` in the same change.
+Run `python3 scripts/module_contract.py` to check freshness.
+
+The Module contract workflow compares the proposed merge with the base revision.
+Adding an entry passes once the snapshot is current. Removing a module, input or
+output, or changing an existing input's type, default, required status or sensitivity,
+needs a breaking marker. Changing an output's declared type or sensitivity also needs
+a marker. Terraform infers most output types. The snapshot records only declared types.
+Use a conventional title such as `feat(storage)!: rename the share output` on the
+pull request or a commit. A marker still requires a current snapshot.
+
 ## Run the compliance scan
 
 CI parity uses Checkov 3.4.17. The v3.2.0 push hooks require a trusted executable

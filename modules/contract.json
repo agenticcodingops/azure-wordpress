@@ -1,0 +1,1971 @@
+{
+  "app-service": {
+    "inputs": {
+      "always_on": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "app_insights_connection_string_secret_uri": {
+        "default": "",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "app_subnet_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "backup_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "backup_frequency_interval": {
+        "default": 1,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "backup_frequency_unit": {
+        "default": "Day",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "backup_keep_at_least_one_backup": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "backup_retention_period_days": {
+        "default": 30,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "backup_start_time": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "backup_storage_account_url": {
+        "default": null,
+        "required": false,
+        "sensitive": true,
+        "type": "string"
+      },
+      "cdn_origin_header_name": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "cdn_origin_header_values": {
+        "default": [],
+        "required": false,
+        "sensitive": true,
+        "type": "list ( string )"
+      },
+      "cdn_provider": {
+        "default": "none",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "cloudflare_ipv4_cidr_blocks": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "cloudflare_ipv6_cidr_blocks": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "custom_domain": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "database_host": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "database_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "database_password_app_setting_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "database_password_secret_uri": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "database_username": {
+        "default": null,
+        "required": true,
+        "sensitive": true,
+        "type": "string"
+      },
+      "docker_image_tag": {
+        "default": "8.3",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "extra_app_settings": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "extra_sticky_app_setting_names": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "front_door_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "front_door_id": {
+        "default": "",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "ftp_publish_basic_authentication_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "health_check_path": {
+        "default": "/wp-includes/images/blank.gif",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "key_vault_uri": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "mysql_managed_identity_client_id": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "mysql_managed_identity_database_user": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "mysql_managed_identity_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "name_discriminator": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "plan_id": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "scm_ip_restriction_default_action": {
+        "default": "Allow",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "scm_ip_restrictions": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( object ( { ip_address = optional ( string ) service_tag = optional ( string ) virtual_network_subnet_id = optional ( string ) name = optional ( string ) priority = optional ( number ) action = optional ( string , \"Allow\" ) description = optional ( string ) } ) )"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "sku_name": {
+        "default": "P1v3",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "staging_always_on": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "staging_app_settings_override": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "staging_slot_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "sticky_connection_string_names": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "storage_access_key_secret_uri": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "storage_account_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "storage_container_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "storage_plugin_app_settings_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "use_shared_plan": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "user_assigned_identity_ids": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "webdeploy_publish_basic_authentication_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "worker_count": {
+        "default": 1,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      }
+    },
+    "outputs": {
+      "custom_domain_verification_id": {
+        "sensitive": true
+      },
+      "default_hostname": {
+        "sensitive": false
+      },
+      "id": {
+        "sensitive": false
+      },
+      "name": {
+        "sensitive": false
+      },
+      "plan_id": {
+        "sensitive": false
+      },
+      "principal_id": {
+        "sensitive": false
+      },
+      "staging_slot_enabled": {
+        "sensitive": false
+      },
+      "staging_slot_hostname": {
+        "sensitive": false
+      },
+      "staging_slot_id": {
+        "sensitive": false
+      },
+      "staging_slot_principal_id": {
+        "sensitive": false
+      },
+      "tenant_id": {
+        "sensitive": false
+      }
+    }
+  },
+  "cloudflare": {
+    "inputs": {
+      "app_service_verification_tokens": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "browser_cache_ttl": {
+        "default": 0,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "cdn_provider": {
+        "default": "cloudflare",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "domain": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "enable_cache_rules": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "enable_page_rules": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "enable_waf": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "enable_wordpress_optimizations": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "enable_zone_setting_overrides": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "front_door_hostnames": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "front_door_validation_tokens": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "min_tls_version": {
+        "default": "1.2",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "sites": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "map ( object ( { subdomain = optional ( string , \"\" ) origin_hostname = string environment = string proxied = optional ( bool , true ) } ) )"
+      },
+      "ssl_mode": {
+        "default": "strict",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "static_content_cache_ttl": {
+        "default": 86400,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      }
+    },
+    "outputs": {
+      "app_service_verification_record_ids": {
+        "sensitive": false
+      },
+      "cdn_provider": {
+        "sensitive": false
+      },
+      "dns_record_hostnames": {
+        "sensitive": false
+      },
+      "dns_record_ids": {
+        "sensitive": false
+      },
+      "nameservers": {
+        "sensitive": false
+      },
+      "proxied_status": {
+        "sensitive": false
+      },
+      "site_record_ids": {
+        "sensitive": false
+      },
+      "ssl_mode": {
+        "sensitive": false
+      },
+      "zone_id": {
+        "sensitive": false
+      },
+      "zone_name": {
+        "sensitive": false
+      }
+    }
+  },
+  "database": {
+    "inputs": {
+      "admin_password": {
+        "default": null,
+        "required": true,
+        "sensitive": true,
+        "type": "string"
+      },
+      "admin_username": {
+        "default": "wpadmin",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "audit_log_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "audit_log_events": {
+        "default": [
+          "CONNECTION",
+          "DCL",
+          "DDL",
+          "ADMIN"
+        ],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "backup_retention_days": {
+        "default": 7,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "db_subnet_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "enforce_production_sku": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "entra_admin": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { login = string object_id = string tenant_id = string } )"
+      },
+      "entra_admin_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "entra_admin_wait_seconds": {
+        "default": 30,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "entra_server_identity": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { id = string client_id = string principal_id = string } )"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "geo_redundant_backup": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "high_availability_mode": {
+        "default": "Disabled",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "long_query_time": {
+        "default": 2,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "mysql_version": {
+        "default": "8.0.21",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "name_discriminator": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "private_dns_zone_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "require_secure_transport": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "sku_name": {
+        "default": "GP_Standard_D2ds_v4",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "slow_query_log_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "storage_auto_grow_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "storage_iops": {
+        "default": 700,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "storage_size_gb": {
+        "default": 100,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      }
+    },
+    "outputs": {
+      "admin_username": {
+        "sensitive": true
+      },
+      "audit_log_events": {
+        "sensitive": false
+      },
+      "database_name": {
+        "sensitive": false
+      },
+      "server_fqdn": {
+        "sensitive": false
+      },
+      "server_id": {
+        "sensitive": false
+      },
+      "server_name": {
+        "sensitive": false
+      }
+    }
+  },
+  "dns-zones": {
+    "inputs": {
+      "project_name": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "vnet_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      }
+    },
+    "outputs": {
+      "mysql_dns_zone_id": {
+        "sensitive": false
+      },
+      "mysql_dns_zone_link_id": {
+        "sensitive": false
+      },
+      "mysql_dns_zone_name": {
+        "sensitive": false
+      }
+    }
+  },
+  "front-door": {
+    "inputs": {
+      "cache_static_minutes": {
+        "default": 180,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "cache_uploads_minutes": {
+        "default": 180,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "custom_domain": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "origin_hostname": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "sku_name": {
+        "default": "Premium_AzureFrontDoor",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "waf_mode": {
+        "default": "Prevention",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      }
+    },
+    "outputs": {
+      "custom_domain_id": {
+        "sensitive": false
+      },
+      "custom_domain_validation_token": {
+        "sensitive": false
+      },
+      "endpoint_hostname": {
+        "sensitive": false
+      },
+      "endpoint_id": {
+        "sensitive": false
+      },
+      "profile_id": {
+        "sensitive": false
+      },
+      "profile_name": {
+        "sensitive": false
+      },
+      "resource_guid": {
+        "sensitive": false
+      },
+      "waf_policy_id": {
+        "sensitive": false
+      }
+    }
+  },
+  "key-vault": {
+    "inputs": {
+      "app_service_principal_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "deployer_object_id": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "deployer_tenant_id": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "name_suffix": {
+        "default": "9",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "network_acls_ip_rules": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "network_acls_virtual_network_subnet_ids": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "public_network_access_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "purge_protection_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "secrets": {
+        "default": {},
+        "required": false,
+        "sensitive": true,
+        "type": "map ( string )"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "soft_delete_retention_days": {
+        "default": 90,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "tenant_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      }
+    },
+    "outputs": {
+      "id": {
+        "sensitive": false
+      },
+      "name": {
+        "sensitive": false
+      },
+      "secret_uris": {
+        "sensitive": false
+      },
+      "secret_versionless_uris": {
+        "sensitive": false
+      },
+      "uri": {
+        "sensitive": false
+      }
+    }
+  },
+  "monitoring": {
+    "inputs": {
+      "alert_recipients": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "alert_rules": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { http_5xx_threshold = optional ( number , 10 ) high_cpu_threshold = optional ( number , 80 ) db_failure_threshold = optional ( number , 5 ) alert_window_minutes = optional ( number , 5 ) } )"
+      },
+      "app_service_audit_logs_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "app_service_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "app_service_plan_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "application_insights_local_authentication_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "front_door_profile_id": {
+        "default": "",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "log_analytics_workspace_id": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "mysql_server_id": {
+        "default": "",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "retention_days": {
+        "default": 30,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      }
+    },
+    "outputs": {
+      "action_group_id": {
+        "sensitive": false
+      },
+      "app_insights_id": {
+        "sensitive": false
+      },
+      "app_insights_name": {
+        "sensitive": false
+      },
+      "connection_string": {
+        "sensitive": true
+      },
+      "instrumentation_key": {
+        "sensitive": true
+      },
+      "log_analytics_workspace_id": {
+        "sensitive": false
+      },
+      "log_analytics_workspace_name": {
+        "sensitive": false
+      }
+    }
+  },
+  "networking": {
+    "inputs": {
+      "app_subnet_cidr": {
+        "default": "10.0.0.0/24",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "db_subnet_cidr": {
+        "default": "10.0.1.0/24",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "private_endpoint_subnet_cidr": {
+        "default": "10.0.2.0/24",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "vnet_address_space": {
+        "default": "10.0.0.0/16",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      }
+    },
+    "outputs": {
+      "app_subnet_id": {
+        "sensitive": false
+      },
+      "app_subnet_name": {
+        "sensitive": false
+      },
+      "db_subnet_id": {
+        "sensitive": false
+      },
+      "db_subnet_name": {
+        "sensitive": false
+      },
+      "private_endpoint_subnet_id": {
+        "sensitive": false
+      },
+      "private_endpoint_subnet_name": {
+        "sensitive": false
+      },
+      "vnet_id": {
+        "sensitive": false
+      },
+      "vnet_name": {
+        "sensitive": false
+      }
+    }
+  },
+  "shared-infrastructure": {
+    "inputs": {
+      "app_service_sku": {
+        "default": "B1",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "autoscale_max_workers": {
+        "default": 5,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "autoscale_min_workers": {
+        "default": 1,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "enable_autoscale": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "lock": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { kind = string name = optional ( string , null ) notes = optional ( string , null ) } )"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "worker_count": {
+        "default": 1,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      }
+    },
+    "outputs": {
+      "app_service_plan_id": {
+        "sensitive": false
+      },
+      "app_service_plan_name": {
+        "sensitive": false
+      },
+      "app_service_plan_sku": {
+        "sensitive": false
+      },
+      "resource_group_id": {
+        "sensitive": false
+      },
+      "resource_group_name": {
+        "sensitive": false
+      }
+    }
+  },
+  "storage": {
+    "inputs": {
+      "account_replication_type": {
+        "default": "LRS",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "account_tier": {
+        "default": "Standard",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "additional_containers": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( object ( { access_type = optional ( string , \"private\" ) } ) )"
+      },
+      "backup_container_lifecycle": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { container_name = string retention_days = number } )"
+      },
+      "blob_delete_retention_days": {
+        "default": 30,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "container_delete_retention_days": {
+        "default": 30,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "container_name": {
+        "default": "wp-uploads",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "lifecycle_cool_tier_days": {
+        "default": 30,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "lifecycle_policy_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "lifecycle_prefix_match": {
+        "default": [
+          "uploads/"
+        ],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "lifecycle_snapshot_delete_days": {
+        "default": 90,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "lifecycle_version_delete_days": {
+        "default": 90,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "name_discriminator": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "network_rules_bypass": {
+        "default": [
+          "AzureServices"
+        ],
+        "required": false,
+        "sensitive": false,
+        "type": "set ( string )"
+      },
+      "network_rules_default_action": {
+        "default": "Deny",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "network_rules_ip_rules": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "network_rules_virtual_network_subnet_ids": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "resource_group_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "versioning_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      }
+    },
+    "outputs": {
+      "account_id": {
+        "sensitive": false
+      },
+      "account_name": {
+        "sensitive": false
+      },
+      "additional_container_names": {
+        "sensitive": false
+      },
+      "container_name": {
+        "sensitive": false
+      },
+      "primary_access_key": {
+        "sensitive": true
+      },
+      "primary_blob_endpoint": {
+        "sensitive": false
+      },
+      "primary_connection_string": {
+        "sensitive": true
+      }
+    }
+  },
+  "wordpress-site": {
+    "inputs": {
+      "alert_recipients": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "app_service": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { plan_id = optional ( string , null ) use_shared_plan = optional ( bool , false ) sku_name = optional ( string , \"P1v3\" ) always_on = optional ( bool , true ) health_check_path = optional ( string ) worker_count = optional ( number , 1 ) extra_app_settings = optional ( map ( string ) , { } ) extra_sticky_app_setting_names = optional ( list ( string ) , [ ] ) sticky_connection_string_names = optional ( list ( string ) , [ ] ) staging_app_settings_override = optional ( map ( string ) , { } ) staging_always_on = optional ( bool , false ) staging_slot_enabled = optional ( bool , true ) cdn_origin_header_name = optional ( string ) } )"
+      },
+      "app_service_audit_logs_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "app_service_backup": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { container_name = optional ( string , \"wp-backups\" ) frequency_interval = optional ( number , 1 ) frequency_unit = optional ( string , \"Day\" ) retention_period_days = optional ( number , 30 ) keep_at_least_one_backup = optional ( bool , true ) start_time = optional ( string ) sas_validity_days = optional ( number , 365 ) sas_rotation_days = optional ( number , 180 ) } )"
+      },
+      "app_service_backup_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "app_service_ftp_publish_basic_authentication_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "app_service_ip_security_audit_logs_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "app_service_scm_ip_restriction_default_action": {
+        "default": "Allow",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "app_service_scm_ip_restrictions": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( object ( { ip_address = optional ( string ) service_tag = optional ( string ) virtual_network_subnet_id = optional ( string ) name = optional ( string ) priority = optional ( number ) action = optional ( string , \"Allow\" ) description = optional ( string ) } ) )"
+      },
+      "app_service_storage_plugin_app_settings_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "app_service_webdeploy_publish_basic_authentication_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "application_insights_local_authentication_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "availability_tests": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( object ( { url = optional ( string ) path = optional ( string , \"/\" ) http_verb = optional ( string , \"GET\" ) headers = optional ( map ( string ) , { } ) expected_status_code = optional ( number , 200 ) content_match = optional ( string ) content_match_ignore_case = optional ( bool , false ) ssl_check_enabled = optional ( bool ) ssl_cert_remaining_lifetime = optional ( number ) frequency = optional ( number , 300 ) timeout = optional ( number , 30 ) geo_locations = optional ( list ( string ) , [ \"emea-ru-msa-edge\" , \"emea-se-sto-edge\" , \"emea-nl-ams-azr\" , \"emea-gb-db3-azr\" , \"emea-fr-pra-edge\" ] ) failed_location_count = optional ( number ) follow_redirects_enabled = optional ( bool , true ) parse_dependent_requests_enabled = optional ( bool , false ) retry_enabled = optional ( bool , true ) enabled = optional ( bool , true ) alert_severity = optional ( number , 1 ) description = optional ( string ) } ) )"
+      },
+      "cdn_origin_header_values": {
+        "default": [],
+        "required": false,
+        "sensitive": true,
+        "type": "list ( string )"
+      },
+      "cdn_provider": {
+        "default": "direct",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "cloudflare": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { enabled = optional ( bool , false ) domain = optional ( string , \"\" ) subdomain = optional ( string , \"\" ) proxied = optional ( bool , true ) enable_waf = optional ( bool , false ) enable_page_rules = optional ( bool , true ) enable_cache_rules = optional ( bool , false ) enable_zone_setting_overrides = optional ( bool , false ) enable_wordpress_optimizations = optional ( bool , true ) } )"
+      },
+      "custom_domain": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "custom_hostname_binding_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "database": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { sku_name = optional ( string ) storage_size_gb = optional ( number , 100 ) storage_iops = optional ( number , 700 ) backup_retention_days = optional ( number ) geo_redundant_backup = optional ( bool ) high_availability_mode = optional ( string , \"Disabled\" ) storage_auto_grow_enabled = optional ( bool , true ) mysql_version = optional ( string , \"8.0.21\" ) slow_query_log_enabled = optional ( bool , false ) long_query_time = optional ( number , 2 ) } )"
+      },
+      "deployer_object_id": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "deployer_tenant_id": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "enable_resource_lock": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "environment": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "extra_action_group_ids": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "extra_secret_app_settings": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "extra_secrets": {
+        "default": {},
+        "required": false,
+        "sensitive": true,
+        "type": "map ( string )"
+      },
+      "front_door": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { enabled = optional ( bool , true ) sku_name = optional ( string , \"Premium_AzureFrontDoor\" ) waf_mode = optional ( string ) cache_uploads_minutes = optional ( number , 180 ) cache_static_minutes = optional ( number , 180 ) } )"
+      },
+      "key_vault_diagnostic_settings": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( object ( { name = optional ( string , null ) logs = optional ( set ( object ( { category = optional ( string , null ) category_group = optional ( string , null ) enabled = optional ( bool , true ) } ) ) ) metrics = optional ( set ( object ( { category = optional ( string , \"AllMetrics\" ) enabled = optional ( bool , true ) } ) ) ) log_analytics_destination_type = optional ( string , null ) workspace_resource_id = optional ( string , null ) storage_account_resource_id = optional ( string , null ) event_hub_authorization_rule_resource_id = optional ( string , null ) event_hub_name = optional ( string , null ) marketplace_partner_resource_id = optional ( string , null ) } ) )"
+      },
+      "key_vault_name_suffix": {
+        "default": "9",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "key_vault_network_acls_ip_rules": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "key_vault_network_acls_virtual_network_subnet_ids": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "key_vault_public_network_access_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "key_vault_purge_protection_enabled": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "key_vault_soft_delete_retention_days": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "location": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "lock": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { kind = string name = optional ( string , null ) notes = optional ( string , null ) } )"
+      },
+      "monitoring": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { log_analytics_workspace_id = optional ( string , null ) log_analytics_workspace_location = optional ( string ) retention_days = optional ( number ) alerts = optional ( object ( { http_5xx_threshold = optional ( number , 10 ) high_cpu_threshold = optional ( number , 80 ) db_failure_threshold = optional ( number , 5 ) alert_window_minutes = optional ( number , 5 ) mysql = optional ( object ( { enabled = optional ( bool , false ) severity = optional ( number , 2 ) cpu_percent_threshold = optional ( number , 80 ) memory_percent_threshold = optional ( number , 90 ) storage_percent_threshold = optional ( number , 85 ) active_connections_threshold = optional ( number ) cpu_credits_remaining_threshold = optional ( number , 30 ) } ) , { } ) http_5xx_rate = optional ( object ( { enabled = optional ( bool , false ) severity = optional ( number , 2 ) threshold_percent = optional ( number , 5 ) minimum_requests = optional ( number , 20 ) window_duration = optional ( string , \"PT15M\" ) evaluation_frequency = optional ( string , \"PT5M\" ) } ) , { } ) health_check = optional ( object ( { enabled = optional ( bool , false ) severity = optional ( number , 1 ) threshold = optional ( number , 100 ) window_size = optional ( string , \"PT15M\" ) } ) , { } ) resource_health = optional ( object ( { enabled = optional ( bool , false ) current = optional ( list ( string ) , [ \"Degraded\" , \"Unavailable\" ] ) previous = optional ( list ( string ) , [ \"Available\" , \"Unknown\" ] ) reasons = optional ( list ( string ) , [ \"PlatformInitiated\" , \"Unknown\" ] ) } ) , { } ) } ) , { } ) } )"
+      },
+      "mysql_audit_log_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "mysql_audit_log_events": {
+        "default": [
+          "CONNECTION",
+          "DCL",
+          "DDL",
+          "ADMIN"
+        ],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "mysql_entra_admin": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { login = string object_id = string tenant_id = string } )"
+      },
+      "mysql_entra_admin_wait_seconds": {
+        "default": 30,
+        "required": false,
+        "sensitive": false,
+        "type": "number"
+      },
+      "mysql_entra_app_database_user": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "mysql_entra_app_identity": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { id = string client_id = string principal_id = string } )"
+      },
+      "mysql_entra_server_identity": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { id = string client_id = string principal_id = string } )"
+      },
+      "mysql_entra_stage_aad_only_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "mysql_entra_stage_app_switch_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "mysql_entra_stage_drop_password_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "mysql_entra_stage_identity_enabled": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "mysql_require_secure_transport": {
+        "default": false,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "name_discriminator": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "networking": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { vnet_address_space = optional ( string , \"10.0.0.0/16\" ) app_subnet_cidr = optional ( string , \"10.0.0.0/24\" ) db_subnet_cidr = optional ( string , \"10.0.1.0/24\" ) private_endpoint_subnet_cidr = optional ( string , \"10.0.2.0/24\" ) } )"
+      },
+      "project_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "shared_plan_sku": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "shared_resource_group_name": {
+        "default": null,
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "site_name": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "staging_slot_diagnostic_settings": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( object ( { name = optional ( string , null ) logs = optional ( set ( object ( { category = optional ( string , null ) category_group = optional ( string , null ) enabled = optional ( bool , true ) } ) ) ) metrics = optional ( set ( object ( { category = optional ( string , \"AllMetrics\" ) enabled = optional ( bool , true ) } ) ) ) log_analytics_destination_type = optional ( string , null ) workspace_resource_id = optional ( string , null ) storage_account_resource_id = optional ( string , null ) event_hub_authorization_rule_resource_id = optional ( string , null ) event_hub_name = optional ( string , null ) marketplace_partner_resource_id = optional ( string , null ) } ) )"
+      },
+      "storage": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "object ( { additional_containers = optional ( map ( object ( { access_type = optional ( string , \"private\" ) } ) ) , { } ) versioning_enabled = optional ( bool , true ) blob_delete_retention_days = optional ( number , 30 ) container_delete_retention_days = optional ( number , 30 ) lifecycle_policy_enabled = optional ( bool , true ) lifecycle_cool_tier_days = optional ( number , 30 ) lifecycle_version_delete_days = optional ( number , 90 ) lifecycle_snapshot_delete_days = optional ( number , 90 ) lifecycle_prefix_match = optional ( list ( string ) , [ \"uploads/\" ] ) } )"
+      },
+      "storage_blob_diagnostic_settings": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( object ( { name = optional ( string , null ) logs = optional ( set ( object ( { category = optional ( string , null ) category_group = optional ( string , null ) enabled = optional ( bool , true ) } ) ) ) metrics = optional ( set ( object ( { category = optional ( string , \"AllMetrics\" ) enabled = optional ( bool , true ) } ) ) ) log_analytics_destination_type = optional ( string , null ) workspace_resource_id = optional ( string , null ) storage_account_resource_id = optional ( string , null ) event_hub_authorization_rule_resource_id = optional ( string , null ) event_hub_name = optional ( string , null ) marketplace_partner_resource_id = optional ( string , null ) } ) )"
+      },
+      "storage_key_secret_enabled": {
+        "default": true,
+        "required": false,
+        "sensitive": false,
+        "type": "bool"
+      },
+      "storage_network_rules_bypass": {
+        "default": [
+          "AzureServices"
+        ],
+        "required": false,
+        "sensitive": false,
+        "type": "set ( string )"
+      },
+      "storage_network_rules_default_action": {
+        "default": "Deny",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      },
+      "storage_network_rules_ip_rules": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "storage_network_rules_virtual_network_subnet_ids": {
+        "default": [],
+        "required": false,
+        "sensitive": false,
+        "type": "list ( string )"
+      },
+      "tags": {
+        "default": {},
+        "required": false,
+        "sensitive": false,
+        "type": "map ( string )"
+      },
+      "tenant_id": {
+        "default": null,
+        "required": true,
+        "sensitive": false,
+        "type": "string"
+      },
+      "wordpress_version": {
+        "default": "8.3",
+        "required": false,
+        "sensitive": false,
+        "type": "string"
+      }
+    },
+    "outputs": {
+      "action_group_id": {
+        "sensitive": false
+      },
+      "app_insights_id": {
+        "sensitive": false
+      },
+      "app_insights_name": {
+        "sensitive": false
+      },
+      "app_service_backup_sas_expiry_rfc3339": {
+        "sensitive": false
+      },
+      "app_service_backup_sas_rotation_rfc3339": {
+        "sensitive": false
+      },
+      "app_service_default_hostname": {
+        "sensitive": false
+      },
+      "app_service_id": {
+        "sensitive": false
+      },
+      "app_service_name": {
+        "sensitive": false
+      },
+      "app_service_plan_id": {
+        "sensitive": false
+      },
+      "app_service_principal_id": {
+        "sensitive": false
+      },
+      "availability_test_ids": {
+        "sensitive": false
+      },
+      "cdn_provider": {
+        "sensitive": false
+      },
+      "cloudflare_dns_hostname": {
+        "sensitive": false
+      },
+      "cloudflare_nameservers": {
+        "sensitive": false
+      },
+      "cloudflare_proxied": {
+        "sensitive": false
+      },
+      "cloudflare_zone_id": {
+        "sensitive": false
+      },
+      "custom_domain_validation_token": {
+        "sensitive": false
+      },
+      "custom_domain_verification_id": {
+        "sensitive": false
+      },
+      "database_name": {
+        "sensitive": false
+      },
+      "database_server_fqdn": {
+        "sensitive": false
+      },
+      "database_server_id": {
+        "sensitive": false
+      },
+      "database_server_name": {
+        "sensitive": false
+      },
+      "front_door_endpoint_hostname": {
+        "sensitive": false
+      },
+      "front_door_profile_id": {
+        "sensitive": false
+      },
+      "front_door_resource_guid": {
+        "sensitive": false
+      },
+      "key_vault_id": {
+        "sensitive": false
+      },
+      "key_vault_secret_versionless_uris": {
+        "sensitive": false
+      },
+      "key_vault_uri": {
+        "sensitive": false
+      },
+      "log_analytics_workspace_id": {
+        "sensitive": false
+      },
+      "mysql_entra_stage": {
+        "sensitive": false
+      },
+      "resource_group_id": {
+        "sensitive": false
+      },
+      "resource_group_name": {
+        "sensitive": false
+      },
+      "site_name": {
+        "sensitive": false
+      },
+      "staging_slot_enabled": {
+        "sensitive": false
+      },
+      "staging_slot_hostname": {
+        "sensitive": false
+      },
+      "staging_slot_principal_id": {
+        "sensitive": false
+      },
+      "storage_account_name": {
+        "sensitive": false
+      },
+      "storage_additional_container_names": {
+        "sensitive": false
+      },
+      "storage_blob_endpoint": {
+        "sensitive": false
+      },
+      "vnet_id": {
+        "sensitive": false
+      },
+      "vnet_name": {
+        "sensitive": false
+      },
+      "wordpress_admin_url": {
+        "sensitive": false
+      },
+      "wordpress_url": {
+        "sensitive": false
+      }
+    }
+  }
+}
