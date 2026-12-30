@@ -201,3 +201,24 @@ run "app_name_over_40_characters_with_a_slot_and_no_discriminator" {
     error_message = "A caller that sets no discriminator must see no new failure."
   }
 }
+
+run "reject_free_sku" {
+  command = plan
+  variables { sku_name = "F1" }
+  expect_failures = [var.sku_name]
+}
+
+run "reject_shared_sku" {
+  command = plan
+  variables { sku_name = "D1" }
+  expect_failures = [var.sku_name]
+}
+
+run "premium_zero_has_staging_slot" {
+  command = plan
+  variables { sku_name = "P0v3" }
+  assert {
+    condition     = output.staging_slot_enabled && length(azurerm_linux_web_app_slot.staging) == 1
+    error_message = "P0v3 must create one staging slot by default."
+  }
+}
