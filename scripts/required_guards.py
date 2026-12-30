@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "validate.yml"
 JOB = "required-guards"
-EXPECTED_NEEDS = ("review-guard", "scan-config")
+EXPECTED_NEEDS = ("review-guard", "scan-config", "module-test-runs")
 HYGIENE = "commit-hygiene"
 HYGIENE_PATH = ".github/workflows/commit-hygiene.yml"
 
