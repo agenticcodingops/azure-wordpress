@@ -916,7 +916,11 @@ variable "availability_tests" {
   }
 
   validation {
-    condition     = alltrue([for t in values(var.availability_tests) : t.url == null ? true : can(regex("^(?i)https?://[^/]+", t.url))])
+    # Require a host after any user information. A port, query or fragment cannot stand in for it.
+    condition = alltrue([for t in values(var.availability_tests) : t.url == null ? true : can(regex(
+      "(?i)^https?://([^/?#@\\s]*@)?(\\[[^/?#@\\s]+\\]|[^:/?#@\\s\\[\\]]+)(:[^/?#@]*)?([/?#]|$)",
+      t.url
+    ))])
     error_message = "availability_tests.url must be an absolute http:// or https:// URL."
   }
 
