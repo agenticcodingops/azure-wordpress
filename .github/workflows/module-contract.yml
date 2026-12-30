@@ -1,0 +1,50 @@
+name: Module contract
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Install contract tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/contract-env"
+          "$RUNNER_TEMP/contract-env/bin/pip" install simplejson==4.3.0
+          echo "$RUNNER_TEMP/contract-env/bin" >> "$GITHUB_PATH"
+          mkdir "$RUNNER_TEMP/contract-bin"
+          echo "$RUNNER_TEMP/contract-bin" >> "$GITHUB_PATH"
+      - name: Build contract reader
+        working-directory: scripts/module_contract_reader
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          test "$(go env GOVERSION)" = go1.27.5
+          test -z "$(gofmt -l .)"
+          go vet -mod=readonly ./...
+          go build -mod=readonly -trimpath -o "$RUNNER_TEMP/contract-bin/contract-reader" .
+      - name: Test contract rules
+        run: python3 scripts/tests/test_module_contract.py
+      - name: Check freshness and compare with the base revision
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/contract-base"
+          git archive "$BASE_SHA" modules | tar -x -C "$RUNNER_TEMP/contract-base"
+          git log --format=%s "$BASE_SHA..$HEAD_SHA" > "$RUNNER_TEMP/contract-subjects"
+          python3 scripts/module_contract.py --base-modules "$RUNNER_TEMP/contract-base/modules" < "$RUNNER_TEMP/contract-subjects"
