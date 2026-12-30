@@ -28,13 +28,15 @@ run "accept_urls_with_hosts" {
   command = plan
   variables {
     availability_tests = {
-      query      = { url = "https://example.org/?probe=1" }
-      port       = { url = "https://example.org:8443" }
-      upper      = { url = "HTTPS://EXAMPLE.ORG" }
-      plain      = { url = "http://localhost" }
-      userinfo   = { url = "https://user@example.org/path" }
-      empty-port = { url = "https://example.org:/path" }
-      ipv6       = { url = "https://[::1]:8443/" }
+      query       = { url = "https://example.org/?probe=1" }
+      port        = { url = "https://example.org:8443" }
+      upper       = { url = "HTTPS://EXAMPLE.ORG" }
+      plain       = { url = "http://localhost" }
+      userinfo    = { url = "https://user@example.org/path" }
+      empty-port  = { url = "https://example.org:/path" }
+      unspecified = { url = "https://[::]/" }
+      mapped      = { url = "http://[::ffff:192.0.2.1]/" }
+      ipv6        = { url = "https://[::1]:8443/" }
     }
   }
 }
@@ -84,5 +86,17 @@ run "reject_hostless_userinfo" {
 run "reject_empty_ip_literal" {
   command = plan
   variables { availability_tests = { probe = { url = "https://[]:443" } } }
+  expect_failures = [var.availability_tests]
+}
+
+run "reject_bracketed_port" {
+  command = plan
+  variables { availability_tests = { probe = { url = "https://[:443]" } } }
+  expect_failures = [var.availability_tests]
+}
+
+run "reject_bracketed_colon" {
+  command = plan
+  variables { availability_tests = { probe = { url = "https://[:]" } } }
   expect_failures = [var.availability_tests]
 }

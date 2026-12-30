@@ -916,9 +916,10 @@ variable "availability_tests" {
   }
 
   validation {
+    # Bracketed IPv6 hosts have at least two colons, including the unspecified address [::].
     # Require a host after any user information. A port, query or fragment cannot stand in for it.
     condition = alltrue([for t in values(var.availability_tests) : t.url == null ? true : can(regex(
-      "(?i)^https?://([^/?#@\\s]*@)?(\\[[^/?#@\\s]+\\]|[^:/?#@\\s\\[\\]]+)(:[^/?#@]*)?([/?#]|$)",
+      "(?i)^https?://([^/?#@\\s]*@)?(\\[[0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*(%[a-z0-9._~-]+)?\\]|[^:/?#@\\s\\[\\]]+)(:[^/?#@]*)?([/?#]|$)",
       t.url
     ))])
     error_message = "availability_tests.url must be an absolute http:// or https:// URL."
