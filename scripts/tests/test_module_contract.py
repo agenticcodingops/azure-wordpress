@@ -1,5 +1,6 @@
 """Exercise the contributor and CI commands on a small Terraform module."""
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -65,6 +66,52 @@ class ModuleContractTest(unittest.TestCase):
                                               title="feat!: add label"))
         self.run_check("--write")
         self.run_check("--base-modules", "base")
+
+    def test_json_block_arrays_match_objects_and_enforce_sensitivity(self):
+        document = {
+            "variable": {
+                "size": {"type": "number", "default": 2, "sensitive": False},
+                "label": {"type": "string", "default": "sample", "sensitive": False},
+            },
+            "output": {
+                "size": {"value": "${var.size}", "sensitive": False},
+                "label": {"value": "${var.label}", "sensitive": False},
+            },
+        }
+        base = self.root / "base/sample"
+        (base / "main.tf").unlink()
+        (base / "main.tf.json").write_text(json.dumps(document))
+        self.source.unlink()
+        self.source = self.source.with_suffix(".tf.json")
+        self.source.write_text(json.dumps(document))
+        self.run_check("--write")
+        snapshot = (self.root / "modules/contract.json").read_text()
+
+        def write_arrays(block_arrays, label_arrays, sensitive=False):
+            arrays = json.loads(json.dumps(document))
+            arrays["variable"]["size"]["sensitive"] = sensitive
+            arrays["output"]["size"]["sensitive"] = sensitive
+            if label_arrays:
+                arrays = {kind: {name: [body] for name, body in entries.items()}
+                          for kind, entries in arrays.items()}
+            if block_arrays:
+                arrays = {kind: [{name: body} for name, body in entries.items()]
+                          for kind, entries in arrays.items()}
+            self.source.write_text(json.dumps(arrays))
+
+        for block_arrays, label_arrays in ((True, False), (False, True), (True, True)):
+            with self.subTest(block_arrays=block_arrays, label_arrays=label_arrays):
+                write_arrays(block_arrays, label_arrays)
+                self.run_check("--write")
+                self.assertEqual((self.root / "modules/contract.json").read_text(), snapshot)
+                self.run_check("--base-modules", "base")
+
+                write_arrays(block_arrays, label_arrays, sensitive=True)
+                self.run_check("--write")
+                changes = self.run_check("--base-modules", "base", expected=1)
+                self.assertIn("Changed sample.inputs.size.sensitive", changes)
+                self.assertIn("Changed sample.outputs.size.sensitive", changes)
+                self.run_check("--base-modules", "base", title="feat!: change JSON sensitivity")
 
     def test_heredoc_default_preserves_content_not_outer_layout(self):
         source = '''variable "config" {

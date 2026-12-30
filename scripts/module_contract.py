@@ -76,7 +76,18 @@ def declarations(module):
     for path in sorted(module.glob("*.tf*")):
         if path.name.endswith(".tf.json"):
             document = json.loads(path.read_text())
-            blocks = {kind: [document.get(kind, {})] for kind in fields}
+            blocks = {}
+            for kind in fields:
+                declared_blocks = document.get(kind, {})
+                if not isinstance(declared_blocks, list):
+                    declared_blocks = [declared_blocks]
+                blocks[kind] = []
+                for block in declared_blocks:
+                    for name, bodies in block.items():
+                        if not isinstance(bodies, list):
+                            bodies = [bodies]
+                        for body in bodies:
+                            blocks[kind].append({name: body})
         elif path.suffix == ".tf":
             with path.open() as stream:
                 blocks = hcl2.load(stream)
