@@ -133,6 +133,9 @@ def breaking_changes(base, current):
         if module not in current:
             yield f"Removed module {module}"
             continue
+        for name, fields in current[module]["inputs"].items():
+            if name not in interface["inputs"] and fields["required"]:
+                yield f"Added required input {module}.inputs.{name}"
         for kind, entries in interface.items():
             for name, fields in entries.items():
                 after = current[module][kind].get(name)

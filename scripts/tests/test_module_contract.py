@@ -67,6 +67,36 @@ class ModuleContractTest(unittest.TestCase):
         self.run_check("--write")
         self.run_check("--base-modules", "base")
 
+    def test_required_input_addition_breaks_only_existing_callers(self):
+        required = 'variable "region" { type = string }\n'
+        self.source.write_text(VARIABLE + OUTPUT + required)
+        self.assertIn("Stale", self.run_check(
+            "--base-modules", "base", expected=1, title="feat!: add required input",
+            commits="feat!: add required input\n",
+        ))
+        self.run_check("--write")
+        self.assertIn("Added required input sample.inputs.region", self.run_check(
+            "--base-modules", "base", expected=1, title="feat: add required input",
+        ))
+        self.run_check("--base-modules", "base", title="feat(sample)!: add required input")
+        self.run_check("--base-modules", "base", commits="feat!: add required input\n")
+
+        for addition in (
+            'variable "region" {\n  type = string\n  default = "global"\n}\n',
+            'output "label" { value = "sample" }\n',
+        ):
+            with self.subTest(addition=addition):
+                self.source.write_text(VARIABLE + OUTPUT + addition)
+                self.run_check("--write")
+                self.run_check("--base-modules", "base")
+
+        self.source.write_text(VARIABLE + OUTPUT)
+        new_module = self.root / "modules/new_module"
+        new_module.mkdir()
+        (new_module / "main.tf").write_text(required)
+        self.run_check("--write")
+        self.run_check("--base-modules", "base")
+
     def test_json_block_arrays_match_objects_and_enforce_sensitivity(self):
         document = {
             "variable": {

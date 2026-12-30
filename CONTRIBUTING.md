@@ -86,8 +86,9 @@ a module interface. Review and commit `modules/contract.json` in the same change
 Run `python3 scripts/module_contract.py` to check freshness.
 
 The Module contract workflow compares the proposed merge with the base revision.
-Adding an entry passes once the snapshot is current. Removing a module, input or
-output, or changing an existing input's type, default, required status or sensitivity,
+Adding optional inputs, new outputs or entirely new modules passes once the snapshot
+is current. Adding a required input to an existing module, removing a module, input
+or output, or changing an existing input's type, default, required status or sensitivity,
 needs a breaking marker. Changing an output's declared type or sensitivity also needs
 a marker. Terraform infers most output types. The snapshot records only declared types.
 Use a conventional title such as `feat(storage)!: rename the share output` on the
