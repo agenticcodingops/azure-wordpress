@@ -13,13 +13,62 @@ import hcl2
 
 SNAPSHOT = Path("modules/contract.json")
 BREAKING = re.compile(r"^[a-z][a-z0-9-]*(?:\([^()\n]+\))?!: \S")
-# Keep quoted defaults intact when removing comments and layout from type constraints.
-TYPE_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|/\*.*?\*/|(?:\#|//)[^\n]*|[\w-]+|[^\s]', re.S)
+# Keep quoted and heredoc defaults intact when removing comments and type layout.
+TYPE_TOKEN = re.compile(
+    r'<<-?(?P<marker>[\w-]+)[ \t]*\r?\n.*?^[ \t]*(?P=marker)[ \t]*(?=\r?$)'
+    r'|/\*.*?\*/|(?:\#|//)[^\n]*|[\w-]+|[^\s]',
+    re.S | re.M,
+)
+
+
+def quoted_end(value, start):
+    """Keep an entire quoted template, including strings in its expressions."""
+    position = start + 1
+    template_depth = 0
+    while position < len(value):
+        if template_depth:
+            if value[position] == '"':
+                position = quoted_end(value, position)
+                continue
+            match = TYPE_TOKEN.match(value, position)
+            if match:
+                token = match.group(0)
+                template_depth += (token == "{") - (token == "}")
+                position = match.end()
+            else:
+                position += 1
+        elif value[position] == "\\":
+            position += 2
+        elif value[position] == '"':
+            return position + 1
+        elif value.startswith(("$${", "%%{"), position):
+            position += 3
+        elif value.startswith(("${", "%{"), position):
+            template_depth = 1
+            position += 2
+        else:
+            position += 1
+    raise ValueError("Unclosed quoted type default")
 
 
 def normalise_type(value):
-    return " ".join(token for token in TYPE_TOKEN.findall(value)
-                   if not token.startswith(("#", "//", "/*")))
+    tokens = []
+    position = 0
+    while position < len(value):
+        if value[position] == '"':
+            end = quoted_end(value, position)
+            tokens.append(value[position:end])
+            position = end
+            continue
+        match = TYPE_TOKEN.match(value, position)
+        if match:
+            token = match.group(0)
+            if not token.startswith(("#", "//", "/*")):
+                tokens.append(token)
+            position = match.end()
+        else:
+            position += 1
+    return " ".join(tokens)
 
 
 def declarations(module):

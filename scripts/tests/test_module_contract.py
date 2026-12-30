@@ -66,6 +66,56 @@ class ModuleContractTest(unittest.TestCase):
         self.run_check("--write")
         self.run_check("--base-modules", "base")
 
+    def test_heredoc_default_preserves_content_not_outer_layout(self):
+        source = '''variable "config" {
+  type = object({
+    label = optional(string, <<-TEXT
+      two  words # // /* literal */
+    TEXT
+    )
+  })
+  default = {}
+}
+'''
+        (self.root / "base/sample/main.tf").write_text(source)
+        formatted = source.replace("object({", "object( { # layout only").replace(
+            "optional(string,", "optional( string, /* layout only */"
+        ).replace("  })", "  } )")
+        self.source.write_text(formatted)
+        self.run_check("--write")
+        self.run_check("--base-modules", "base")
+
+        self.source.write_text(formatted.replace("two  words", "two words"))
+        self.run_check("--write")
+        self.assertIn("Changed sample.inputs.config.type", self.run_check(
+            "--base-modules", "base", expected=1
+        ))
+        self.run_check("--base-modules", "base", title="feat!: change heredoc default")
+
+    def test_quoted_template_preserves_nested_string_content(self):
+        source = '''variable "config" {
+  type = object({
+    label = optional(string, "prefix ${"two  words"} suffix")
+    escaped = optional(string, "$${literal}")
+  })
+  default = {}
+}
+'''
+        (self.root / "base/sample/main.tf").write_text(source)
+        formatted = source.replace("object({", "object( { # layout only").replace(
+            "optional(string,", "optional( string, /* layout only */"
+        ).replace("  })", "  } )")
+        self.source.write_text(formatted)
+        self.run_check("--write")
+        self.run_check("--base-modules", "base")
+
+        self.source.write_text(formatted.replace("two  words", "two words"))
+        self.run_check("--write")
+        self.assertIn("Changed sample.inputs.config.type", self.run_check(
+            "--base-modules", "base", expected=1
+        ))
+        self.run_check("--base-modules", "base", title="feat!: change quoted default")
+
 
 if __name__ == "__main__":
     unittest.main()
