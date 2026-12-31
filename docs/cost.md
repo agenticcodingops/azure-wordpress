@@ -39,7 +39,7 @@ None. To re-price for another region or date, you need `curl` and `jq`.
 |---|---|---|---|---|
 | 1 | App Service plan, Linux **B1** | Default SKU of the shared plan (`modules/shared-infrastructure/variables.tf:28-31`) | $0.017 per hour | **$12.41** |
 | 2 | App Service plan, Linux **S1** | The SKU used by [the first test site](getting-started.md) | $0.095 per hour, per instance | **$69.35** per instance; up to $346.75 at 5 instances (see note 5) |
-| 3 | App Service plan, Linux **P1v3** | Default `app_service.sku_name` for a dedicated plan (`modules/wordpress-site/variables.tf:410`) | $0.155 per hour, per instance | **$113.15** per instance; up to $565.75 at 5 instances (see note 5) |
+| 3 | App Service plan, Linux **P1v3** | Default `app_service.sku_name` for a dedicated plan (`modules/wordpress-site/variables.tf:413`) | $0.155 per hour, per instance | **$113.15** per instance; up to $565.75 at 5 instances (see note 5) |
 | 4 | Staging slot | One slot on S\* and P\* plans unless `app_service.staging_slot_enabled = false` (`modules/app-service/main.tf:24`, `:28`, `:472-473`) | No extra charge ([Microsoft Learn](https://learn.microsoft.com/en-us/azure/app-service/deploy-staging-slots)) | $0.00 |
 | 5 | MySQL Flexible Server, Burstable **B2s** | Nonprod default `database.sku_name` (`modules/wordpress-site/main.tf:100`) | $0.068 per hour | **$49.64** |
 | 6 | MySQL Flexible Server, General Purpose **D2ds_v4** | Production default `database.sku_name` (`modules/wordpress-site/main.tf:100`) | $0.0855 per vCore-hour × 2 vCores | **$124.83** |
@@ -52,10 +52,10 @@ None. To re-price for another region or date, you need `curl` and `jq`.
 | 13 | Key Vault, Standard | One vault per site (`modules/key-vault/main.tf:39`) | $0.03 per 10,000 operations | Usage |
 | 14 | Log Analytics (also holds Application Insights data) | One workspace per site unless you pass your own (`modules/wordpress-site/main.tf:372-382`) | First 5 GB a month per billing account free, then $2.30 per GB ingested. Retention beyond the included period: $0.10 per GB-month (see note 2) | Usage |
 | 15 | Metric alert rules | Three baseline alerts when `alert_recipients` or `extra_action_group_ids` is set (`modules/wordpress-site/main.tf:868-969`) | First 10 time series a month $0.00, then $0.10 per time series | $0.00 to $0.30 |
-| 16 | Log search alert, 5xx rate (opt-in) | Evaluates every 5 minutes by default (`modules/wordpress-site/variables.tf:593`) | $1.50 per rule-month at a 5-minute frequency | $1.50 when enabled |
-| 17 | Standard availability test (opt-in) | Every 300 s from 5 locations by default (`modules/wordpress-site/variables.tf:899-901`) | $0.0005 per test run | $21.90 per test (43,800 runs) |
+| 16 | Log search alert, 5xx rate (opt-in) | Evaluates every 5 minutes by default (`modules/wordpress-site/variables.tf:596`) | $1.50 per rule-month at a 5-minute frequency | $1.50 when enabled |
+| 17 | Standard availability test (opt-in) | Every 300 s from 5 locations by default (`modules/wordpress-site/variables.tf:902-904`) | $0.0005 per test run | $21.90 per test (43,800 runs) |
 | 18 | Azure Front Door **Standard** | **Not usable with this module at v5.0.0** (see note 4) | $35.00 per month base fee, plus requests and data transfer | n/a |
-| 19 | Azure Front Door **Premium** | The module's default Front Door SKU (`modules/wordpress-site/variables.tf:523`), and the only one that works (note 4) | $330.00 per month base fee, plus requests and data transfer | **$330.00** + usage |
+| 19 | Azure Front Door **Premium** | The module's default Front Door SKU (`modules/wordpress-site/variables.tf:526`), and the only one that works (note 4) | $330.00 per month base fee, plus requests and data transfer | **$330.00** + usage |
 | 20 | **Total, first test site** (nonprod, S1 dedicated plan at 1 instance, no CDN) | Rows 2 + 5 + 7 + 10 | | **$130.99** + row 8 + usage |
 | 21 | **Total, production defaults** (P1v3 dedicated plan at 1 instance, no CDN) | Rows 3 + 6 + 7 + 10 | | **$249.98** + row 8 + usage |
 | 22 | App Service backup storage (opt-in) | Blobs in the site's account when `app_service_backup_enabled = true`: one backup per `frequency_interval` (daily by default), each at most 10 GB, kept `retention_period_days` (30 by default), with previous versions expired by a lifecycle rule ([Backup & Recovery](../modules/wordpress-site/README.md#backup--recovery)) | Row 12's storage and operation prices; the backups are ordinary blobs | Usage; at most 30 × 10 GB × $0.0208 = **$6.24** at the defaults (see note 6) |
@@ -72,7 +72,7 @@ Notes:
    App Service and MySQL log tables are charged retention for the days beyond 31.
 3. **Cloudflare** plan fees are not Azure prices, so they are not in the table. The module's Cloudflare defaults
    fit the Free plan for one site per zone. `cloudflare.enable_page_rules` defaults to `true`
-   (`modules/wordpress-site/variables.tf:552`), and every site creates its own three page rules. Their URLs are
+   (`modules/wordpress-site/variables.tf:555`), and every site creates its own three page rules. Their URLs are
    built from the zone's domain, not the site's host name, so they match every host in the zone
    (`modules/cloudflare/page-rules.tf:17-86`). Free allows three page rules per zone
    ([Page Rules](https://developers.cloudflare.com/rules/page-rules/)). A second site or environment in the same

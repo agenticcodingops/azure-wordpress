@@ -115,7 +115,7 @@ Control-plane access is governed by Azure RBAC on the subscription, which you ma
 ### Origin restricted to the CDN
 
 The origin is restricted only when you choose a CDN. `cdn_provider` defaults to
-`"direct"` (`modules/wordpress-site/variables.tf:532-541`). With `"direct"`, the
+`"direct"` (`modules/wordpress-site/variables.tf:535-544`). With `"direct"`, the
 unmatched-rule action is `Allow`, so anyone can reach the app
 (`modules/app-service/main.tf:319`).
 
@@ -193,13 +193,13 @@ What the module sets:
 - **The SCM rule list is yours to set, and it is empty by default.**
   `app_service_scm_ip_restrictions` defaults to `[]` and
   `app_service_scm_ip_restriction_default_action` to `"Allow"`
-  (`modules/wordpress-site/variables.tf:319-355`). Both apply to the app and the slot
+  (`modules/wordpress-site/variables.tf:322-358`). Both apply to the app and the slot
   (`modules/app-service/main.tf:331-344`, slot `:575-588`). With the defaults, Kudu is
   reachable from the internet and protected only by authentication.
 - **Basic-auth publishing credentials are on by default.**
   `app_service_ftp_publish_basic_authentication_enabled` and
   `app_service_webdeploy_publish_basic_authentication_enabled` both default to `true`
-  (`modules/wordpress-site/variables.tf:357-367`). Both apply to the app and the slot
+  (`modules/wordpress-site/variables.tf:360-370`). Both apply to the app and the slot
   (`modules/app-service/main.tf:211-212`, `:483-484`).
 - **SCM never inherits the main site's rules.** The module leaves
   `scm_use_main_ip_restriction` at its provider default, `false`
@@ -241,7 +241,7 @@ what breaks when you turn basic auth off.
 
 - The storage firewall denies by default.
   `storage_network_rules_default_action` defaults to `"Deny"`
-  (`modules/wordpress-site/variables.tf:273-282`; `modules/storage/main.tf:38-43`).
+  (`modules/wordpress-site/variables.tf:276-285`; `modules/storage/main.tf:38-43`).
 - The App Service subnet is always allow-listed (`modules/wordpress-site/main.tf:497-500`).
   It carries the `Microsoft.Storage` service endpoint (`modules/networking/main.tf:45-47`).
 - With `cdn_provider = "cloudflare"`, Cloudflare's IPv4 ranges are allow-listed too
@@ -315,7 +315,7 @@ Vault references, which App Service resolves at run time:
 - each entry of `extra_secret_app_settings` (`modules/wordpress-site/main.tf:584-587`).
 
 These are defaults, not guarantees. `app_service.extra_app_settings`
-(`modules/wordpress-site/variables.tf:414`) is merged after the module's own settings, so
+(`modules/wordpress-site/variables.tf:417`) is merged after the module's own settings, so
 an entry with the same name replaces a reference (`modules/app-service/main.tf:348`). On the
 staging slot, `app_service.staging_app_settings_override` is merged last of all
 (`modules/app-service/main.tf:592-596`). A literal secret passed through either input sits
@@ -393,8 +393,8 @@ resolves its references after the grant is **UNKNOWN**; see [Unknowns](#unknowns
 | Front Door custom domain | Managed certificate, minimum TLS 1.2 | `modules/front-door/main.tf:78-81` |
 | Front Door route | HTTPS to the origin, HTTP redirected to HTTPS | `modules/front-door/main.tf:93`, `:95` |
 | Front Door origin | Certificate name check on | `modules/front-door/main.tf:69` |
-| Cloudflare zone | `ssl = strict`, minimum TLS 1.2, Always Use HTTPS, **only when `cloudflare.enable_zone_setting_overrides = true`** | `modules/cloudflare/main.tf:134-158`; defaults `modules/cloudflare/variables.tf:62-66`, `:73-76`; off by default `modules/wordpress-site/variables.tf:554` |
-| Cloudflare page rules | `ssl = strict` on `/wp-admin/*`, `/wp-login.php*` and `/wp-content/*`, **on by default** whenever `cdn_provider = "cloudflare"` and `cloudflare.enabled = true` (`cloudflare.enable_page_rules` defaults to `true`) | `modules/cloudflare/page-rules.tf:17-86`; default `modules/wordpress-site/variables.tf:552`; module gate `modules/wordpress-site/main.tf:199`, `:1031` |
+| Cloudflare zone | `ssl = strict`, minimum TLS 1.2, Always Use HTTPS, **only when `cloudflare.enable_zone_setting_overrides = true`** | `modules/cloudflare/main.tf:134-158`; defaults `modules/cloudflare/variables.tf:62-66`, `:73-76`; off by default `modules/wordpress-site/variables.tf:557` |
+| Cloudflare page rules | `ssl = strict` on `/wp-admin/*`, `/wp-login.php*` and `/wp-content/*`, **on by default** whenever `cdn_provider = "cloudflare"` and `cloudflare.enabled = true` (`cloudflare.enable_page_rules` defaults to `true`) | `modules/cloudflare/page-rules.tf:17-86`; default `modules/wordpress-site/variables.tf:555`; module gate `modules/wordpress-site/main.tf:199`, `:1031` |
 | MySQL | TLS **not** required by default: `require_secure_transport = OFF` unless `mysql_require_secure_transport = true` | `modules/database/main.tf:118-123` |
 | App Service custom domain | Host name bound **without a certificate** | `modules/wordpress-site/main.tf:1093-1120` |
 
@@ -434,7 +434,7 @@ The module binds the custom host name on App Service but no certificate
   (`modules/wordpress-site/main.tf:188`).
 - **Cloudflare** (`cdn_provider = "cloudflare"` and `cloudflare.enabled = true`): the
   module manages the site's DNS records and proxies the site's CNAME records
-  (`modules/wordpress-site/main.tf:199`; `modules/wordpress-site/variables.tf:550`;
+  (`modules/wordpress-site/main.tf:199`; `modules/wordpress-site/variables.tf:553`;
   `modules/cloudflare/main.tf:48-126`). Do not set `cloudflare.proxied = false` with this
   `cdn_provider`. The records become DNS-only (`modules/cloudflare/main.tf:55`), so visitors
   connect straight to the web app, and the origin rules, which follow `cdn_provider` alone
@@ -442,8 +442,8 @@ The module binds the custom host name on App Service but no certificate
   [Architecture: Request flow: Cloudflare](architecture.md#request-flow-cloudflare). Page
   rules, on by default, bypass the cache and set `security_level = "high"` and
   `ssl = "strict"` on `/wp-admin/*` and `/wp-login.php*` (`modules/cloudflare/page-rules.tf:17-64`;
-  `modules/wordpress-site/variables.tf:552`). With `cloudflare.enable_waf = true` (default `false`,
-  `modules/wordpress-site/variables.tf:551`), the module adds custom block and challenge
+  `modules/wordpress-site/variables.tf:555`). With `cloudflare.enable_waf = true` (default `false`,
+  `modules/wordpress-site/variables.tf:554`), the module adds custom block and challenge
   rules (`modules/cloudflare/waf.tf`, `wordpress_security`) and rate limits on `/wp-login.php` and
   `/xmlrpc.php` (`modules/cloudflare/waf.tf`, `wordpress_rate_limit`; configured, but the rules omit Cloudflare's mandatory
   `cf.colo.id` characteristic, see
@@ -640,7 +640,7 @@ For each site, state holds at least:
   ([The SAS: source, rotation and trade-off](../modules/wordpress-site/README.md#the-sas-source-rotation-and-trade-off));
 - the Application Insights connection string (`modules/wordpress-site/main.tf:520`);
 - every `extra_secrets` value that reaches the vault
-  (`modules/wordpress-site/variables.tf:1015-1020`). Each becomes a Key Vault secret resource
+  (`modules/wordpress-site/variables.tf:1027-1032`). Each becomes a Key Vault secret resource
   (`modules/key-vault/main.tf:105-110`). An entry named like a module-owned secret is
   dropped by the merge (`modules/wordpress-site/main.tf:568`);
 - the publishing credentials of the app and the slot. The azurerm provider exports a
