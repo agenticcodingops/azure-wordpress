@@ -261,8 +261,11 @@ variable "key_vault_soft_delete_retention_days" {
   default     = null
 
   validation {
-    condition     = var.key_vault_soft_delete_retention_days == null || try(var.key_vault_soft_delete_retention_days >= 7 && var.key_vault_soft_delete_retention_days <= 90, false)
-    error_message = "key_vault_soft_delete_retention_days must be null or between 7 and 90."
+    condition = var.key_vault_soft_delete_retention_days == null ? true : (
+      var.key_vault_soft_delete_retention_days >= 7 && var.key_vault_soft_delete_retention_days <= 90 &&
+      floor(var.key_vault_soft_delete_retention_days) == var.key_vault_soft_delete_retention_days
+    )
+    error_message = "key_vault_soft_delete_retention_days must be null or a whole number between 7 and 90."
   }
 }
 
@@ -970,8 +973,11 @@ variable "availability_tests" {
   }
 
   validation {
-    condition     = alltrue([for t in values(var.availability_tests) : t.failed_location_count == null ? true : (t.failed_location_count >= 1 && t.failed_location_count <= length(t.geo_locations))])
-    error_message = "availability_tests.failed_location_count must be between 1 and the number of geo_locations."
+    condition = alltrue([for t in values(var.availability_tests) : t.failed_location_count == null ? true : (
+      t.failed_location_count >= 1 && t.failed_location_count <= length(t.geo_locations) &&
+      floor(t.failed_location_count) == t.failed_location_count
+    )])
+    error_message = "availability_tests.failed_location_count must be a whole number between 1 and the number of geo_locations."
   }
 
   # Mirrors the provider's https check, and stops a lifetime from being silently dropped
@@ -979,10 +985,11 @@ variable "availability_tests" {
   validation {
     condition = alltrue([for t in values(var.availability_tests) : t.ssl_cert_remaining_lifetime == null ? true : (
       t.ssl_cert_remaining_lifetime >= 1 && t.ssl_cert_remaining_lifetime <= 365 &&
+      floor(t.ssl_cert_remaining_lifetime) == t.ssl_cert_remaining_lifetime &&
       (t.ssl_check_enabled == null ? true : t.ssl_check_enabled) &&
       (t.url == null ? true : startswith(lower(t.url), "https://"))
     )])
-    error_message = "availability_tests.ssl_cert_remaining_lifetime must be 1-365 days, and needs an https URL with ssl_check_enabled left null or true."
+    error_message = "availability_tests.ssl_cert_remaining_lifetime must be a whole number of days between 1 and 365. It requires an HTTPS URL with ssl_check_enabled set to null or true."
   }
 
   validation {

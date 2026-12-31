@@ -170,6 +170,22 @@ run "reject_duplicate_locations" {
   expect_failures = [var.availability_tests]
 }
 
+run "accept_whole_and_null_probe_counts" {
+  command = plan
+  variables {
+    availability_tests = {
+      explicit = { failed_location_count = 2, ssl_cert_remaining_lifetime = 30 }
+      defaults = { failed_location_count = null, ssl_cert_remaining_lifetime = null }
+    }
+  }
+}
+
+run "reject_fractional_failed_location_count" {
+  command = plan
+  variables { availability_tests = { probe = { failed_location_count = 1.5 } } }
+  expect_failures = [var.availability_tests]
+}
+
 run "reject_zero_failures" {
   command = plan
   variables { availability_tests = { probe = { failed_location_count = 0 } } }
@@ -179,6 +195,12 @@ run "reject_zero_failures" {
 run "reject_too_many_failures" {
   command = plan
   variables { availability_tests = { probe = { geo_locations = ["us-va-ash-azr"], failed_location_count = 2 } } }
+  expect_failures = [var.availability_tests]
+}
+
+run "reject_fractional_ssl_cert_remaining_lifetime" {
+  command = plan
+  variables { availability_tests = { probe = { ssl_cert_remaining_lifetime = 1.5 } } }
   expect_failures = [var.availability_tests]
 }
 

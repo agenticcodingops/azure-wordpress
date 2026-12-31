@@ -129,7 +129,7 @@ More facts about the design:
   signature, so media does not load with it. See [Media](#media).
 - `wordpress-site` creates Log Analytics and Application Insights itself. It never calls `modules/monitoring`.
 
-Sources: `modules/wordpress-site/variables.tf:532-541` (`cdn_provider`), `modules/app-service/main.tf:24`,
+Sources: `modules/wordpress-site/variables.tf:535-544` (`cdn_provider`), `modules/app-service/main.tf:24`,
 `:242-245`, `:472-473`, `modules/database/main.tf:65-67`, `modules/wordpress-site/main.tf:372-396`, `:516-522`. For the
 diagram also: `modules/wordpress-site/main.tf:162-181`, `:186-208`, `:230-231`, `:333-363`, `:455-506`, `:528-578`,
 `:593-732`, `:764-829`, `:972-994`, `:1030-1064`; `modules/app-service/main.tf:178-215`, `:261-319`,
@@ -413,7 +413,7 @@ What the code sets up for this flow:
   DNS records yourself.
 
 Sources: `modules/wordpress-site/main.tf:54-56`, `:198-208`, `:658-662`, `:1030-1064`, `:1075-1120`;
-`modules/wordpress-site/variables.tf:544-558`; `modules/cloudflare/main.tf:37-40`, `:48-87`, `:111-126`,
+`modules/wordpress-site/variables.tf:547-561`; `modules/cloudflare/main.tf:37-40`, `:48-87`, `:111-126`,
 `:134-140`; `modules/cloudflare/variables.tf:62-66`; `modules/cloudflare/page-rules.tf:17-86` (`ssl` `:30`, `:57`, `:79`), `:97`; `modules/cloudflare/waf.tf` (`wordpress_rate_limit`, `wordpress_security`);
 `modules/wordpress-site/main.tf:206`; `modules/app-service/main.tf:32-65`, `:204`, `:261-302`, `:319`, `:515-554`, `:570`.
 
@@ -496,7 +496,7 @@ What the code sets up for this flow:
 
 Sources: `modules/wordpress-site/main.tf:186-192`, `:649-656`, `:971-994`, `:1030-1032`, `:1093-1120`;
 `modules/wordpress-site/outputs.tf:168-186`; `modules/front-door/main.tf:17-210`, `:220-342` (route `:85-113`);
-`modules/front-door/outputs.tf:14-17`; `modules/wordpress-site/variables.tf:519-529`;
+`modules/front-door/outputs.tf:14-17`; `modules/wordpress-site/variables.tf:522-532`;
 `modules/app-service/main.tf:32`, `:261-266`, `:305-319`, `:402-407`, `:515-520`, `:556-570`, `:603-610`;
 `examples/basic-site/main.tf:112`; `examples/multi-site/main.tf:110`. Microsoft:
 [Secure traffic to origins](https://learn.microsoft.com/azure/frontdoor/origin-security),
@@ -516,7 +516,7 @@ Sources: `modules/wordpress-site/main.tf:186-192`, `:649-656`, `:971-994`, `:103
 - Media comes from the web app's `/home` storage, like every other response. Only a Blob offload plugin you install
   makes browsers fetch it from the blob endpoint instead. See [Media](#media).
 
-Sources: `modules/wordpress-site/variables.tf:532-541`; `modules/wordpress-site/main.tf:1093-1120`;
+Sources: `modules/wordpress-site/variables.tf:535-544`; `modules/wordpress-site/main.tf:1093-1120`;
 `modules/app-service/main.tf:261-266`, `:319`, `:570`.
 
 ## Media
@@ -573,7 +573,7 @@ changes either side. **UNKNOWN:** whether another storage plugin serves SAS-sign
 go live.
 
 Sources: `modules/app-service/main.tf:85`, `:124-132`, `:375-377`;
-`modules/wordpress-site/variables.tf:273-282`, `:369-374`; `modules/wordpress-site/main.tf:491-500`;
+`modules/wordpress-site/variables.tf:276-285`, `:372-377`; `modules/wordpress-site/main.tf:491-500`;
 `modules/storage/main.tf:26-43`, `:95-99`; `docs/upgrading/v1-to-v2.md` (step 2); `modules/storage/README.md:76-120`;
 plugin source: `plugins.svn.wordpress.org/windows-azure-storage/tags/4.5.2/`.
 
@@ -634,7 +634,7 @@ How it fits together:
   the module, and applies them to both the web app and the slot.
 
 Sources: `modules/wordpress-site/main.tf:68-77`, `:321-325`, `:442-443`, `:516-522`, `:528-578`, `:584-587`,
-`:621-633`, `:695-751`; `modules/wordpress-site/variables.tf:231-247`, `:1015-1029`;
+`:621-633`, `:695-751`; `modules/wordpress-site/variables.tf:231-247`, `:1027-1041`;
 `modules/database/main.tf:40-41`, `:89-110`; `modules/key-vault/main.tf:29-123` (`network_acls` `:54-59`, policies
 `:72-101`, secrets `:105-123`); `modules/key-vault/outputs.tf:24-27`; `modules/app-service/main.tf:70-83`,
 `:124-130`, `:226-229`, `:239`, `:348`, `:496-498`, `:592-596`. Microsoft:
@@ -726,7 +726,7 @@ account over the VNet integration and the account can keep `Deny`; see
 Sources: `modules/networking/main.tf:14-183` (app subnet `:27-52`, db subnet `:56-72`, PE subnet `:76-84`,
 NSGs `:87-171`); `modules/dns-zones/main.tf:7-27`; `modules/database/main.tf:65-67`, `:118-123`;
 `modules/wordpress-site/main.tf:218-223`, `:333-348`, `:491-500`, `:558-563`, `:667-671`;
-`modules/wordpress-site/variables.tf:319-355`, `:995-1004`; `modules/app-service/main.tf:89`, `:215`, `:239`,
+`modules/wordpress-site/variables.tf:322-358`, `:1007-1016`; `modules/app-service/main.tf:89`, `:215`, `:239`,
 `:261-344`, `:572-588`; v3-to-v4 upgrade guide,
 [Close the SCM site](upgrading/v3-to-v4.md#close-the-scm-site); app-service module README,
 [SCM/Kudu Network Posture](../modules/app-service/README.md#scmkudu-network-posture). Microsoft:
@@ -815,7 +815,7 @@ For thresholds and examples, see [Alerting](../modules/wordpress-site/README.md#
 
 Sources: `modules/wordpress-site/main.tf:211-215`, `:226`, `:243-250`, `:372-396`, `:759-829`, `:839-969`,
 `:997-1023`; `modules/wordpress-site/monitoring.tf:20-37`, `:41`, `:44-146`, `:152-274`, `:282-344`, `:351-380`,
-`:386-426`, `:433-658`; `modules/wordpress-site/variables.tf:567-703`; `modules/app-service/main.tf:82`;
+`:386-426`, `:433-658`; `modules/wordpress-site/variables.tf:570-706`; `modules/app-service/main.tf:82`;
 site module README, [Failure Anomalies](../modules/wordpress-site/README.md#failure-anomalies-platform-created).
 Microsoft:
 [Set the data retention](https://learn.microsoft.com/azure/azure-monitor/app/create-workspace-resource#set-the-data-retention).

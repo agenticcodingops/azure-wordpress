@@ -294,6 +294,22 @@ run "reject_mysql_entra_admin_wait_seconds_fraction" {
   expect_failures = [var.mysql_entra_admin_wait_seconds]
 }
 
+run "accept_whole_key_vault_soft_delete_retention_days" {
+  command = plan
+  variables { key_vault_soft_delete_retention_days = 30 }
+}
+
+run "accept_null_key_vault_soft_delete_retention_days" {
+  command = plan
+  variables { key_vault_soft_delete_retention_days = null }
+}
+
+run "reject_fractional_key_vault_soft_delete_retention_days" {
+  command = plan
+  variables { key_vault_soft_delete_retention_days = 7.5 }
+  expect_failures = [var.key_vault_soft_delete_retention_days]
+}
+
 run "reject_key_vault_soft_delete_retention_days_short" {
   command = plan
   variables { key_vault_soft_delete_retention_days = 6 }
