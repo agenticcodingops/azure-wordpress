@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.1](https://github.com/agenticcodingops/azure-wordpress/compare/v5.1.0...v5.1.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* reject availability test URLs without a host ([#265](https://github.com/agenticcodingops/azure-wordpress/issues/265)) ([ba2698e](https://github.com/agenticcodingops/azure-wordpress/commit/ba2698efc02988324d9ee65ca650995b4ae5c9ca))
+* require whole numbers for day and location counts ([#267](https://github.com/agenticcodingops/azure-wordpress/issues/267)) ([cf272e4](https://github.com/agenticcodingops/azure-wordpress/commit/cf272e458c8fae1c0459a404fb9b709edf7c7ca5))
+
 ## [5.1.0](https://github.com/agenticcodingops/azure-wordpress/compare/v5.0.0...v5.1.0) (2026-12-27)
 
 
